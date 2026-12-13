@@ -9,13 +9,14 @@ Ele abre no navegador e pode ser instalado no Android e no computador (Windows o
 
 - **Site:** hospedado de graça na Vercel e no GitHub Pages. Cada alteração enviada ao GitHub atualiza os dois.
 - **Login, dados e arquivos:** ficam no Supabase, no projeto `financeiro`, em São Paulo, no plano grátis.
-- **Leitura automática:** comprovantes, boletos, extratos, notas e relatórios do iFood são lidos pela função `ler` do Supabase, que chama a API do Claude.
+- **Leitura automática (grátis):** comprovantes, boletos, extratos, notas e relatórios do iFood são lidos no próprio aparelho pelo `leitor.js`, sem IA e sem custo. Os documentos não saem da sua conta.
 
 ```
 public/                    o app (é isto que vai para a Vercel e o GitHub Pages)
   index.html               telas e lógica
   supabase.js              ligação com o Supabase (login, banco, arquivos, leitura)
   supabase-config.js       endereço e chave publicável do projeto
+  leitor.js                leitura grátis de PDFs e fotos (regras + OCR no aparelho)
   manifest.webmanifest     instalação como app
   sw.js                    funcionamento com internet fraca
 supabase/schema.sql        tabelas, regras de acesso e espaço de arquivos (já aplicado)
@@ -60,3 +61,20 @@ delete from public.acesso where email = 'pessoa@exemplo.com';      -- tirar
 Altere os arquivos em `public/` e envie para o GitHub. Em cerca de um minuto a Vercel e o GitHub Pages são atualizados.
 
 Se mudar a função de leitura, cole o novo `supabase/functions/ler/index.ts` no painel do Supabase, em **Edge Functions > ler > Code**, e clique em **Deploy**.
+
+## Como funciona a leitura grátis
+
+- **Boleto:** valor e vencimento saem da própria linha digitável, com exatidão.
+- **Nota fiscal em XML:** lida direto do arquivo. Em PDF (DANFE, NFS-e), o app procura chave de acesso, número, valor, emissão e emitente.
+- **OFX:** lido direto do arquivo.
+- **Comprovantes de PIX, TED e pagamento em PDF:** o app procura valor, data, favorecido, CNPJ/CPF e banco pelos rótulos do comprovante.
+- **Extrato em PDF:** o app procura as linhas com data e valor de saída. O OFX é mais preciso.
+- **Fotos e PDFs escaneados:** o texto é reconhecido no aparelho (OCR). Na primeira vez ele baixa o leitor, cerca de 10 MB.
+- Tudo que entra sozinho fica marcado como **"Lançado sozinho · revisar"**. Se a leitura não achar o valor, o app abre o formulário para preencher à mão.
+
+### Ligar a leitura com IA (opcional, paga)
+
+A função `ler` já está publicada no Supabase. Para usá-la:
+
+1. Cadastre a chave da API do Claude em **Edge Functions > Secrets**, com o nome `ANTHROPIC_API_KEY`.
+2. Mude `leituraIA` para `true` em `public/supabase-config.js`.

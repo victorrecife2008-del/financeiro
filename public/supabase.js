@@ -121,10 +121,13 @@ async function perguntar(prompt, o = {}) {
   }
   return { text: data.text || "", truncated: !!data.truncated };
 }
-const sampleApi = Object.assign((input, o) => perguntar(typeof input === "string" ? input : input.map(m => m.content).join("\n\n"), o), {
-  json: async (input, o) => lerJson((await sampleApi(input, o)).text),
+const sampleRemoto = Object.assign((input, o) => perguntar(typeof input === "string" ? input : input.map(m => m.content).join("\n\n"), o), {
+  json: async (input, o) => lerJson((await sampleRemoto(input, o)).text),
   limits: async () => ({ maxPromptBytes: 262144, images: { maxCount: 4 } })
 });
+// Padrão: leitura grátis no próprio aparelho (leitor.js). Com leituraIA: true no supabase-config.js,
+// passa a usar a função "ler" do Supabase com a API do Claude.
+const sampleApi = cfg.leituraIA ? sampleRemoto : window.LeitorLocal;
 
 // ---------- login por e-mail ----------
 let resolver; window.__firebaseApi = new Promise(r => resolver = r);

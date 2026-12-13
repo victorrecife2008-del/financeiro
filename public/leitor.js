@@ -1,0 +1,245 @@
+// Leitura automática grátis, sem IA: tudo roda no aparelho.
+// Lê o texto do PDF (ou da foto, com OCR) e procura os dados por regras:
+// comprovantes de PIX/TED/boleto, linha digitável de boleto, extratos, relatórios do iFood e notas fiscais.
+(function () {
+  const MESES = { jan: 1, fev: 2, mar: 3, abr: 4, mai: 5, jun: 6, jul: 7, ago: 8, set: 9, out: 10, nov: 11, dez: 12 };
+  const DIN = "(?:\\d{1,3}(?:\\.\\d{3})+|\\d+),\\d{2}";
+  const num = s => { const n = parseFloat(String(s || "").replace(/[^\d,.-]/g, "").replace(/\./g, "").replace(",", ".")); return isFinite(n) ? Math.abs(Math.round(n * 100) / 100) : 0; };
+  const iso = (y, m, d) => { if (y < 100) y += 2000; if (!(m >= 1 && m <= 12 && d >= 1 && d <= 31)) return ""; return y + "-" + String(m).padStart(2, "0") + "-" + String(d).padStart(2, "0"); };
+  // mesma quantidade de caracteres que o original, sem acento e minúsculo (para achar posições)
+  const sem = t => Array.from(t, c => c.normalize("NFD")[0]).join("").toLowerCase();
+  const limpa = t => String(t || "").replace(/\r/g, "").replace(/[ \t ]+/g, " ").replace(/ *\n */g, "\n");
+  const so = s => String(s || "").toUpperCase().replace(/[^0-9A-Z]/g, "");
+
+  function datas(t) {
+    const out = [];
+    for (const m of t.matchAll(/(\d{2})[\/.-](\d{2})[\/.-](\d{4}|\d{2})(?!\d)/g)) { const v = iso(+m[3], +m[2], +m[1]); if (v) out.push({ i: m.index, v }); }
+    for (const m of t.matchAll(/(\d{1,2})(?:\s+de)?[\s\/.-]+(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)[a-zç]*\.?(?:\s+de)?[\s\/.-]+(\d{4})/gi)) { const v = iso(+m[3], MESES[m[2].toLowerCase()], +m[1]); if (v) out.push({ i: m.index, v }); }
+    return out.sort((a, b) => a.i - b.i);
+  }
+  // valor logo depois de um rótulo (ex.: "Valor pago: R$ 1.234,56")
+  function rotuloValor(n, rotulos) {
+    for (const r of rotulos) {
+      const m = n.match(new RegExp(r + "[^\\d\\n]{0,40}\\n?[^\\d\\n]{0,12}?-?\\s?(" + DIN + ")(?!\\d)"));
+      if (m) return num(m[1]);
+    }
+    return 0;
+  }
+  function rotuloData(n, rotulos) {
+    for (const r of rotulos) {
+      const m = n.match(new RegExp(r + "[^\\n]{0,40}?\\n?[^\\n]{0,15}?((?:\\d{2}[\\/.-]\\d{2}[\\/.-]\\d{2,4})|(?:\\d{1,2}(?:\\s+de)?\\s+(?:jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)[a-z]*\\.?(?:\\s+de)?\\s+\\d{4}))"));
+      if (m) { const d = datas(m[1]); if (d.length) return d[0].v; }
+    }
+    return "";
+  }
+  // trecho do texto que começa num rótulo e termina no próximo rótulo de outra seção
+  function secao(t, n, rotulos, paradas) {
+    let ini = -1;
+    let pos = -1;
+    for (const r of rotulos) { const m = n.match(new RegExp("(?:^|\\n|\\s)" + r)); if (m && (pos < 0 || m.index < pos || (m.index === pos && m.index + m[0].length > ini))) { pos = m.index; ini = m.index + m[0].length; } }
+    if (ini < 0) return "";
+    let fim = Math.min(t.length, ini + 450);
+    for (const r of paradas) { const re = new RegExp("(?:^|\\n|\\s)" + r, "g"); re.lastIndex = ini + 1; const m = re.exec(n); if (m && m.index > ini && m.index < fim) fim = m.index; }
+    return t.slice(ini, fim);
+  }
+  const IGNORA = /^(nome|cpf|cnpj|documento|instituic|banco|agencia|conta|chave|tipo|valor|data|id|identificador|autentica|codigo|pix|ted|para|de|destino|origem|favorecido|recebedor|pagador|beneficiario|vencimento|emissao|nosso numero|r\$|cpf\/cnpj)\b/;
+  function nomeDe(s) {
+    if (!s) return "";
+    const n = sem(s);
+    const m = n.match(/(?:nome|razao social)\s*:?\s*\n?\s*([^\n]{3,80})/);
+    if (m) { const i = n.indexOf(m[1]); return s.slice(i, i + m[1].length).replace(/\s*(cpf|cnpj).*$/i, "").trim(); }
+    for (const l of s.replace(/^\s*:?/, "").split("\n")) {
+      const x = l.trim(), xn = sem(x);
+      if (x.length < 3 || !/[a-z]{3}/i.test(x) || IGNORA.test(xn.replace(/^[:\-\s]+/, ""))) continue;
+      const nome = x.replace(/^[:\-\s]+/, "").replace(/\s*\b(cpf|cnpj)\b.*$/i, "").replace(/\s*[\d*•]{2,3}[.\s]?[\d*•]{3}[.\s]?[\d*•]{3}.*$/, "").trim();
+      if (nome.length < 3 || !/[a-z]{3}/i.test(nome)) continue;
+      return nome.slice(0, 80);
+    }
+    return "";
+  }
+  function docDe(s) {
+    if (!s) return { doc: "", pf: false };
+    const cnpj = s.match(/[0-9A-Z]{2}\.?[0-9A-Z]{3}\.?[0-9A-Z]{3}\/?[0-9A-Z]{4}-?\d{2}/);
+    if (cnpj && /\//.test(cnpj[0]) || cnpj && so(cnpj[0]).length === 14 && /\d{14}/.test(so(cnpj[0]))) return { doc: so(cnpj[0]), pf: false };
+    const cpf = s.match(/\d{3}\.\d{3}\.\d{3}-\d{2}/);
+    if (cpf) return { doc: so(cpf[0]), pf: true };
+    if (/[*•x]{3}\.?\d{3}\.?\d{3}-?[*•x]{2}/i.test(s) || /\bcpf\b/i.test(s)) return { doc: "", pf: true };
+    return { doc: "", pf: false };
+  }
+  function bancoDe(s) {
+    const n = sem(s || "");
+    if (/itau|itaú/.test(n)) return ["itau", "Itaú"];
+    if (/banco do nordeste|\bbnb\b/.test(n)) return ["bnb", "Banco do Nordeste"];
+    if (/pagbank|pagseguro|pag seguro/.test(n)) return ["pagbank", "PagBank"];
+    if (/ifood|zoop/.test(n)) return ["ifood", "iFood Pago"];
+    const m = n.match(/(?:instituicao|banco)\s*:?\s*([a-z][^\n]{2,40})/);
+    return m ? ["outro", s.slice(n.indexOf(m[1]), n.indexOf(m[1]) + m[1].length).trim()] : ["", ""];
+  }
+  function categoria(n) {
+    if (/energia|neoenergia|celpe|coelba|enel|equatorial|cosern|agua|compesa|saneamento|internet|claro|vivo|\btim\b|\boi\b|telefon/.test(n)) return "Energia / água / internet";
+    if (/aluguel|imobiliaria|locacao/.test(n)) return "Aluguel";
+    if (/\bdas\b|darf|simples nacional|receita federal|\bgps\b|fgts|icms|\biss\b|prefeitura|tribut|imposto|sefaz|gnre/.test(n)) return "Impostos e taxas";
+    if (/tarifa|pacote de servicos|cesta de servicos|anuidade/.test(n)) return "Tarifas bancárias";
+    if (/entrega|entregador|motoboy|lalamove|loggi|flash/.test(n)) return "Entregadores";
+    if (/folha|salario|pro-labore|ferias|rescisao|13o/.test(n)) return "Folha / pessoal";
+    if (/contabil|consultoria|honorario|servico/.test(n)) return "Serviços";
+    return "Fornecedor / insumos";
+  }
+
+  // ---- boleto: valor e vencimento saem da própria linha digitável ----
+  function vencDoFator(f) {
+    if (!f) return "";
+    const base = f >= 1000 ? Date.UTC(2025, 1, 22) - 1000 * 864e5 : 0;
+    const d = new Date(base + f * 864e5);
+    return f >= 1000 ? d.toISOString().slice(0, 10) : "";
+  }
+  function boleto(t) {
+    for (const m of t.matchAll(/\d[\d. ]{42,62}\d/g)) {
+      const d = m[0].replace(/\D/g, "");
+      if (d.length === 47 && d[0] !== "8") return { linha: d, valor: +d.slice(37) / 100, vencimento: vencDoFator(+d.slice(33, 37)) };
+      if (d.length === 44 && d[0] !== "8") return { linha: d, valor: +d.slice(9, 19) / 100, vencimento: vencDoFator(+d.slice(5, 9)) };
+      if (d.length === 48 && d[0] === "8") {
+        const cod = d.slice(0, 11) + d.slice(12, 23) + d.slice(24, 35) + d.slice(36, 47);
+        return { linha: d, valor: /[68]/.test(cod[2]) ? +cod.slice(4, 15) / 100 : 0, vencimento: "" };
+      }
+    }
+    return null;
+  }
+
+  // ---- comprovantes de PIX, TED, pagamento de boleto, boleto a pagar ----
+  function comprovante(texto) {
+    const t = limpa(texto), n = sem(t);
+    const r = { forma: "outro", situacao: "pago", favorecido: "", favorecido_doc: "", descricao: "", valor: 0, data_pagamento: "", emissao: "", vencimento: "", banco_pagador: "", banco_pagador_nome: "", pagador_nome: "", pagador_tipo: "", tipo: "Despesa", categoria: "" };
+    if (/\bpix\b/.test(n)) r.forma = "pix";
+    else if (/boleto|linha digitavel|codigo de barras|beneficiario final/.test(n)) r.forma = "boleto";
+    else if (/\bted\b|\bdoc\b|transferencia/.test(n)) r.forma = "ted";
+    else if (/cartao de (credito|debito)|maquininha/.test(n)) r.forma = "cartao";
+    else if (/recibo/.test(n)) r.forma = "recibo";
+    const b = boleto(t);
+    if (b) { if (r.forma === "outro" || r.forma === "ted") r.forma = "boleto"; r.vencimento = b.vencimento; }
+    r.valor = rotuloValor(n, ["valor pago", "valor do pagamento", "valor da transferencia", "valor transferido", "valor do pix", "total pago", "valor cobrado", "valor total", "valor a pagar", "valor do documento", "\\(=\\)\\s*valor", "valor"]) || (b && b.valor) || 0;
+    if (!r.valor) { const vs = [...n.matchAll(new RegExp("r\\$\\s?(" + DIN + ")", "g"))].map(m => num(m[1])); if (vs.length) r.valor = Math.max(...vs); }
+    r.vencimento = rotuloData(n, ["data de vencimento", "vencimento"]) || r.vencimento;
+    r.emissao = rotuloData(n, ["data do documento", "data de emissao", "emissao", "data do processamento"]);
+    const pago = /comprovante|pagamento (efetuado|realizado|confirmado)|transferencia (realizada|efetuada|enviada)|pix (enviado|realizado|efetuado)|autenticacao|pago em|realizad[oa] em|efetuad[oa] em|transacao concluida/.test(n);
+    if (r.forma === "boleto" && !pago) r.situacao = "apagar";
+    if (r.situacao === "pago") {
+      r.data_pagamento = rotuloData(n, ["data do pagamento", "data de pagamento", "data da transferencia", "data da transacao", "data da operacao", "pago em", "realizad[oa] em", "efetuad[oa] em", "data e hora", "data/hora", "data"]);
+      if (!r.data_pagamento) { const ds = datas(t).filter(d => d.v !== r.vencimento); if (ds.length) r.data_pagamento = ds[0].v; }
+    }
+    const DEST = ["dados do recebedor", "dados do favorecido", "dados do destinatario", "dados do beneficiario", "quem recebeu", "recebedor", "favorecido", "beneficiario", "destinatario", "destino\\s*:?", "para\\s*(?::|\\n)", "pago a\\s*:?"];
+    const ORIG = ["dados do pagador", "dados de quem pagou", "quem pagou", "pagador", "dados de origem", "origem\\s*:?", "de\\s*(?::|\\n)"];
+    const dest = secao(t, n, DEST, ORIG), orig = secao(t, n, ORIG, DEST);
+    r.favorecido = nomeDe(dest);
+    r.favorecido_doc = docDe(dest).doc;
+    const dOrig = docDe(orig);
+    r.pagador_nome = nomeDe(orig);
+    r.pagador_tipo = dOrig.doc ? (dOrig.pf ? "PF" : "PJ") : (dOrig.pf ? "PF" : "");
+    const [bid, bnome] = bancoDe(orig || "");
+    r.banco_pagador = bid; r.banco_pagador_nome = bnome;
+    if (!r.banco_pagador) { const [b2, n2] = bancoDe(t.slice(0, 300)); r.banco_pagador = b2; r.banco_pagador_nome = n2; }
+    const FN = { pix: "PIX", ted: "Transferência", boleto: "Boleto", cartao: "Cartão", recibo: "Recibo", outro: "Pagamento" };
+    r.descricao = (FN[r.forma] || "Pagamento") + (r.favorecido ? (r.forma === "boleto" ? " – " : " para ") + r.favorecido : "");
+    r.categoria = categoria(n);
+    return r;
+  }
+
+  // ---- extrato em PDF: só as saídas ----
+  function extrato(texto, ano) {
+    const out = []; let dia = "";
+    for (const bruto of limpa(texto).split("\n")) {
+      const l = bruto.trim(); if (!l) continue;
+      const n = sem(l);
+      const md = l.match(/^(\d{2})[\/.-](\d{2})(?:[\/.-](\d{2,4}))?(?!\d)/) || l.match(/^(\d{1,2})\s+(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)[a-z]*\.?(?:\s+(\d{4}))?/i);
+      if (md) { const mes = isNaN(+md[2]) ? MESES[md[2].toLowerCase().slice(0, 3)] : +md[2]; const v = iso(md[3] ? +md[3] : +ano, mes, +md[1]); if (v) dia = v; }
+      if (!dia || /saldo|s a l d o|total d[eo]s? (lancamentos|creditos|debitos)/.test(n)) continue;
+      const vals = [...l.matchAll(new RegExp("(-\\s?)?(?:r\\$\\s?)?(" + DIN + ")(\\s?-|\\s?[dc]\\b)?(?!\\d)", "gi"))];
+      if (!vals.length) continue;
+      const v = vals[0], suf = (v[3] || "").trim().toLowerCase();
+      let deb = null;
+      if (v[1] || suf === "-" || suf === "d") deb = true; else if (suf === "c") deb = false;
+      if (deb === null) {
+        if (/(enviad|pagamento|pagto|\bpag\b|tarifa|debito|saque|compra|boleto|ted env|transf.* env|pix env|iof|juros|encargo|darf|\bdas\b|deb aut|cobranca)/.test(n)) deb = true;
+        else if (/(recebid|credito|deposito|resgate|estorno|rendimento|pix rec|ted rec|transf.* rec|venda)/.test(n)) deb = false;
+      }
+      if (!deb || /aplicacao automatica|resgate automatico|aplic aut|rend pago|rendimento/.test(n)) continue;
+      const desc = l.slice(md ? md[0].length : 0, v.index).replace(/^[\s\-–:]+/, "").trim();
+      out.push({ d: dia, v: num(v[2]), t: (desc || "Saída").slice(0, 120) });
+    }
+    return out;
+  }
+
+  // ---- relatório / comprovante de repasse do iFood ----
+  function ifood(texto) {
+    const t = limpa(texto), n = sem(t);
+    const r = { periodo_inicio: "", periodo_fim: "", data_repasse: "", bruto: 0, comissao: 0, taxas: 0, promocoes: 0, liquido: 0 };
+    r.bruto = rotuloValor(n, ["valor bruto", "vendas brutas", "total (?:de |das )?vendas", "total dos pedidos", "valor dos pedidos", "faturamento"]);
+    r.comissao = rotuloValor(n, ["comissao(?: do ifood)?", "taxa de comissao"]);
+    let tx = 0;
+    for (const m of n.matchAll(new RegExp("(?:^|\\n)([^\\n]*(?:taxa|tarifa|mensalidade|cancelamento|ajuste|estorno)[^\\n]*?)-?\\s?(?:r\\$\\s?)?(" + DIN + ")(?!\\d)", "g"))) if (!/comissao|promoc|cupom/.test(m[1])) tx += num(m[2]);
+    r.taxas = Math.round(tx * 100) / 100;
+    r.promocoes = rotuloValor(n, ["promocoes(?: custeadas)?", "promocao", "cupons?", "incentivos? (?:da loja|custeados)"]);
+    r.liquido = rotuloValor(n, ["valor liquido", "total (?:a )?repassad[oa]", "valor (?:do )?repasse", "total a receber", "valor a receber", "liquido"]);
+    if (!r.liquido && r.bruto) r.liquido = Math.round((r.bruto - r.comissao - r.taxas - r.promocoes) * 100) / 100;
+    const p = n.match(/(\d{2}\/\d{2}\/\d{2,4})\s*(?:a|ate|-|–)\s*(\d{2}\/\d{2}\/\d{2,4})/);
+    if (p) { r.periodo_inicio = datas(p[1])[0]?.v || ""; r.periodo_fim = datas(p[2])[0]?.v || ""; }
+    r.data_repasse = rotuloData(n, ["data do repasse", "data de repasse", "repassado em", "data do pagamento", "pago em", "credito em", "data prevista"]);
+    return r;
+  }
+
+  // ---- nota fiscal em PDF (DANFE, NFC-e, NFS-e) ----
+  function nota(texto) {
+    const t = limpa(texto), n = sem(t);
+    const r = { tipo: "", numero: "", chave: "", emissao: "", valor: 0, emitente: "", emitente_doc: "", descricao: "", categoria: "" };
+    const ch = (t.replace(/[^\d\s]/g, " ").match(/(?:\d{4}\s?){10}\d{4}/) || [])[0];
+    if (ch) {
+      const c = ch.replace(/\D/g, "");
+      if (c.length === 44) { r.chave = c; r.tipo = c.slice(20, 22) === "65" ? "NFC-e" : "NF-e"; r.emitente_doc = c.slice(6, 20); r.numero = String(+c.slice(25, 34)); }
+    }
+    if (!r.tipo) r.tipo = /nfs-?e|nota fiscal de servico|prestador/.test(n) ? "NFS-e" : /cupom|nfc-?e/.test(n) ? "NFC-e" : "outro";
+    if (!r.numero) { const m = n.match(/(?:numero da nfs-?e|numero da nota|n[o°º.]{1,2} da nota|nota fiscal\s*n[o°º.]?|nfs-?e\s*n[o°º.]?|n[o°º]\.?)\s*:?\s*(\d{1,12})/); if (m) r.numero = String(+m[1]); }
+    r.valor = rotuloValor(n, ["valor total da nota", "valor total da nfs-?e", "valor liquido da nfs-?e", "valor total do servico", "valor dos servicos", "valor total dos servicos", "valor liquido", "valor total", "total da nota", "valor a pagar", "total"]);
+    r.emissao = rotuloData(n, ["data de emissao", "data da emissao", "data/hora de emissao", "data e hora da emissao", "emissao", "competencia"]) || (datas(t)[0] || {}).v || "";
+    const sec = secao(t, n, ["prestador de servicos?", "dados do prestador", "emitente", "identificacao do emitente"], ["tomador", "destinatario", "dados do tomador", "discriminacao", "produtos", "calculo do imposto"]);
+    r.emitente = nomeDe(sec) || nomeDe(t.split("\n").slice(0, 4).join("\n"));
+    if (!r.emitente_doc) r.emitente_doc = docDe(sec || t).doc;
+    const ds = secao(t, n, ["discriminacao dos servicos", "discriminacao do servico", "descricao do produto", "descricao dos produtos", "descricao"], ["valor", "total", "dados adicionais", "informacoes complementares"]);
+    r.descricao = (ds.split("\n").map(x => x.trim()).find(x => x.length > 3) || "").slice(0, 120) || (r.emitente ? "Nota fiscal – " + r.emitente : "Nota fiscal");
+    r.categoria = categoria(n);
+    return r;
+  }
+
+  // ---- OCR grátis para fotos e PDFs escaneados (carrega só quando precisa) ----
+  let tess = null;
+  function carregarOcr() {
+    if (tess) return tess;
+    tess = new Promise((ok, erro) => {
+      if (window.Tesseract) return ok(window.Tesseract);
+      const s = document.createElement("script");
+      s.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
+      s.onload = () => ok(window.Tesseract); s.onerror = () => { tess = null; erro(new Error("não foi possível carregar o leitor de imagens")); };
+      document.head.append(s);
+    });
+    return tess;
+  }
+  async function ocr(img) {
+    const T = await carregarOcr();
+    const r = await T.recognize(img, "por");
+    return r && r.data ? r.data.text : "";
+  }
+
+  // Mesma interface que o app usa para a leitura automática.
+  window.LeitorLocal = {
+    comprovante, extrato, ifood, nota, boleto, ocr,
+    limits: async () => ({ maxPromptBytes: 262144, images: { maxCount: 1 } }),
+    async json(input, opts = {}) {
+      let texto = (String(input).match(/<<<\n([\s\S]*)\n>>>/) || [])[1] || "";
+      if (opts.images && [].concat(opts.images).length) texto = await ocr([].concat(opts.images)[0]);
+      if (!texto.trim()) throw { code: "invalid_json", message: "Não encontrei texto no documento." };
+      if (/SAÍDAS\/DÉBITOS/.test(input)) { const ano = (String(input).match(/use (\d{4})/) || [])[1] || String(new Date().getFullYear()); return extrato(texto, ano); }
+      const r = /REPASSE do iFood/.test(input) ? ifood(texto) : /nota fiscal brasileira/.test(input) ? nota(texto) : comprovante(texto);
+      if (!(r.valor || r.liquido || r.bruto)) throw { code: "invalid_json", message: "Não encontrei o valor no documento." };
+      return r;
+    }
+  };
+})();

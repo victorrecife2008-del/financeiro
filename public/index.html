@@ -1218,6 +1218,7 @@ addEventListener("appinstalled",()=>document.querySelectorAll("[data-instalar]")
 document.addEventListener("click",async e=>{if(!e.target.closest("[data-instalar]")||!pedidoInst)return;pedidoInst.prompt();await pedidoInst.userChoice;pedidoInst=null;document.querySelectorAll("[data-instalar]").forEach(b=>b.hidden=true)});
 if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
 </script>
+<script src="leitor.js"></script>
 <script type="module" src="supabase.js"></script>
 </body>
 </html>
