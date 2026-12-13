@@ -1,6 +1,11 @@
 # Financeiro: extratos, comprovantes, vendas e notas fiscais
 
-Este é o app financeiro da empresa, que você abre no navegador e pode instalar no Android e no computador (Windows ou Mac):
+Este é o app financeiro da empresa. Ele está publicado em dois endereços, que usam os mesmos dados:
+
+- GitHub Pages: https://victorrecife2008-del.github.io/financeiro/
+- Vercel: https://financeiro-three-opal.vercel.app/
+
+Você abre o app que você abre no navegador e pode instalar no Android e no computador (Windows ou Mac):
 
 - **Site:** hospedado de graça no GitHub Pages.
 - **Login, dados e arquivos:** ficam no Firebase (Authentication, Firestore e Storage).

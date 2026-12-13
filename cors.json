@@ -1,7 +1,13 @@
 [
   {
-    "origin": ["https://victorrecife2008-del.github.io", "http://localhost:8080"],
-    "method": ["GET"],
+    "origin": [
+      "https://victorrecife2008-del.github.io",
+      "https://financeiro-three-opal.vercel.app",
+      "http://localhost:8080"
+    ],
+    "method": [
+      "GET"
+    ],
     "maxAgeSeconds": 3600
   }
 ]
