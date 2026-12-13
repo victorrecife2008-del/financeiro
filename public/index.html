@@ -31,7 +31,7 @@ table{border-collapse:collapse;width:100%}
 
 <style>
 .app{display:grid;grid-template-columns:240px minmax(0,1fr);min-height:100vh}
-aside{background:var(--side);color:#c9d0e6;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;padding:18px 12px}
+aside{overflow-y:auto;background:var(--side);color:#c9d0e6;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;padding:18px 12px}
 .logo{display:flex;align-items:center;gap:10px;padding:4px 10px 22px;color:#fff;font:600 18px "Space Grotesk",sans-serif}
 .logo i{display:grid;place-items:center;width:32px;height:32px;border-radius:8px;background:var(--blue);font-style:normal;font-size:16px}
 aside nav a{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px;border-radius:8px;color:inherit;text-decoration:none;font-weight:500}
@@ -214,6 +214,7 @@ aside .sec{font-size:12px;color:#7f88a6;padding:16px 12px 6px}
 .sl{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:4px 12px;padding:10px 16px;border-top:1px solid var(--line);align-items:center;font-size:14px}
 .sl .dt{color:var(--mut);font-variant-numeric:tabular-nums}.sl .vl{font-weight:600;white-space:nowrap;text-align:right}
 .sl .sa{grid-column:2/4;display:flex;flex-wrap:wrap;gap:6px}
+.sl .sug{grid-column:2/4;font-size:13px;padding:8px 10px;border-radius:8px;background:var(--dueb);color:var(--ink)}
 details summary{cursor:pointer;padding:10px 16px;font-size:13px;color:var(--mut)}
 .bancos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:14px}
 .banco{padding:16px;display:flex;flex-direction:column;gap:10px}
@@ -295,7 +296,7 @@ body.no-entradas :is([data-v=entradas],[data-v=ifood],[data-v=transferencias]),
 body.no-despesas :is([data-v=lancamentos],[data-v=apagar],[data-v=notas]),
 body.no-bancos :is([data-v=conferencia],[data-v=extratos]),
 body.no-caixa [data-v=caixa]{display:none!important}
-body.ro-despesas :is(#novo,.top label[for=auto],#drop,#nfDrop,#tLanc button,#tAp button,#tNf button,#conf [data-lan],#conf [data-all],#conf [data-env]){display:none!important}
+body.ro-despesas :is(#novo,.top label[for=auto],#drop,#nfDrop,#tLanc button,#tAp button,#tNf button,#conf [data-lan],#conf [data-all],#conf [data-env],#conf [data-vin]){display:none!important}
 body.ro-entradas :is(#novoE,[data-nova],#tVen button,#tIf button,#tTr button,#conf [data-tr]){display:none!important}
 body.ro-bancos :is(#bancos button,#bancos textarea,#conf [data-ign],#conf [data-vol]){display:none!important}
 .perm{display:grid;gap:8px}
@@ -1193,11 +1194,15 @@ function conciliar(k){
  const cand=[...Object.entries(comp).filter(([,c])=>!c.pessoal&&c.conta===s.banco&&c.situacao!=="apagar"&&c.data),
   ...Object.entries(ent).filter(([,e])=>e.tipo==="transf"&&e.origem===s.banco).map(([id,e])=>["t:"+id,e])];
  const usados=new Set();
+ const semBanco=Object.entries(comp).filter(([,c])=>!c.pessoal&&c.situacao!=="apagar"&&c.data&&(!c.conta||c.conta==="outra"||!BANCOS.some(b=>b.id===c.conta)));
  return s.itens.map((it,i)=>{
   if(it.ign)return {...it,i,st:"ign"};
   let best=null,bd=99;
   for(const [id,c] of cand){if(usados.has(id))continue;if(Math.abs((+c.valor||0)-it.v)>.009)continue;const dd=Math.abs(dias(c.data,it.d));if(dd<=4&&dd<bd){bd=dd;best=id}}
   if(best){usados.add(best);return {...it,i,st:"ok",id:best}}
+  let sug=null,sd=99;
+  for(const [id,c] of semBanco){if(usados.has(id))continue;if(Math.abs((+c.valor||0)-it.v)>.009)continue;const dd=Math.abs(dias(c.data,it.d));if(dd<=4&&dd<sd){sd=dd;sug=id}}
+  if(sug){usados.add(sug);return {...it,i,st:"falta",sug}}
   return {...it,i,st:"falta"};
  });
 }
@@ -1207,9 +1212,10 @@ function renderConf(){
   const k=ym+"_"+b.id;const r=conciliar(k);if(!r)continue;
   const f=r.filter(x=>x.st==="falta"),ok=r.filter(x=>x.st==="ok").length,ig=r.filter(x=>x.st==="ign");
   tot+=r.length;falta+=f.length;
-  rows.push(`<div class="card cb"><div class="ph"><h2>${esc(b.nome)}</h2><span class="rs">${r.length} saídas · ${ok} conciliadas${ig.length?" · "+ig.length+" dispensadas":""} · ${said[k].fonte==="ofx"?"OFX":"PDF"} lido em ${esc(said[k].lidoEm||"")}</span>${f.length?`<span class="chip w">${f.length} sem lançamento</span>`:`<span class="chip ok">Conciliado</span>`}${f.length>1?`<button class="btn sm" data-all="${k}">Lançar todas (${f.length})</button>`:""}</div>
+  rows.push(`<div class="card cb"><div class="ph"><h2>${esc(b.nome)}</h2><span class="rs">${r.length} saídas · ${ok} conciliadas${ig.length?" · "+ig.length+" dispensadas":""} · ${said[k].fonte==="ofx"?"OFX":"PDF"} lido em ${esc(said[k].lidoEm||"")}</span>${f.length?`<span class="chip w">${f.length} sem lançamento</span>`:`<span class="chip ok">Conciliado</span>`}${f.filter(x=>!x.sug).length>1?`<button class="btn sm" data-all="${k}">Lançar todas sem sugestão (${f.filter(x=>!x.sug).length})</button>`:""}</div>
    ${f.map(x=>`<div class="sl"><span class="dt">${esc(dBR(x.d).slice(0,5))}</span><span>${esc(x.t||"Saída")}</span><span class="vl">${brl(x.v)}</span>
-    <span class="sa"><button class="btn sm pri" data-env="1">Enviar comprovante</button><button class="btn sm" data-lan="${k}|${x.i}">Lançar sem arquivo</button><button class="btn sm" data-tr="${k}|${x.i}">É transferência</button><button class="btn sm" data-ign="${k}|${x.i}">Dispensar</button></span></div>`).join("")}
+    ${x.sug&&comp[x.sug]?`<span class="sug">Pode ser esta despesa: <b>${esc(comp[x.sug].desc||comp[x.sug].fav||"Despesa")}</b> · ${esc(dBR(comp[x.sug].data))} · ${brl(comp[x.sug].valor)} · lançada como “${esc(contaNome(comp[x.sug].conta||"outra"))}”</span>`:""}
+    <span class="sa">${x.sug&&comp[x.sug]?`<button class="btn sm pri" data-vin="${k}|${x.i}|${esc(x.sug)}">Vincular a esta despesa</button>`:""}<button class="btn sm ${x.sug?"":"pri"}" data-env="1">Enviar comprovante</button><button class="btn sm" data-lan="${k}|${x.i}">Lançar sem arquivo</button><button class="btn sm" data-tr="${k}|${x.i}">É transferência</button><button class="btn sm" data-ign="${k}|${x.i}">Dispensar</button></span></div>`).join("")}
    ${ig.length?`<details><summary>Dispensadas (${ig.length})</summary>${ig.map(x=>`<div class="sl"><span class="dt">${esc(dBR(x.d).slice(0,5))}</span><span class="mut">${esc(x.t)}</span><span class="vl mut">${brl(x.v)}</span><span class="sa"><button class="btn sm" data-vol="${k}|${x.i}">Voltar</button></span></div>`).join("")}</details>`:""}
   </div>`);
  }
@@ -1221,8 +1227,9 @@ function marcar(k,i,patch){const s=said[k];if(!s||!db)return;const itens=s.itens
 $("#conf").addEventListener("click",e=>{
  const b=e.target.closest("button");if(!b)return;const d=b.dataset;
  if(d.env){$("#auto").click();return}
+ if(d.vin){if(precisaDb())return;const [k,,id]=d.vin.split("|");const s=said[k];if(!s||!comp[id])return;b.disabled=true;atualizar(id,{conta:s.banco});toast("Despesa vinculada: conta corrigida para "+contaNome(s.banco)+".");return}
  if(precisaDb())return;
- if(d.all){confirma(b,async()=>{const s=said[d.all];const f=(conciliar(d.all)||[]).filter(x=>x.st==="falta");b.disabled=true;
+ if(d.all){confirma(b,async()=>{const s=said[d.all];const f=(conciliar(d.all)||[]).filter(x=>x.st==="falta"&&!x.sug);b.disabled=true;
   try{for(const x of f)await lancarItem(s,x);toast(f.length+" despesa(s) lançada(s) para revisar.")}catch(e){toast("Erro: "+e.message)}b.disabled=false});return}
  const [k,i]=(d.lan||d.ign||d.vol||d.tr||"").split("|");const s=said[k];if(!s)return;const it=s.itens[+i];if(!it)return;
  if(d.tr){abrirE(null,{tipo:"transf",data:it.d,valor:it.v,origem:s.banco,destino:s.banco==="itau"?"bnb":"itau",obs:it.t});return}

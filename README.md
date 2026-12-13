@@ -78,6 +78,7 @@ Se mudar a função de leitura, cole o novo `supabase/functions/ler/index.ts` no
 - **Comprovantes de PIX, TED e pagamento em PDF:** o app procura valor, data, favorecido, CNPJ/CPF e banco pelos rótulos do comprovante.
 - **Extrato em PDF:** o app procura as linhas com data e valor de saída. O OFX é mais preciso.
 - **Fotos e PDFs escaneados:** o texto é reconhecido no aparelho (OCR). Na primeira vez ele baixa o leitor, cerca de 10 MB.
+- Na **Conferência**, se uma saída do extrato não achar despesa no mesmo banco, o app sugere uma despesa de mesmo valor e data próxima lançada como "Outra conta". O botão **Vincular** corrige o banco da despesa e concilia a saída.
 - Tudo que entra sozinho fica marcado como **"Lançado sozinho · revisar"**. Se a leitura não achar o valor, o app abre o formulário para preencher à mão.
 
 ### Ligar a leitura com IA (opcional, paga)
