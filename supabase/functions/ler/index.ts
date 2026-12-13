@@ -5,7 +5,7 @@ const resp = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
-    const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
+    const sb = createClient(Deno.env.get("SUPABASE_URL")!, (req.headers.get("apikey") ?? Deno.env.get("SUPABASE_ANON_KEY") ?? ""), { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
     const { data: u } = await sb.auth.getUser();
     if (!u || !u.user) return resp({ error: "Entre com sua conta." }, 401);
     const { data: ok } = await sb.rpc("liberado");
