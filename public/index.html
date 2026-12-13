@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<script src="firebase-config.js"></script>
+<script src="supabase-config.js"></script>
 <script>window.claude={use:n=>(window.__firebaseApi||new Promise(r=>{const t=setInterval(()=>{if(window.__firebaseApi){clearInterval(t);r(window.__firebaseApi)}},50)})).then(a=>a[n]||null)};</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
@@ -83,12 +83,13 @@ aside .sec{font-size:12px;color:#7f88a6;padding:16px 12px 6px}
 #login .lg{display:grid;place-items:center;width:56px;height:56px;margin:0 auto;border-radius:14px;background:var(--blue);color:#fff;font:600 22px "Space Grotesk",sans-serif}
 #login h1{font-size:26px}#login p{margin:0}
 #login .erro{color:var(--warn);font-size:14px;display:grid;gap:10px;justify-items:center}
-#loginBtn{min-height:48px;font-size:16px}
+#login .lgf{display:grid;gap:10px}#login .lgf input{min-height:48px;border:1px solid var(--line);border-radius:8px;padding:0 12px;background:var(--card);font-size:16px;text-align:center}#loginCodigo{letter-spacing:.3em;font-size:20px!important}#loginBtn,#codigoBtn{min-height:48px;font-size:16px}
 .user{font-size:12px;color:#c9d0e6;overflow-wrap:anywhere;margin-bottom:8px}
 </style>
 <div id="login" hidden><div class="box">
   <div class="lg">R$</div><h1>Financeiro</h1><p class="mut">Extratos, comprovantes, vendas e notas fiscais da empresa.</p>
-  <button class="btn pri" id="loginBtn">Entrar com Google</button>
+  <div id="passo1" class="lgf"><input id="loginEmail" type="email" autocomplete="email" placeholder="seu@email.com" aria-label="E-mail"><button class="btn pri" id="loginBtn">Receber link de acesso</button></div>
+  <div id="passo2" class="lgf" hidden><p class="mut">Enviamos um link de acesso para <b id="loginPara"></b>. Abra o e-mail <b>neste aparelho</b> e toque no link para entrar.</p><button class="btn" id="voltarBtn">Usar outro e-mail</button></div>
   <p id="loginMsg" class="mut"></p>
 </div></div>
 <div class="app">
@@ -469,7 +470,7 @@ const dBR=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||"")?s.split("-").reverse().join("/"):
 const okData=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||"")?s:"";
 const nomeMes=ym=>{const[y,m]=ym.split("-").map(Number);const s=new Date(y,m-1,1).toLocaleDateString("pt-BR",{month:"long",year:"numeric"});return s[0].toUpperCase()+s.slice(1)};
 const contaNome=id=>([...BANCOS,{id:"caixa",nome:"Caixa (dinheiro)"}].find(b=>b.id===id)||{nome:id==="outra"?"Outra conta da empresa":(id||"—")}).nome;
-const url=id=>id?(/^https:\/\//.test(id)?id:"/_blob/"+encodeURIComponent(id)):"";
+const url=id=>!id?"":/^https:\/\//.test(id)?id:/^sb:/.test(id)?"#arq:"+encodeURIComponent(id.slice(3)):"/_blob/"+encodeURIComponent(id);
 const novoId=()=>crypto.randomUUID?crypto.randomUUID():Date.now()+"_"+Math.random().toString(36).slice(2);
 const dataRef=c=>c.data||(c.situacao==="apagar"?c.venc:"")||c.emissao||"";
 const dias=(a,b)=>Math.round((new Date(a+"T12:00")-new Date(b+"T12:00"))/864e5);
@@ -804,7 +805,7 @@ async function lerExtrato(k,banco,blob){
  if(!sample){toast("Leitura automática indisponível nesta visualização. Use Importar OFX.");return}
  lendo[k]="Lendo o extrato…";render();
  try{
-  if(!blob){const e=extr[k];const r=await fetch(url(e.arq));if(!r.ok)throw new Error("não consegui abrir o PDF salvo");blob=await r.blob()}
+  if(!blob){const e=extr[k];if(window.__baixar&&/^sb:/.test(e.arq))blob=await window.__baixar(e.arq);else{const r=await fetch(url(e.arq));if(!r.ok)throw new Error("não consegui abrir o PDF salvo");blob=await r.blob()}}
   const {out}=await paginas(blob,60);
   if(out.join("").replace(/\s/g,"").length<100)throw new Error("o PDF parece escaneado; envie o extrato baixado do internet banking ou use Importar OFX");
   const partes=[];let cur="";
@@ -1217,6 +1218,6 @@ addEventListener("appinstalled",()=>document.querySelectorAll("[data-instalar]")
 document.addEventListener("click",async e=>{if(!e.target.closest("[data-instalar]")||!pedidoInst)return;pedidoInst.prompt();await pedidoInst.userChoice;pedidoInst=null;document.querySelectorAll("[data-instalar]").forEach(b=>b.hidden=true)});
 if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
 </script>
-<script type="module" src="firebase.js"></script>
+<script type="module" src="supabase.js"></script>
 </body>
 </html>
