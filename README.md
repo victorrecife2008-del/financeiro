@@ -32,18 +32,26 @@ vercel.json                diz à Vercel para publicar a pasta public/
 
 Depois de entrar, o app mantém a sessão aberta. O plano grátis do Supabase envia poucos e-mails de login por hora. Se aparecer "Muitos pedidos seguidos", espere alguns minutos e tente de novo.
 
-## Administrador geral e acesso
+## Pessoas, papéis e permissões
 
-O administrador geral é **victorrecife2008@gmail.com**. Ele é fixo: o próprio banco recusa qualquer tentativa de alterar ou remover esse acesso, e não aceita outro administrador geral (veja `supabase/admin.sql`).
+A aba **Usuários** (em Administração) só aparece para administradores. Nela você cadastra quem usa o app.
 
-Só entra no app quem estiver na lista de acesso. O administrador geral libera e tira acesso pelo próprio app, no botão **Usuários e acesso**, no rodapé do menu (no celular, em **Mais**).
+| Papel | O que pode |
+|---|---|
+| **Administrador geral** | Tudo. É fixo (victorrecife2008@gmail.com): o banco recusa alterar ou remover, e não aceita outro administrador geral. |
+| **Administrador** | Tudo, inclusive cadastrar pessoas. Não pode mexer no administrador geral. |
+| **Responsável** | Só as áreas liberadas, em cada uma com **Sem acesso**, **Ver** ou **Editar**. |
 
-Também dá para fazer pelo painel do Supabase, no **SQL Editor**:
+Áreas que podem ser liberadas para o responsável:
 
-```sql
-insert into public.acesso (email) values ('pessoa@exemplo.com');   -- liberar
-delete from public.acesso where email = 'pessoa@exemplo.com';      -- tirar
-```
+- **Entradas:** vendas, repasses do iFood e transferências.
+- **Despesas:** despesas, contas a pagar e notas fiscais.
+- **Bancos:** extratos e conferência.
+- **Caixa e resultados:** só visualização.
+
+As permissões valem no banco de dados (regras em `supabase/permissoes.sql`). Mesmo que alguém tente burlar a tela, o banco não entrega nem grava o que a pessoa não pode.
+
+A pessoa cadastrada entra pelo app com o próprio e-mail, recebendo o link de acesso.
 
 ## Segurança
 

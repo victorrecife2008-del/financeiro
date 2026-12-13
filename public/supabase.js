@@ -154,7 +154,7 @@ async function entrar(sessao) {
   const u = sessao && sessao.user;
   if (!u) { tela.hidden = false; passo(1); return; }
   mostrar("Verificando acesso…");
-  const { data, error } = await sb.from("acesso").select("email,papel").eq("email", String(u.email).toLowerCase()).limit(1);
+  const { data, error } = await sb.from("acesso").select("email,nome,papel,permissoes").eq("email", String(u.email).toLowerCase()).limit(1);
   if (error || !data || !data.length) {
     tela.hidden = false; $("#passo1").hidden = true; $("#passo2").hidden = true;
     msg.innerHTML = ""; msg.className = "erro";
@@ -165,61 +165,108 @@ async function entrar(sessao) {
   tela.hidden = true; mostrar("");
   if (/[?&]code=/.test(location.search)) history.replaceState(null, "", location.pathname + location.hash);
   document.querySelectorAll("[data-usuario]").forEach(el => el.textContent = u.email);
-  if (data[0].papel === "admin_geral") ativarAdmin(u.email);
+  aplicarPermissoes(data[0]);
   if (!iniciado) { iniciado = true; resolver({ db: dbApi, assets: assetsApi, sample: sampleApi }); }
 }
 
-// ---------- administração de acesso (só o administrador geral vê) ----------
-let adminPronto = false;
-function ativarAdmin(meuEmail) {
-  if (adminPronto) return; adminPronto = true;
-  const botao = estilo => { const b = document.createElement("button"); b.className = "btn sm"; b.textContent = "Usuários e acesso"; b.dataset.acesso = "1"; if (estilo) b.style.cssText = estilo; return b; };
-  const ft = document.querySelector(".side-ft .user");
-  if (ft) ft.after(botao("width:100%;margin-bottom:8px;background:transparent;color:#c9d0e6;border-color:#2a3358"));
-  const mais = document.querySelector("#mais [data-sair]");
-  if (mais) mais.before(botao());
-  const d = document.createElement("dialog"); d.id = "dlgAcesso";
-  d.innerHTML = `<div style="padding:20px;display:grid;gap:14px">
-    <h3>Usuários e acesso</h3>
-    <p class="small mut" style="margin:0">Quem está nesta lista pode entrar no app. O administrador geral não pode ser alterado nem removido.</p>
-    <div id="acLista" class="rows"></div>
-    <div class="f"><label for="acEmail">Liberar novo e-mail</label><input id="acEmail" type="email" placeholder="pessoa@exemplo.com"></div>
-    <p class="erro" id="acErro"></p>
-    <div class="fim"><button type="button" class="btn" id="acFechar">Fechar</button><button type="button" class="btn pri" id="acAdd">Liberar acesso</button></div></div>`;
-  document.body.append(d);
-  const erro = t => { d.querySelector("#acErro").textContent = t || ""; };
+// ---------- permissões e aba Usuários ----------
+const MODS = [
+  ["entradas", "Entradas", "Vendas, repasses do iFood e transferências", true],
+  ["despesas", "Despesas", "Despesas, contas a pagar e notas fiscais", true],
+  ["bancos", "Bancos", "Extratos e conferência", true],
+  ["caixa", "Caixa e resultados", "Caixa, faturamento e resultado do mês", false]
+];
+const NIVEL = { nenhum: "Sem acesso", ver: "Ver", editar: "Editar" };
+const VIEW_MOD = { entradas: "entradas", ifood: "entradas", transferencias: "entradas", lancamentos: "despesas", apagar: "despesas", notas: "despesas", conferencia: "bancos", extratos: "bancos", caixa: "caixa" };
+let meu = null;
+function nivel(mod) { if (!meu) return "nenhum"; if (meu.papel !== "responsavel") return "editar"; return (meu.permissoes || {})[mod] || "nenhum"; }
+function aplicarPermissoes(row) {
+  meu = row;
+  const b = document.body;
+  b.classList.toggle("admin", row.papel !== "responsavel");
+  MODS.forEach(([m]) => { const n = nivel(m); b.classList.toggle("no-" + m, n === "nenhum"); b.classList.toggle("ro-" + m, n === "ver"); });
+  const checar = () => { const v = location.hash.slice(1); if ((v === "usuarios" && row.papel === "responsavel") || (VIEW_MOD[v] && nivel(VIEW_MOD[v]) === "nenhum")) location.hash = "painel"; };
+  addEventListener("hashchange", checar); checar();
+  document.querySelectorAll("aside nav .sec").forEach(sec => {
+    let el = sec.nextElementSibling, algum = false;
+    while (el && !el.classList.contains("sec")) { if (getComputedStyle(el).display !== "none") algum = true; el = el.nextElementSibling; }
+    sec.hidden = !algum;
+  });
+  if (row.papel !== "responsavel") iniciarUsuarios();
+}
+
+let usuariosProntos = false, editando = null;
+function iniciarUsuarios() {
+  if (usuariosProntos) return; usuariosProntos = true;
+  const perm = $("#uPerm");
+  perm.innerHTML = MODS.map(([m, n, d, edita]) => `<div class="pl"><div><b>${n}</b><small>${d}</small></div><div class="seg" role="radiogroup" aria-label="${n}">` +
+    ["nenhum", "ver", ...(edita ? ["editar"] : [])].map(v => `<label><input type="radio" name="p_${m}" value="${v}"${v === "nenhum" ? " checked" : ""}><span>${NIVEL[v]}</span></label>`).join("") + `</div></div>`).join("");
+  const papel = () => (document.querySelector('input[name=uPapel]:checked') || {}).value || "responsavel";
+  const togPapel = () => { $("#uPermBox").hidden = papel() !== "responsavel"; };
+  document.querySelectorAll('input[name=uPapel]').forEach(i => i.addEventListener("change", togPapel));
+  const erro = t => { $("#uErro").textContent = t || ""; };
+  const limpar = () => {
+    editando = null; $("#uTit").textContent = "Cadastrar pessoa"; $("#uNovo").hidden = true; $("#uCancelar").hidden = true;
+    $("#uNome").value = ""; $("#uEmail").value = ""; $("#uEmail").disabled = false;
+    document.querySelector('input[name=uPapel][value=responsavel]').checked = true;
+    MODS.forEach(([m]) => { document.querySelector(`input[name=p_${m}][value=nenhum]`).checked = true; });
+    togPapel(); erro("");
+  };
+  const resumo = r => r.papel === "admin_geral" ? "Tudo · fixo" : r.papel === "admin" ? "Tudo" :
+    MODS.map(([m, n]) => { const v = (r.permissoes || {})[m] || "nenhum"; return v === "nenhum" ? "" : n + ": " + NIVEL[v].toLowerCase(); }).filter(Boolean).join(" · ") || "Nenhuma área";
+  const PAPEL = { admin_geral: ["Administrador geral", "ok"], admin: ["Administrador", "b"], responsavel: ["Responsável", ""] };
+  let lista = [];
   async function listar() {
-    const box = d.querySelector("#acLista"); box.textContent = "Carregando…";
-    const { data, error } = await sb.from("acesso").select("email,papel").order("papel").order("email");
-    if (error) { box.textContent = "Erro ao carregar: " + error.message; return; }
-    box.innerHTML = "";
+    const tb = $("#tUsu tbody");
+    const { data, error } = await sb.from("acesso").select("email,nome,papel,permissoes").order("papel").order("nome");
+    if (error) { tb.innerHTML = ""; erro("Erro ao carregar pessoas: " + error.message); return; }
+    lista = data; $("#uConta").textContent = data.length + " pessoa(s)";
+    tb.innerHTML = "";
     data.forEach(r => {
-      const l = document.createElement("div");
-      const n = document.createElement("span"); n.className = "gr"; n.textContent = r.email; l.append(n);
-      if (r.papel === "admin_geral") { const c = document.createElement("span"); c.className = "chip ok"; c.textContent = "Administrador geral"; l.append(c); }
+      const tr = document.createElement("tr");
+      const td1 = document.createElement("td"); const nm = document.createElement("div"); nm.className = "ds"; nm.textContent = r.nome || (r.papel === "admin_geral" ? "Administrador geral" : "—"); const em = document.createElement("div"); em.className = "sub"; em.textContent = r.email; td1.append(nm, em);
+      const td2 = document.createElement("td"); const ch = document.createElement("span"); ch.className = "chip " + PAPEL[r.papel][1]; ch.textContent = PAPEL[r.papel][0]; td2.append(ch);
+      const td3 = document.createElement("td"); td3.className = "small"; td3.textContent = resumo(r);
+      const td4 = document.createElement("td"); const ac = document.createElement("div"); ac.className = "acts";
+      if (r.papel === "admin_geral") { const f = document.createElement("span"); f.className = "small mut"; f.textContent = "Não pode ser alterado"; ac.append(f); }
       else {
-        const b = document.createElement("button"); b.className = "btn sm"; b.textContent = "Remover";
-        b.onclick = async () => {
-          if (!b.dataset.c) { b.dataset.c = 1; b.textContent = "Confirmar?"; return; }
-          b.disabled = true; erro("");
-          const { error } = await sb.from("acesso").delete().eq("email", r.email);
-          if (error) { erro("Não foi possível remover: " + error.message); b.disabled = false; return; }
-          listar();
+        const e = document.createElement("button"); e.className = "btn sm"; e.textContent = "Editar"; e.onclick = () => editar(r);
+        const x = document.createElement("button"); x.className = "btn sm"; x.textContent = "Remover";
+        x.onclick = async () => {
+          if (!x.dataset.c) { x.dataset.c = 1; x.textContent = "Confirmar?"; setTimeout(() => { if (x.isConnected) { delete x.dataset.c; x.textContent = "Remover"; } }, 3000); return; }
+          x.disabled = true; const { error } = await sb.from("acesso").delete().eq("email", r.email);
+          if (error) { erro("Não foi possível remover: " + error.message); x.disabled = false; return; }
+          if (editando === r.email) limpar(); listar();
         };
-        l.append(b);
+        ac.append(e, x);
       }
-      box.append(l);
+      td4.append(ac); tr.append(td1, td2, td3, td4); tb.append(tr);
     });
   }
-  d.querySelector("#acFechar").onclick = () => d.close();
-  d.querySelector("#acAdd").onclick = async () => {
-    const em = d.querySelector("#acEmail").value.trim().toLowerCase();
-    if (!/^\S+@\S+\.\S+$/.test(em)) { erro("Digite um e-mail válido."); return; }
-    erro("");
-    const { error } = await sb.from("acesso").insert({ email: em, papel: "usuario" });
-    if (error) { erro(/duplicate|unique/i.test(error.message) ? "Esse e-mail já tem acesso." : "Não foi possível liberar: " + error.message); return; }
-    d.querySelector("#acEmail").value = ""; listar();
+  function editar(r) {
+    editando = r.email; $("#uTit").textContent = "Editar pessoa"; $("#uNovo").hidden = false; $("#uCancelar").hidden = false;
+    $("#uNome").value = r.nome || ""; $("#uEmail").value = r.email; $("#uEmail").disabled = true;
+    document.querySelector(`input[name=uPapel][value=${r.papel}]`).checked = true;
+    MODS.forEach(([m]) => { const v = (r.permissoes || {})[m] || "nenhum"; const i = document.querySelector(`input[name=p_${m}][value=${v}]`); if (i) i.checked = true; });
+    togPapel(); erro(""); $("#uNome").focus();
+  }
+  $("#uNovo").onclick = limpar; $("#uCancelar").onclick = limpar;
+  $("#uSalvar").onclick = async () => {
+    const nome = $("#uNome").value.trim(), email = $("#uEmail").value.trim().toLowerCase(), p = papel();
+    if (!nome) return erro("Informe o nome.");
+    if (!/^\S+@\S+\.\S+$/.test(email)) return erro("Informe um e-mail válido.");
+    const permissoes = {};
+    MODS.forEach(([m]) => { permissoes[m] = (document.querySelector(`input[name=p_${m}]:checked`) || {}).value || "nenhum"; });
+    if (p === "responsavel" && MODS.every(([m]) => permissoes[m] === "nenhum")) return erro("Libere pelo menos uma área para o responsável.");
+    const dados = { nome, papel: p, permissoes: p === "responsavel" ? permissoes : {} };
+    const btn = $("#uSalvar"); btn.disabled = true; erro("");
+    const { error } = editando ? await sb.from("acesso").update(dados).eq("email", editando) : await sb.from("acesso").insert({ email, ...dados });
+    btn.disabled = false;
+    if (error) return erro(/duplicate|unique/i.test(error.message) ? "Esse e-mail já está cadastrado." : "Não foi possível salvar: " + error.message);
+    limpar(); listar();
   };
-  document.addEventListener("click", e => { if (e.target.closest("[data-acesso]")) { listar(); erro(""); d.showModal(); const m = document.querySelector("#mais"); if (m) m.classList.remove("on"); } });
+  limpar(); listar();
+  addEventListener("hashchange", () => { if (location.hash === "#usuarios") listar(); });
 }
+
 sb.auth.onAuthStateChange((ev, s) => { if (ev === "SIGNED_OUT") { tela.hidden = false; passo(1); return; } if (ev === "INITIAL_SESSION" || ev === "SIGNED_IN") setTimeout(() => entrar(s), 0); });

@@ -288,6 +288,60 @@ details summary{cursor:pointer;padding:10px 16px;font-size:13px;color:var(--mut)
     <p class="small mut">“Pode gerar crédito” é uma indicação: pagamento com nota fiscal de fornecedor com CNPJ. Quem confirma o crédito, conforme o regime de cada fornecedor, é a contabilidade.</p>
   </section>
 
+<style>
+/* permissões: o app esconde o que a pessoa não pode ver ou editar (o banco também bloqueia) */
+body:not(.admin) [data-v=usuarios],body:not(.admin) .sec-adm{display:none!important}
+body.no-entradas :is([data-v=entradas],[data-v=ifood],[data-v=transferencias]),
+body.no-despesas :is([data-v=lancamentos],[data-v=apagar],[data-v=notas]),
+body.no-bancos :is([data-v=conferencia],[data-v=extratos]),
+body.no-caixa [data-v=caixa]{display:none!important}
+body.ro-despesas :is(#novo,.top label[for=auto],#drop,#nfDrop,#tLanc button,#tAp button,#tNf button,#conf [data-lan],#conf [data-all],#conf [data-env]){display:none!important}
+body.ro-entradas :is(#novoE,[data-nova],#tVen button,#tIf button,#tTr button,#conf [data-tr]){display:none!important}
+body.ro-bancos :is(#bancos button,#bancos textarea,#conf [data-ign],#conf [data-vol]){display:none!important}
+.perm{display:grid;gap:8px}
+.perm .pl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.perm .pl b{display:block;font-size:14px}.perm .pl small{color:var(--mut);font-size:12px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg label{display:block;cursor:pointer}
+.seg input{position:absolute;opacity:0;width:1px;height:1px}
+.seg span{display:block;padding:8px 12px;font-size:13px;font-weight:600;color:var(--mut);min-width:64px;text-align:center}
+.seg input:checked+span{background:var(--blue);color:#fff}
+.seg input:focus-visible+span{outline:3px solid var(--blue);outline-offset:-3px}
+.papeis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px}
+.papeis label{display:grid;gap:2px;padding:12px;border:1px solid var(--line);border-radius:10px;cursor:pointer;background:var(--card)}
+.papeis label:has(input:checked){border-color:var(--blue);box-shadow:0 0 0 1px var(--blue)}
+.papeis input{accent-color:var(--blue);width:18px!important;height:18px;min-height:0!important;padding:0;vertical-align:-3px;margin:0 6px 0 0}
+.papeis small{color:var(--mut)}
+@media(max-width:600px){.perm .pl{grid-template-columns:minmax(0,1fr)}}
+</style>
+  <section class="view" id="v-usuarios">
+    <div style="display:grid;gap:16px">
+      <div class="card">
+        <div class="ph"><h2 id="uTit">Cadastrar pessoa</h2><button class="btn sm" id="uNovo" hidden>+ Nova pessoa</button></div>
+        <div class="pb" style="display:grid;gap:14px">
+          <div class="dois">
+            <div class="f"><label for="uNome">Nome</label><input id="uNome" placeholder="Nome da pessoa"></div>
+            <div class="f"><label for="uEmail">E-mail (usado para entrar)</label><input id="uEmail" type="email" placeholder="pessoa@exemplo.com"></div>
+          </div>
+          <div class="f"><label>Papel</label>
+            <div class="papeis">
+              <label><span><input type="radio" name="uPapel" value="admin"> <b>Administrador</b></span><small>Vê e edita tudo e cadastra pessoas. Não pode alterar o administrador geral.</small></label>
+              <label><span><input type="radio" name="uPapel" value="responsavel" checked> <b>Responsável</b></span><small>Acessa só as áreas liberadas abaixo, para ver ou editar.</small></label>
+            </div>
+          </div>
+          <div class="f" id="uPermBox"><label>O que essa pessoa acessa</label><div class="perm" id="uPerm"></div></div>
+          <p class="erro" id="uErro"></p>
+          <div class="fim" style="border:0;padding:0"><button class="btn" id="uCancelar" hidden>Cancelar edição</button><button class="btn pri" id="uSalvar">Salvar pessoa</button></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="ph"><h2>Pessoas com acesso</h2><span class="small mut" id="uConta"></span></div>
+        <div class="scroll"><table class="tb stack lab" id="tUsu"><thead><tr><th>Pessoa</th><th>Papel</th><th>Acessos</th><th></th></tr></thead><tbody></tbody></table></div>
+      </div>
+    </div>
+    <p class="small mut">O administrador geral é fixo: não pode ser alterado nem removido. As permissões valem no banco de dados, não só nas telas.</p>
+  </section>
+
   <section class="view" id="v-conferencia">
     <p class="mut" style="margin:0 0 14px">Cada saída do extrato (PDF ou OFX) é cruzada com as despesas lançadas: mesmo valor, mesma conta e até 4 dias de diferença.</p>
     <div id="conf"></div>
@@ -457,9 +511,10 @@ const IC={
  ifood:'<path d="M6 8h12l-1 12H7z"/><path d="M9 8a3 3 0 0 1 6 0"/>',
  transferencias:'<path d="M4 8h14l-3-3M20 16H6l3 3"/>',
  notas:'<path d="M14 3H6a2 2 0 0 0-2 2v16l3-2 3 2 3-2 3 2 3-2V8z"/><path d="M14 3v5h5M8 11h8M8 15h5"/>',
+ usuarios:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>',
  mais:'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>'};
-const VIEWS=[["painel","Painel"],["caixa","Caixa"],["entradas","Vendas"],["ifood","Repasses iFood"],["transferencias","Transferências"],["lancamentos","Despesas"],["apagar","A pagar"],["notas","Notas fiscais"],["conferencia","Conferência"],["extratos","Extratos"]];
-const GRUPOS=[["Visão geral",["painel","caixa"]],["Entradas",["entradas","ifood","transferencias"]],["Saídas",["lancamentos","apagar","notas"]],["Bancos",["conferencia","extratos"]]];
+const VIEWS=[["painel","Painel"],["caixa","Caixa"],["entradas","Vendas"],["ifood","Repasses iFood"],["transferencias","Transferências"],["lancamentos","Despesas"],["apagar","A pagar"],["notas","Notas fiscais"],["conferencia","Conferência"],["extratos","Extratos"],["usuarios","Usuários"]];
+const GRUPOS=[["Visão geral",["painel","caixa"]],["Entradas",["entradas","ifood","transferencias"]],["Saídas",["lancamentos","apagar","notas"]],["Bancos",["conferencia","extratos"]],["Administração",["usuarios"]]];
 const TABS=["painel","entradas","lancamentos","caixa"];
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
