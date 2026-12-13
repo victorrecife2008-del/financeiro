@@ -1,0 +1,16 @@
+rules_version = '2';
+// Arquivos (PDFs, fotos, XMLs) só para quem está na lista de acesso do Firestore.
+service firebase.storage {
+  match /b/{bucket}/o {
+    function liberado() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in firestore.get(/databases/(default)/documents/config/acesso).data.emails;
+    }
+    match /arquivos/{caminho=**} {
+      allow read: if liberado();
+      allow create: if liberado() && request.resource.size < 32 * 1024 * 1024;
+      allow update, delete: if false;
+    }
+  }
+}
