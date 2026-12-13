@@ -151,7 +151,7 @@ async function entrar(sessao) {
   const u = sessao && sessao.user;
   if (!u) { tela.hidden = false; passo(1); return; }
   mostrar("Verificando acesso…");
-  const { data, error } = await sb.from("acesso").select("email").limit(1);
+  const { data, error } = await sb.from("acesso").select("email,papel").eq("email", String(u.email).toLowerCase()).limit(1);
   if (error || !data || !data.length) {
     tela.hidden = false; $("#passo1").hidden = true; $("#passo2").hidden = true;
     msg.innerHTML = ""; msg.className = "erro";
@@ -162,6 +162,61 @@ async function entrar(sessao) {
   tela.hidden = true; mostrar("");
   if (/[?&]code=/.test(location.search)) history.replaceState(null, "", location.pathname + location.hash);
   document.querySelectorAll("[data-usuario]").forEach(el => el.textContent = u.email);
+  if (data[0].papel === "admin_geral") ativarAdmin(u.email);
   if (!iniciado) { iniciado = true; resolver({ db: dbApi, assets: assetsApi, sample: sampleApi }); }
+}
+
+// ---------- administração de acesso (só o administrador geral vê) ----------
+let adminPronto = false;
+function ativarAdmin(meuEmail) {
+  if (adminPronto) return; adminPronto = true;
+  const botao = estilo => { const b = document.createElement("button"); b.className = "btn sm"; b.textContent = "Usuários e acesso"; b.dataset.acesso = "1"; if (estilo) b.style.cssText = estilo; return b; };
+  const ft = document.querySelector(".side-ft .user");
+  if (ft) ft.after(botao("width:100%;margin-bottom:8px;background:transparent;color:#c9d0e6;border-color:#2a3358"));
+  const mais = document.querySelector("#mais [data-sair]");
+  if (mais) mais.before(botao());
+  const d = document.createElement("dialog"); d.id = "dlgAcesso";
+  d.innerHTML = `<div style="padding:20px;display:grid;gap:14px">
+    <h3>Usuários e acesso</h3>
+    <p class="small mut" style="margin:0">Quem está nesta lista pode entrar no app. O administrador geral não pode ser alterado nem removido.</p>
+    <div id="acLista" class="rows"></div>
+    <div class="f"><label for="acEmail">Liberar novo e-mail</label><input id="acEmail" type="email" placeholder="pessoa@exemplo.com"></div>
+    <p class="erro" id="acErro"></p>
+    <div class="fim"><button type="button" class="btn" id="acFechar">Fechar</button><button type="button" class="btn pri" id="acAdd">Liberar acesso</button></div></div>`;
+  document.body.append(d);
+  const erro = t => { d.querySelector("#acErro").textContent = t || ""; };
+  async function listar() {
+    const box = d.querySelector("#acLista"); box.textContent = "Carregando…";
+    const { data, error } = await sb.from("acesso").select("email,papel").order("papel").order("email");
+    if (error) { box.textContent = "Erro ao carregar: " + error.message; return; }
+    box.innerHTML = "";
+    data.forEach(r => {
+      const l = document.createElement("div");
+      const n = document.createElement("span"); n.className = "gr"; n.textContent = r.email; l.append(n);
+      if (r.papel === "admin_geral") { const c = document.createElement("span"); c.className = "chip ok"; c.textContent = "Administrador geral"; l.append(c); }
+      else {
+        const b = document.createElement("button"); b.className = "btn sm"; b.textContent = "Remover";
+        b.onclick = async () => {
+          if (!b.dataset.c) { b.dataset.c = 1; b.textContent = "Confirmar?"; return; }
+          b.disabled = true; erro("");
+          const { error } = await sb.from("acesso").delete().eq("email", r.email);
+          if (error) { erro("Não foi possível remover: " + error.message); b.disabled = false; return; }
+          listar();
+        };
+        l.append(b);
+      }
+      box.append(l);
+    });
+  }
+  d.querySelector("#acFechar").onclick = () => d.close();
+  d.querySelector("#acAdd").onclick = async () => {
+    const em = d.querySelector("#acEmail").value.trim().toLowerCase();
+    if (!/^\S+@\S+\.\S+$/.test(em)) { erro("Digite um e-mail válido."); return; }
+    erro("");
+    const { error } = await sb.from("acesso").insert({ email: em, papel: "usuario" });
+    if (error) { erro(/duplicate|unique/i.test(error.message) ? "Esse e-mail já tem acesso." : "Não foi possível liberar: " + error.message); return; }
+    d.querySelector("#acEmail").value = ""; listar();
+  };
+  document.addEventListener("click", e => { if (e.target.closest("[data-acesso]")) { listar(); erro(""); d.showModal(); const m = document.querySelector("#mais"); if (m) m.classList.remove("on"); } });
 }
 sb.auth.onAuthStateChange((ev, s) => { if (ev === "SIGNED_OUT") { tela.hidden = false; passo(1); return; } if (ev === "INITIAL_SESSION" || ev === "SIGNED_IN") setTimeout(() => entrar(s), 0); });

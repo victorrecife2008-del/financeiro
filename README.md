@@ -31,9 +31,13 @@ vercel.json                diz à Vercel para publicar a pasta public/
 
 Depois de entrar, o app mantém a sessão aberta. O plano grátis do Supabase envia poucos e-mails de login por hora. Se aparecer "Muitos pedidos seguidos", espere alguns minutos e tente de novo.
 
-## Liberar ou tirar acesso
+## Administrador geral e acesso
 
-Só entra quem estiver na tabela `acesso`. No painel do Supabase, abra **SQL Editor** e rode:
+O administrador geral é **victorrecife2008@gmail.com**. Ele é fixo: o próprio banco recusa qualquer tentativa de alterar ou remover esse acesso, e não aceita outro administrador geral (veja `supabase/admin.sql`).
+
+Só entra no app quem estiver na lista de acesso. O administrador geral libera e tira acesso pelo próprio app, no botão **Usuários e acesso**, no rodapé do menu (no celular, em **Mais**).
+
+Também dá para fazer pelo painel do Supabase, no **SQL Editor**:
 
 ```sql
 insert into public.acesso (email) values ('pessoa@exemplo.com');   -- liberar
