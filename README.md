@@ -5,9 +5,9 @@ Este é o app financeiro da empresa. Ele está publicado em dois endereços, que
 - GitHub Pages: https://victorrecife2008-del.github.io/financeiro/
 - Vercel: https://financeiro-three-opal.vercel.app/
 
-Você abre o app que você abre no navegador e pode instalar no Android e no computador (Windows ou Mac):
+Ele abre no navegador e pode ser instalado no Android e no computador (Windows ou Mac):
 
-- **Site:** hospedado de graça no GitHub Pages.
+- **Site:** hospedado de graça no GitHub Pages e na Vercel. Cada alteração enviada ao GitHub atualiza os dois.
 - **Login, dados e arquivos:** ficam no Firebase (Authentication, Firestore e Storage).
 - **Leitura automática:** comprovantes, boletos, extratos, notas e relatórios do iFood são lidos por uma Cloud Function do Firebase que chama a API do Claude.
 
