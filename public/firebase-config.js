@@ -1,12 +1,11 @@
-// Cole aqui a configuração do seu projeto Firebase
-// (Console do Firebase > Configurações do projeto > Seus apps > App da Web > Configuração).
+// Configuração do projeto Firebase "financeiro-empresa".
 // Esses valores não são secretos: quem protege os dados são as regras do Firestore e do Storage.
 window.FIREBASE_CONFIG = {
-  apiKey: "COLE_AQUI",
-  authDomain: "SEU-PROJETO.firebaseapp.com",
-  projectId: "SEU-PROJETO",
-  storageBucket: "SEU-PROJETO.firebasestorage.app",
-  messagingSenderId: "000000000000",
-  appId: "1:000000000000:web:0000000000000000",
+  apiKey: "AIzaSyB1GADkWo4152do1MfVlM8NO5_-1Spji44",
+  authDomain: "financeiro-empresa-89b17.firebaseapp.com",
+  projectId: "financeiro-empresa-89b17",
+  storageBucket: "financeiro-empresa-89b17.firebasestorage.app",
+  messagingSenderId: "946961448980",
+  appId: "1:946961448980:web:b6343b61700a74e8ff6701",
   functionsRegion: "southamerica-east1"
 };
