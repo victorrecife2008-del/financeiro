@@ -129,24 +129,36 @@ const sampleRemoto = Object.assign((input, o) => perguntar(typeof input === "str
 // passa a usar a função "ler" do Supabase com a API do Claude.
 const sampleApi = cfg.leituraIA ? sampleRemoto : window.LeitorLocal;
 
-// ---------- login por e-mail ----------
+// ---------- login por e-mail e senha ----------
 let resolver; window.__firebaseApi = new Promise(r => resolver = r);
-const passo = n => { $("#passo1").hidden = n !== 1; $("#passo2").hidden = n !== 2; };
-let emailLogin = "";
-try { emailLogin = localStorage.getItem("fin_email") || ""; } catch { }
-$("#loginEmail").value = emailLogin;
-
-$("#loginBtn").addEventListener("click", async () => {
-  const email = $("#loginEmail").value.trim().toLowerCase();
+const passo = () => { $("#passo1").hidden = false; };
+try { $("#loginEmail").value = localStorage.getItem("fin_email") || ""; } catch { }
+$("#passo1").addEventListener("submit", async e => {
+  e.preventDefault();
+  const email = $("#loginEmail").value.trim().toLowerCase(), password = $("#loginSenha").value;
   if (!/^\S+@\S+\.\S+$/.test(email)) { mostrar("Digite um e-mail válido.", true); return; }
-  mostrar("Enviando…");
-  const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: true } });
-  if (error) { mostrar(/rate|seconds/i.test(error.message) ? "Muitos pedidos seguidos. Aguarde alguns minutos e tente de novo." : "Não foi possível enviar: " + error.message, true); return; }
-  emailLogin = email; try { localStorage.setItem("fin_email", email); } catch { }
-  $("#loginPara").textContent = email; passo(2); mostrar("");
+  if (!password) { mostrar("Digite a senha.", true); return; }
+  mostrar("Entrando…"); $("#loginBtn").disabled = true;
+  const { error } = await sb.auth.signInWithPassword({ email, password });
+  $("#loginBtn").disabled = false;
+  if (error) { mostrar(/invalid|credentials/i.test(error.message) ? "E-mail ou senha incorretos." : /rate|too many/i.test(error.message) ? "Muitas tentativas. Aguarde alguns minutos." : "Não foi possível entrar: " + error.message, true); return; }
+  try { localStorage.setItem("fin_email", email); } catch { }
+  $("#loginSenha").value = "";
 });
-$("#loginEmail").addEventListener("keydown", e => { if (e.key === "Enter") $("#loginBtn").click(); });
-$("#voltarBtn").addEventListener("click", () => { passo(1); mostrar(""); });
+// trocar a própria senha
+document.addEventListener("click", e => { if (e.target.closest("[data-senha]")) { $("#sNova").value = ""; $("#sConf").value = ""; $("#sErro").textContent = ""; const m = $("#mais"); if (m) m.classList.remove("on"); $("#dlgSenha").showModal(); } });
+$("#sCancelar").addEventListener("click", () => $("#dlgSenha").close());
+$("#frmSenha").addEventListener("submit", async e => {
+  e.preventDefault();
+  const a = $("#sNova").value, b = $("#sConf").value, err = t => { $("#sErro").textContent = t; };
+  if (a.length < 8) return err("A senha precisa ter pelo menos 8 caracteres.");
+  if (a !== b) return err("As duas senhas não são iguais.");
+  $("#sSalvar").disabled = true;
+  const { error } = await sb.auth.updateUser({ password: a });
+  $("#sSalvar").disabled = false;
+  if (error) return err(/same|different/i.test(error.message) ? "A nova senha precisa ser diferente da atual." : "Não foi possível trocar: " + error.message);
+  $("#dlgSenha").close(); alertar("Senha alterada.");
+});
 document.addEventListener("click", e => { if (e.target.closest("[data-sair]")) sb.auth.signOut().then(() => location.reload()); });
 
 let iniciado = false;
@@ -196,6 +208,13 @@ function aplicarPermissoes(row) {
 }
 
 let usuariosProntos = false, editando = null;
+// cria, redefine senha ou apaga a conta de login (função "usuarios" no Supabase; só administradores)
+async function contas(acao, email, senha) {
+  const { error } = await sb.functions.invoke("usuarios", { body: { acao, email, senha } });
+  if (!error) return "";
+  let det = ""; try { det = (await error.context.json()).error || ""; } catch { }
+  return det || error.message || "erro desconhecido.";
+}
 function iniciarUsuarios() {
   if (usuariosProntos) return; usuariosProntos = true;
   const perm = $("#uPerm");
@@ -207,7 +226,8 @@ function iniciarUsuarios() {
   const erro = t => { $("#uErro").textContent = t || ""; };
   const limpar = () => {
     editando = null; $("#uTit").textContent = "Cadastrar pessoa"; $("#uNovo").hidden = true; $("#uCancelar").hidden = true;
-    $("#uNome").value = ""; $("#uEmail").value = ""; $("#uEmail").disabled = false;
+    $("#uNome").value = ""; $("#uEmail").value = ""; $("#uEmail").disabled = false; $("#uSenha").value = "";
+    $("#uSenhaL").textContent = "Senha inicial"; $("#uSenha").placeholder = "Mínimo de 8 caracteres";
     document.querySelector('input[name=uPapel][value=responsavel]').checked = true;
     MODS.forEach(([m]) => { document.querySelector(`input[name=p_${m}][value=nenhum]`).checked = true; });
     togPapel(); erro("");
@@ -234,7 +254,7 @@ function iniciarUsuarios() {
         const x = document.createElement("button"); x.className = "btn sm"; x.textContent = "Remover";
         x.onclick = async () => {
           if (!x.dataset.c) { x.dataset.c = 1; x.textContent = "Confirmar?"; setTimeout(() => { if (x.isConnected) { delete x.dataset.c; x.textContent = "Remover"; } }, 3000); return; }
-          x.disabled = true; const { error } = await sb.from("acesso").delete().eq("email", r.email);
+          x.disabled = true; await contas("excluir", r.email); const { error } = await sb.from("acesso").delete().eq("email", r.email);
           if (error) { erro("Não foi possível remover: " + error.message); x.disabled = false; return; }
           if (editando === r.email) limpar(); listar();
         };
@@ -245,7 +265,8 @@ function iniciarUsuarios() {
   }
   function editar(r) {
     editando = r.email; $("#uTit").textContent = "Editar pessoa"; $("#uNovo").hidden = false; $("#uCancelar").hidden = false;
-    $("#uNome").value = r.nome || ""; $("#uEmail").value = r.email; $("#uEmail").disabled = true;
+    $("#uNome").value = r.nome || ""; $("#uEmail").value = r.email; $("#uEmail").disabled = true; $("#uSenha").value = "";
+    $("#uSenhaL").textContent = "Nova senha (opcional)"; $("#uSenha").placeholder = "Deixe em branco para manter a atual";
     document.querySelector(`input[name=uPapel][value=${r.papel}]`).checked = true;
     MODS.forEach(([m]) => { const v = (r.permissoes || {})[m] || "nenhum"; const i = document.querySelector(`input[name=p_${m}][value=${v}]`); if (i) i.checked = true; });
     togPapel(); erro(""); $("#uNome").focus();
@@ -258,11 +279,19 @@ function iniciarUsuarios() {
     const permissoes = {};
     MODS.forEach(([m]) => { permissoes[m] = (document.querySelector(`input[name=p_${m}]:checked`) || {}).value || "nenhum"; });
     if (p === "responsavel" && MODS.every(([m]) => permissoes[m] === "nenhum")) return erro("Libere pelo menos uma área para o responsável.");
+    const senha = $("#uSenha").value;
+    if (!editando && senha.length < 8) return erro("Defina uma senha inicial com pelo menos 8 caracteres.");
+    if (editando && senha && senha.length < 8) return erro("A nova senha precisa ter pelo menos 8 caracteres.");
     const dados = { nome, papel: p, permissoes: p === "responsavel" ? permissoes : {} };
     const btn = $("#uSalvar"); btn.disabled = true; erro("");
     const { error } = editando ? await sb.from("acesso").update(dados).eq("email", editando) : await sb.from("acesso").insert({ email, ...dados });
+    if (error) { btn.disabled = false; return erro(/duplicate|unique/i.test(error.message) ? "Esse e-mail já está cadastrado." : "Não foi possível salvar: " + error.message); }
+    if (senha) {
+      const r = await contas("senha", editando || email, senha);
+      if (r) { btn.disabled = false; listar(); return erro("Pessoa salva, mas a senha não foi definida: " + r + " Edite a pessoa e tente de novo."); }
+    }
     btn.disabled = false;
-    if (error) return erro(/duplicate|unique/i.test(error.message) ? "Esse e-mail já está cadastrado." : "Não foi possível salvar: " + error.message);
+    alertar(editando ? (senha ? "Pessoa atualizada e senha redefinida." : "Pessoa atualizada.") : "Pessoa cadastrada. Passe o e-mail e a senha para ela entrar.");
     limpar(); listar();
   };
   limpar(); listar();

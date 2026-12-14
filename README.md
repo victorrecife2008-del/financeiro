@@ -27,10 +27,14 @@ vercel.json                diz à Vercel para publicar a pasta public/
 
 ## Entrar no app
 
-1. Digite seu e-mail e toque em **Receber link de acesso**.
-2. Abra o e-mail **no mesmo aparelho** e toque no link.
+O login é por **e-mail e senha**. Ninguém consegue criar conta sozinho: o cadastro livre está desligado no Supabase.
 
-Depois de entrar, o app mantém a sessão aberta. O plano grátis do Supabase envia poucos e-mails de login por hora. Se aparecer "Muitos pedidos seguidos", espere alguns minutos e tente de novo.
+- **Administrador geral:** a conta de victorrecife2008@gmail.com foi criada no painel do Supabase (Authentication > Users), com a senha definida por ele.
+- **Demais pessoas:** um administrador cadastra na aba **Usuários**, com uma senha inicial (mínimo de 8 caracteres), e passa e-mail e senha para a pessoa.
+- **Trocar a senha:** cada pessoa troca a própria senha em **Trocar minha senha**, no rodapé do menu (no celular, em **Mais**).
+- **Esqueceu a senha:** um administrador edita a pessoa em **Usuários** e define uma nova senha. A do administrador geral só é redefinida pelo painel do Supabase.
+
+A criação e a redefinição de senhas passam pela função `usuarios` do Supabase (`supabase/functions/usuarios`), que só aceita pedidos de administradores.
 
 ## Pessoas, papéis e permissões
 
@@ -51,7 +55,7 @@ A aba **Usuários** (em Administração) só aparece para administradores. Nela 
 
 As permissões valem no banco de dados (regras em `supabase/permissoes.sql`). Mesmo que alguém tente burlar a tela, o banco não entrega nem grava o que a pessoa não pode.
 
-A pessoa cadastrada entra pelo app com o próprio e-mail, recebendo o link de acesso.
+A pessoa cadastrada entra pelo app com o e-mail e a senha definidos no cadastro.
 
 ## Segurança
 

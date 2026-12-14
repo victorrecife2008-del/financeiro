@@ -88,15 +88,15 @@ aside .sec{font-size:12px;color:#7f88a6;padding:16px 12px 6px}
 </style>
 <div id="login" hidden><div class="box">
   <div class="lg">R$</div><h1>Financeiro</h1><p class="mut">Extratos, comprovantes, vendas e notas fiscais da empresa.</p>
-  <div id="passo1" class="lgf"><input id="loginEmail" type="email" autocomplete="email" placeholder="seu@email.com" aria-label="E-mail"><button class="btn pri" id="loginBtn">Receber link de acesso</button></div>
-  <div id="passo2" class="lgf" hidden><p class="mut">Enviamos um link de acesso para <b id="loginPara"></b>. Abra o e-mail <b>neste aparelho</b> e toque no link para entrar.</p><button class="btn" id="voltarBtn">Usar outro e-mail</button></div>
+  <form id="passo1" class="lgf" autocomplete="on" onsubmit="return false"><input id="loginEmail" type="email" autocomplete="username" placeholder="seu@email.com" aria-label="E-mail"><input id="loginSenha" type="password" autocomplete="current-password" placeholder="Senha" aria-label="Senha"><button class="btn pri" id="loginBtn" type="submit">Entrar</button><p class="small mut" style="margin:0">Esqueceu a senha? Peça a um administrador para redefinir.</p></form>
+  <div id="passo2" hidden></div>
   <p id="loginMsg" class="mut"></p>
 </div></div>
 <div class="app">
 <aside>
   <div class="logo"><i>R$</i>Financeiro</div>
   <nav id="nav"></nav>
-  <div class="side-ft"><div class="user" data-usuario></div><button class="btn sm" data-sair style="width:100%;margin-bottom:8px;background:transparent;color:#c9d0e6;border-color:#2a3358">Sair</button><button class="btn sm pri" data-instalar hidden style="width:100%">Instalar app</button></div>
+  <div class="side-ft"><div class="user" data-usuario></div><button class="btn sm" data-senha style="width:100%;margin-bottom:8px;background:transparent;color:#c9d0e6;border-color:#2a3358">Trocar minha senha</button><button class="btn sm" data-sair style="width:100%;margin-bottom:8px;background:transparent;color:#c9d0e6;border-color:#2a3358">Sair</button><button class="btn sm pri" data-instalar hidden style="width:100%">Instalar app</button></div>
 </aside>
 <div>
   <div class="top">
@@ -324,6 +324,7 @@ body.ro-bancos :is(#bancos button,#bancos textarea,#conf [data-ign],#conf [data-
           <div class="dois">
             <div class="f"><label for="uNome">Nome</label><input id="uNome" placeholder="Nome da pessoa"></div>
             <div class="f"><label for="uEmail">E-mail (usado para entrar)</label><input id="uEmail" type="email" placeholder="pessoa@exemplo.com"></div>
+            <div class="f"><label for="uSenha" id="uSenhaL">Senha inicial</label><input id="uSenha" type="password" autocomplete="new-password" placeholder="Mínimo de 8 caracteres"><span class="small mut" id="uSenhaD">Passe essa senha para a pessoa. Ela pode trocar depois em “Trocar minha senha”.</span></div>
           </div>
           <div class="f"><label>Papel</label>
             <div class="papeis">
@@ -380,6 +381,16 @@ fieldset{border:1px solid var(--line);border-radius:10px;padding:12px;margin:0;d
 </style>
 <input type="file" id="auto" accept="application/pdf,image/*" multiple style="position:fixed;left:-9999px;width:1px;height:1px;opacity:0" tabindex="-1" aria-hidden="true">
 <div id="toast" role="status"><span id="toastTx"></span><button id="toastX">Fechar</button></div>
+
+<dialog id="dlgSenha">
+<form id="frmSenha" novalidate>
+  <h3>Trocar minha senha</h3>
+  <div class="f"><label for="sNova">Nova senha</label><input id="sNova" type="password" autocomplete="new-password" placeholder="Mínimo de 8 caracteres"></div>
+  <div class="f"><label for="sConf">Repita a nova senha</label><input id="sConf" type="password" autocomplete="new-password"></div>
+  <p class="erro" id="sErro"></p>
+  <div class="fim"><button type="button" class="btn" id="sCancelar">Cancelar</button><button class="btn pri" type="submit" id="sSalvar">Salvar senha</button></div>
+</form>
+</dialog>
 
 <dialog id="dlgE">
 <form id="frmE" novalidate>
@@ -545,7 +556,7 @@ const lnk=(k,tab)=>`<a href="#${k}" data-v="${k}">${svgI(k)}${tab?`<span>${tab==
 $("#nav").innerHTML=GRUPOS.map(([g,ks])=>`<div class="sec">${g}</div>`+ks.map(k=>lnk(k)).join("")).join("");
 $("#tabs").innerHTML=TABS.map(k=>lnk(k,2)).join("")+`<button id="maisBt" data-mais>${svgI("mais")}<span>Mais</span><span class="bd" id="bdMais"></span></button>`;
 $("#mais").innerHTML=VIEWS.filter(v=>!TABS.includes(v[0])).map(([k])=>lnk(k,1)).join("");
-$("#mais").insertAdjacentHTML("beforeend",`<div style="border-top:1px solid var(--line);margin-top:6px;padding:10px 12px 4px;display:grid;gap:8px"><span class="small mut" data-usuario></span><button class="btn sm pri" data-instalar hidden>Instalar app</button><button class="btn sm" data-sair>Sair</button></div>`);
+$("#mais").insertAdjacentHTML("beforeend",`<div style="border-top:1px solid var(--line);margin-top:6px;padding:10px 12px 4px;display:grid;gap:8px"><span class="small mut" data-usuario></span><button class="btn sm pri" data-instalar hidden>Instalar app</button><button class="btn sm" data-senha>Trocar minha senha</button><button class="btn sm" data-sair>Sair</button></div>`);
 $("#maisBt").addEventListener("click",()=>$("#mais").classList.toggle("on"));
 document.addEventListener("click",e=>{if(!e.target.closest("#mais,#maisBt"))$("#mais").classList.remove("on")});
 function rota(){
