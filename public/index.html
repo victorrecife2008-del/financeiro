@@ -104,7 +104,6 @@ aside .sec{font-size:12px;color:#7f88a6;padding:16px 12px 6px}
     <h1 id="titulo">Painel</h1>
     <div class="mes"><button id="prev" aria-label="Mês anterior">‹</button><input type="month" id="mesInput" aria-label="Mês"><button id="next" aria-label="Próximo mês">›</button></div>
     <button class="btn" id="novo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg><span class="lbl">Despesa manual</span><span class="lbl-m">Despesa</span></button>
-    <button class="btn" id="novoE"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>Entrada</button>
     <label class="btn pri" for="auto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>Enviar comprovante</label>
   </div>
 
@@ -299,7 +298,7 @@ body.no-despesas :is([data-v=lancamentos],[data-v=apagar],[data-v=notas]),
 body.no-bancos :is([data-v=conferencia],[data-v=extratos]),
 body.no-caixa [data-v=caixa]{display:none!important}
 body.ro-despesas :is(#novo,.top label[for=auto],#drop,#nfDrop,#tLanc button,#tAp button,#tNf button,#conf [data-lan],#conf [data-all],#conf [data-env],#conf [data-vin]){display:none!important}
-body.ro-entradas :is(#novoE,[data-nova],#tVen button,#tIf button,#tTr button,#ifRec button,#conf [data-tr]){display:none!important}
+body.ro-entradas :is([data-nova],#tVen button,#tIf button,#tTr button,#ifRec button,#conf [data-tr]){display:none!important}
 body.ro-bancos :is(#bancos button,#bancos textarea,#conf [data-ign],#conf [data-vol]){display:none!important}
 .perm{display:grid;gap:8px}
 .perm .pl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
@@ -1053,7 +1052,6 @@ function abrirE(id,base){
  $("#eArqAtual").textContent=e.arq?"Arquivo: "+(e.arqNome||"anexado")+" (escolha outro para trocar)":(assets?"":"Só editores do app podem anexar arquivos.");
  $("#eErro").textContent="";togE();$("#dlgE").showModal();
 }
-$("#novoE").addEventListener("click",()=>abrirE(null,{tipo:view==="ifood"?"ifood":view==="transferencias"?"transf":"venda"}));
 document.querySelectorAll("[data-nova]").forEach(b=>b.addEventListener("click",()=>abrirE(null,{tipo:b.dataset.nova})));
 $("#eCancelar").addEventListener("click",()=>$("#dlgE").close());
 $("#frmE").addEventListener("submit",async ev=>{
