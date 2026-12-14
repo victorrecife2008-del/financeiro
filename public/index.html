@@ -245,7 +245,7 @@ details summary{cursor:pointer;padding:10px 16px;font-size:13px;color:var(--mut)
 
   <section class="view" id="v-entradas">
     <div class="card">
-      <div class="ph"><h2>Vendas: salão, delivery próprio e iFood</h2><div class="acts"><label class="btn sm" id="impBtn" for="impArq" title="Planilha (.xlsx/.csv) ou PDF do relatório Vendas por período">Importar da Saipos</label><input type="file" id="impArq" accept=".xlsx,.csv,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden><button class="btn sm pri" data-nova="venda">+ Nova venda</button></div></div>
+      <div class="ph"><h2>Vendas: salão, delivery próprio e iFood</h2><div class="acts"><select id="venDia" aria-label="Filtrar por dia" style="min-height:32px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--card)"><option value="">Todos os dias</option></select><label class="btn sm" id="impBtn" for="impArq" title="Planilha (.xlsx/.csv) ou PDF do relatório Vendas por período">Importar da Saipos</label><input type="file" id="impArq" accept=".xlsx,.csv,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden><button class="btn sm pri" data-nova="venda">+ Nova venda</button></div></div>
       <div class="scroll"><table class="tb stack lab" id="tVen"><thead><tr><th>Data</th><th>Canal</th><th class="num">Dinheiro</th><th class="num">Crédito</th><th class="num">Débito</th><th class="num">Voucher</th><th class="num">PIX</th><th class="num">Online</th><th class="num">Total</th><th></th></tr></thead><tbody></tbody></table></div>
       <div id="venVazio"></div><div class="tfoot" id="venTot"></div>
     </div>
@@ -962,8 +962,13 @@ const retIf=e=>(+e.comissao||0)+(+e.taxas||0)+(+e.promo||0);
 const sum=(a,f)=>a.reduce((s,x)=>s+(+f(x)||0),0);
 const acts=(e,arqLbl)=>`<div class="acts">${e.arq?`<a class="btn sm" href="${url(e.arq)}" target="_blank" rel="noopener">${arqLbl||"Arquivo"}</a>`:""}<button class="btn sm" data-ee="${esc(e.id)}">Editar</button><button class="btn sm" data-ed2="${esc(e.id)}">Excluir</button></div>`;
 
+let venDia="";
 function renderEntradas(){
- const v=entMes(["venda","outra"]);
+ const vMes=entMes(["venda","outra"]);
+ const diasMes=[...new Set(vMes.map(e=>e.data))].sort();
+ if(venDia&&!diasMes.includes(venDia))venDia="";
+ $("#venDia").innerHTML=`<option value="">Todos os dias</option>`+diasMes.map(d=>`<option value="${d}"${d===venDia?" selected":""}>${esc(dBR(d))}</option>`).join("");
+ const v=venDia?vMes.filter(e=>e.data===venDia):vMes;
  $("#tVen tbody").innerHTML=v.map(e=>e.tipo==="outra"?
   `<tr><td>${esc(dBR(e.data))}</td><td><div class="ds">Outra entrada</div><div class="sub">${esc(e.desc||"")}</div></td><td class="num"></td><td class="num"></td><td class="num"></td><td class="num"></td><td class="num"></td><td class="num"></td><td class="num">${brl(e.valor)}</td><td>${acts(e)}</td></tr>`:
   `<tr><td>${esc(dBR(e.data))}</td><td><div class="ds">${esc(CANAIS[e.canal]||"Venda")}</div>${e.canal==="ifood"&&e.onl?`<div class="sub">${brl(e.onl)} pago no app: entra no repasse</div>`:""}${e.obs?`<div class="sub">${esc(e.obs)}</div>`:""}</td><td class="num">${e.din?brl(e.din):"—"}</td><td class="num">${crE(e)?brl(crE(e)):"—"}</td><td class="num">${e.deb?brl(e.deb):"—"}</td><td class="num">${e.vale?brl(e.vale):"—"}</td><td class="num">${e.pix?brl(e.pix):"—"}</td><td class="num">${e.onl?brl(e.onl):"—"}</td><td class="num">${brl(valE(e))}</td>
@@ -973,7 +978,7 @@ function renderEntradas(){
  const cel=x=>`<td class="num">${x?brl(x):"—"}</td>`,ks=["din","cred","deb","vale","pix","onl"],dl=Object.keys(dias).sort();
  $("#venDiaBox").hidden=!dl.length;
  $("#tDia tbody").innerHTML=dl.map(k=>{const d=dias[k];return `<tr><td><b>${esc(dBR(k))}</b></td>${ks.map(f=>cel(d[f])).join("")}<td class="num"><b>${brl(ks.reduce((a,f)=>a+d[f],0))}</b></td></tr>`}).join("")+(dl.length>1?`<tr class="tr-tot"><td>Mês</td>${ks.map(f=>cel(dl.reduce((a,k)=>a+dias[k][f],0))).join("")}<td class="num"><b>${brl(dl.reduce((a,k)=>a+ks.reduce((b,f)=>b+dias[k][f],0),0))}</b></td></tr>`:"");
- $("#venVazio").innerHTML=v.length?"":`<div class="vazio">Nenhuma venda lançada em ${esc(nomeMes(ym))}. Lance o fechamento do dia por canal e forma de recebimento.</div>`;
+ $("#venVazio").innerHTML=v.length?"":`<div class="vazio">Nenhuma venda lançada em ${esc(venDia?dBR(venDia):nomeMes(ym))}. Lance o fechamento do dia por canal e forma de recebimento.</div>`;
  const pc=c=>sum(vs.filter(e=>(e.canal||"salao")===c),valE);
  $("#venTot").innerHTML=v.length?`<span>Salão ${brl(pc("salao"))} · Delivery ${brl(pc("delivery"))} · iFood ${brl(pc("ifood"))}</span><span>${brl(sum(v,valE))}</span>`:"";
 }
@@ -1075,6 +1080,7 @@ function abrirE(id,base){
  $("#eArqAtual").textContent=e.arq?"Arquivo: "+(e.arqNome||"anexado")+" (escolha outro para trocar)":(assets?"":"Só editores do app podem anexar arquivos.");
  $("#eErro").textContent="";togE();$("#dlgE").showModal();
 }
+$("#venDia").addEventListener("change",e=>{venDia=e.target.value;renderEntradas()});
 document.querySelectorAll("[data-nova]").forEach(b=>b.addEventListener("click",()=>abrirE(null,{tipo:b.dataset.nova})));
 $("#eCancelar").addEventListener("click",()=>$("#dlgE").close());
 $("#frmE").addEventListener("submit",async ev=>{
