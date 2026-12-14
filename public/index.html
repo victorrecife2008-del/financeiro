@@ -246,8 +246,12 @@ details summary{cursor:pointer;padding:10px 16px;font-size:13px;color:var(--mut)
   <section class="view" id="v-entradas">
     <div class="card">
       <div class="ph"><h2>Vendas: salão, delivery próprio e iFood</h2><div class="acts"><label class="btn sm" id="impBtn" for="impArq" title="Planilha (.xlsx/.csv) ou PDF do relatório Vendas por período">Importar da Saipos</label><input type="file" id="impArq" accept=".xlsx,.csv,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden><button class="btn sm pri" data-nova="venda">+ Nova venda</button></div></div>
-      <div class="scroll"><table class="tb stack lab" id="tVen"><thead><tr><th>Data</th><th>Canal</th><th class="num">Dinheiro</th><th class="num">Cartão na loja</th><th class="num">PIX no balcão</th><th class="num">Online</th><th class="num">Total</th><th></th></tr></thead><tbody></tbody></table></div>
+      <div class="scroll"><table class="tb stack lab" id="tVen"><thead><tr><th>Data</th><th>Canal</th><th class="num">Dinheiro</th><th class="num">Crédito</th><th class="num">Débito</th><th class="num">Voucher</th><th class="num">PIX</th><th class="num">Online</th><th class="num">Total</th><th></th></tr></thead><tbody></tbody></table></div>
       <div id="venVazio"></div><div class="tfoot" id="venTot"></div>
+    </div>
+    <div class="card" id="venDiaBox" hidden>
+      <div class="ph"><h2>Montante do dia por forma de pagamento</h2><span class="small mut">soma de salão, delivery próprio e iFood</span></div>
+      <div class="scroll"><table class="tb stack lab" id="tDia"><thead><tr><th>Data</th><th class="num">Dinheiro</th><th class="num">Crédito</th><th class="num">Débito</th><th class="num">Voucher</th><th class="num">PIX</th><th class="num">Online</th><th class="num">Total</th></tr></thead><tbody></tbody></table></div>
     </div>
     <p class="small mut">Vendas do iFood pagas pelo app entram no repasse do iFood. O que ainda falta receber aparece em <a href="#ifood">Repasses iFood</a>.</p>
   </section>
@@ -415,7 +419,9 @@ fieldset{border:1px solid var(--line);border-radius:10px;padding:12px;margin:0;d
     <div class="f"><label>Formas de pagamento</label></div>
     <div class="formas">
       <label for="eDin">Dinheiro</label><input id="eDin" inputmode="decimal" placeholder="0,00">
-      <label for="eCart" id="eCartL">Cartão na loja</label><input id="eCart" inputmode="decimal" placeholder="0,00">
+      <label for="eCred" id="eCredL">Crédito</label><input id="eCred" inputmode="decimal" placeholder="0,00">
+      <label for="eDeb" id="eDebL">Débito</label><input id="eDeb" inputmode="decimal" placeholder="0,00">
+      <label for="eVale" id="eValeL">Voucher (vale-refeição)</label><input id="eVale" inputmode="decimal" placeholder="0,00">
       <label for="ePix" id="ePixL">PIX no balcão</label><input id="ePix" inputmode="decimal" placeholder="0,00">
       <label for="eOnl" id="eOnlL">Pagamento online</label><input id="eOnl" inputmode="decimal" placeholder="0,00">
       <b>Total</b><b id="eTotV">R$ 0,00</b>
@@ -949,7 +955,9 @@ const fmtN=n=>n?String(n).replace(".",","):"";
 const entTodas=()=>Object.entries(ent).map(([id,e])=>({id,...e}));
 const entMes=t=>entTodas().filter(e=>(e.data||"").slice(0,7)===ym&&(!t||t.includes(e.tipo))).sort((a,b)=>(a.data||"").localeCompare(b.data||""));
 const aReceber=e=>e.tipo==="ifood"&&e.rec==="receber";
-const valE=e=>e.tipo==="venda"?(+e.din||0)+(+e.cart||0)+(+e.pix||0)+(+e.onl||0):e.tipo==="ifood"?(+e.liquido||0):(+e.valor||0);
+const crE=e=>e.cred!=null||e.deb!=null||e.vale!=null?(+e.cred||0):(+e.cart||0);
+const cardE=e=>(+e.cred||0)+(+e.deb||0)+(+e.vale||0)||(+e.cart||0);
+const valE=e=>e.tipo==="venda"?(+e.din||0)+cardE(e)+(+e.pix||0)+(+e.onl||0):e.tipo==="ifood"?(+e.liquido||0):(+e.valor||0);
 const retIf=e=>(+e.comissao||0)+(+e.taxas||0)+(+e.promo||0);
 const sum=(a,f)=>a.reduce((s,x)=>s+(+f(x)||0),0);
 const acts=(e,arqLbl)=>`<div class="acts">${e.arq?`<a class="btn sm" href="${url(e.arq)}" target="_blank" rel="noopener">${arqLbl||"Arquivo"}</a>`:""}<button class="btn sm" data-ee="${esc(e.id)}">Editar</button><button class="btn sm" data-ed2="${esc(e.id)}">Excluir</button></div>`;
@@ -957,10 +965,14 @@ const acts=(e,arqLbl)=>`<div class="acts">${e.arq?`<a class="btn sm" href="${url
 function renderEntradas(){
  const v=entMes(["venda","outra"]);
  $("#tVen tbody").innerHTML=v.map(e=>e.tipo==="outra"?
-  `<tr><td>${esc(dBR(e.data))}</td><td><div class="ds">Outra entrada</div><div class="sub">${esc(e.desc||"")}</div></td><td class="num"></td><td class="num"></td><td class="num"></td><td class="num"></td><td class="num">${brl(e.valor)}</td><td>${acts(e)}</td></tr>`:
-  `<tr><td>${esc(dBR(e.data))}</td><td><div class="ds">${esc(CANAIS[e.canal]||"Venda")}</div>${e.canal==="ifood"&&e.onl?`<div class="sub">${brl(e.onl)} pago no app: entra no repasse</div>`:""}${e.obs?`<div class="sub">${esc(e.obs)}</div>`:""}</td><td class="num">${e.din?brl(e.din):"—"}</td><td class="num">${e.cart?brl(e.cart):"—"}</td><td class="num">${e.pix?brl(e.pix):"—"}</td><td class="num">${e.onl?brl(e.onl):"—"}</td><td class="num">${brl(valE(e))}</td>
+  `<tr><td>${esc(dBR(e.data))}</td><td><div class="ds">Outra entrada</div><div class="sub">${esc(e.desc||"")}</div></td><td class="num"></td><td class="num"></td><td class="num"></td><td class="num"></td><td class="num"></td><td class="num"></td><td class="num">${brl(e.valor)}</td><td>${acts(e)}</td></tr>`:
+  `<tr><td>${esc(dBR(e.data))}</td><td><div class="ds">${esc(CANAIS[e.canal]||"Venda")}</div>${e.canal==="ifood"&&e.onl?`<div class="sub">${brl(e.onl)} pago no app: entra no repasse</div>`:""}${e.obs?`<div class="sub">${esc(e.obs)}</div>`:""}</td><td class="num">${e.din?brl(e.din):"—"}</td><td class="num">${crE(e)?brl(crE(e)):"—"}</td><td class="num">${e.deb?brl(e.deb):"—"}</td><td class="num">${e.vale?brl(e.vale):"—"}</td><td class="num">${e.pix?brl(e.pix):"—"}</td><td class="num">${e.onl?brl(e.onl):"—"}</td><td class="num">${brl(valE(e))}</td>
    <td>${acts(e)}</td></tr>`).join("");
  const vs=v.filter(e=>e.tipo==="venda");
+ const dias={};vs.forEach(e=>{const d=dias[e.data]||(dias[e.data]={din:0,cred:0,deb:0,vale:0,pix:0,onl:0});d.din+=+e.din||0;d.cred+=crE(e);d.deb+=+e.deb||0;d.vale+=+e.vale||0;d.pix+=+e.pix||0;d.onl+=+e.onl||0});
+ const cel=x=>`<td class="num">${x?brl(x):"—"}</td>`,ks=["din","cred","deb","vale","pix","onl"],dl=Object.keys(dias).sort();
+ $("#venDiaBox").hidden=!dl.length;
+ $("#tDia tbody").innerHTML=dl.map(k=>{const d=dias[k];return `<tr><td><b>${esc(dBR(k))}</b></td>${ks.map(f=>cel(d[f])).join("")}<td class="num"><b>${brl(ks.reduce((a,f)=>a+d[f],0))}</b></td></tr>`}).join("")+(dl.length>1?`<tr class="tr-tot"><td>Mês</td>${ks.map(f=>cel(dl.reduce((a,k)=>a+dias[k][f],0))).join("")}<td class="num"><b>${brl(dl.reduce((a,k)=>a+ks.reduce((b,f)=>b+dias[k][f],0),0))}</b></td></tr>`:"");
  $("#venVazio").innerHTML=v.length?"":`<div class="vazio">Nenhuma venda lançada em ${esc(nomeMes(ym))}. Lance o fechamento do dia por canal e forma de recebimento.</div>`;
  const pc=c=>sum(vs.filter(e=>(e.canal||"salao")===c),valE);
  $("#venTot").innerHTML=v.length?`<span>Salão ${brl(pc("salao"))} · Delivery ${brl(pc("delivery"))} · iFood ${brl(pc("ifood"))}</span><span>${brl(sum(v,valE))}</span>`:"";
@@ -988,7 +1000,7 @@ function caixaDados(){
  const vs=entMes(["venda"]),ou=entMes(["outra"]),tr=entMes(["transf"]);
  const fi=entMes(["ifood"]).filter(e=>!aReceber(e)),pend=entTodas().filter(aReceber);
  const pagas=doMes().filter(c=>c.situacao!=="apagar");
- const direto=e=>e.canal==="ifood"?(+e.din||0)+(+e.cart||0)+(+e.pix||0):valE(e);
+ const direto=e=>e.canal==="ifood"?(+e.din||0)+cardE(e)+(+e.pix||0):valE(e);
  const bruto=sum(vs,valE)+sum(ou,e=>e.valor);
  const liq=sum(vs,direto)+sum(fi,e=>e.liquido)+sum(ou,e=>e.valor);
  return {vs,fi,ou,tr,pend,pagas,bruto,liq,ret:sum(fi,retIf),areceber:sum(pend,e=>e.liquido),desp:sum(pagas,c=>c.valor)};
@@ -1005,7 +1017,7 @@ function renderCaixa(d){
  ].map(([l,v,s,c])=>`<div class="card kpi ${c}"><span>${esc(l)}</span><b>${esc(v)}</b><small>${esc(s)}</small></div>`).join("");
  const bars=(rows)=>{const mx=Math.max(1,...rows.map(r=>r[1]));const tot=rows.reduce((s,r)=>s+r[1],0)||1;return rows.map(([k,v,sub])=>`<div><span class="gr">${esc(k)}${sub?` <span class="small mut">${esc(sub)}</span>`:""}<div class="bar"><i style="width:${Math.max(v?2:0,v/mx*100).toFixed(1)}%"></i></div></span><span class="small mut">${(v/tot*100).toFixed(0)}%</span><span class="v">${brl(v)}</span></div>`).join("")};
  const nIf=vs.filter(e=>e.canal!=="ifood"),sIf=vs.filter(e=>e.canal==="ifood");
- $("#cxForma").innerHTML=bars([["Dinheiro",sum(vs,e=>e.din)],["Cartão",sum(vs,e=>e.cart)],["PIX",sum(vs,e=>e.pix)],["Pagamento online",sum(nIf,e=>e.onl),"delivery próprio / link"],["Pago no app do iFood",sum(sIf,e=>e.onl),"vem no repasse"]]);
+ $("#cxForma").innerHTML=bars([["Dinheiro",sum(vs,e=>e.din)],["Crédito",sum(vs,crE)],["Débito",sum(vs,e=>e.deb)],["Voucher",sum(vs,e=>e.vale),"vale-refeição"],["PIX",sum(vs,e=>e.pix)],["Pagamento online",sum(nIf,e=>e.onl),"delivery próprio / link"],["Pago no app do iFood",sum(sIf,e=>e.onl),"vem no repasse"]]);
  $("#cxCanal").innerHTML=bars([["Salão",sum(vs.filter(e=>e.canal==="salao"),valE)],["Delivery próprio",sum(vs.filter(e=>e.canal==="delivery"),valE)],["iFood",sum(sIf,valE)],...(ou.length?[["Outras entradas",sum(ou,e=>e.valor)]]:[])]);
  const b=sum(fi,e=>e.bruto);
  $("#cxIf").innerHTML=fi.length?[["Vendas brutas",b],["Comissão",-sum(fi,e=>e.comissao)],["Taxas retidas",-sum(fi,e=>e.taxas)],["Promoções",-sum(fi,e=>e.promo)],["Líquido repassado",sum(fi,e=>e.liquido)]].map(([k,v],i)=>`<div><span class="gr">${i===4?"<b>"+k+"</b>":k}</span><span class="v ${v<0?"neg":""}">${brl(v)}</span></div>`).join("")+(d.pend.length?`<div><span class="gr"><a href="#ifood">Ainda a receber</a></span><span class="v">${brl(d.areceber)}</span></div>`:""):`<div class="vazio">Nenhum repasse recebido no mês.${d.pend.length?` A receber: <a href="#ifood">${brl(d.areceber)}</a>`:""}</div>`;
@@ -1031,19 +1043,19 @@ function togE(){
  $("#eBoxV").hidden=t!=="venda";$("#eBoxI").hidden=t!=="ifood";$("#eBoxT").hidden=t!=="transf";$("#eBoxO").hidden=t!=="outra";
  $("#eDataL").textContent={venda:"Data da venda",ifood:$("#eRec").value==="receber"?"Data prevista do repasse":"Data em que recebeu",transf:"Data da transferência",outra:"Data"}[t];
  const ifc=$("#eCanal").value==="ifood";
- $("#eOnlL").textContent=ifc?"Pago no app do iFood":"Pagamento online";$("#eCartL").textContent=ifc?"Cartão na entrega":"Cartão na loja";$("#ePixL").textContent=ifc?"PIX na entrega":"PIX no balcão";
+ $("#eOnlL").textContent=ifc?"Pago no app do iFood":"Pagamento online";$("#eCredL").textContent=ifc?"Crédito na entrega":"Crédito";$("#eDebL").textContent=ifc?"Débito na entrega":"Débito";$("#eValeL").textContent=ifc?"Voucher na entrega":"Voucher (vale-refeição)";$("#ePixL").textContent=ifc?"PIX na entrega":"PIX no balcão";
  $("#eArqL").textContent={venda:"Arquivo (fechamento de caixa, relatório da maquininha)",ifood:"Relatório de repasse do iFood",transf:"Comprovante da transferência",outra:"Comprovante"}[t];
  calcE();
 }
 function calcE(){
  const t=$("#eTipo").value;
- if(t==="venda")$("#eTotV").textContent=brl(num($("#eDin").value)+num($("#eCart").value)+num($("#ePix").value)+num($("#eOnl").value));
+ if(t==="venda")$("#eTotV").textContent=brl(num($("#eDin").value)+num($("#eCred").value)+num($("#eDeb").value)+num($("#eVale").value)+num($("#ePix").value)+num($("#eOnl").value));
  if(t==="ifood"){const l=Math.round((num($("#eBruto").value)-num($("#eCom").value)-num($("#eTax").value)-num($("#ePromo").value))*100)/100;
   if(!liqManual)$("#eLiq").value=fmtN(l);
   const dif=Math.round((num($("#eLiq").value)-l)*100)/100;
   $("#eTotI").textContent="Bruto − comissão − taxas − promoções = "+brl(l)+(dif?` · diferença de ${brl(dif)} para o líquido informado`:"");}
 }
-["#eDin","#eCart","#ePix","#eOnl","#eBruto","#eCom","#eTax","#ePromo"].forEach(s=>$(s).addEventListener("input",calcE));
+["#eDin","#eCred","#eDeb","#eVale","#ePix","#eOnl","#eBruto","#eCom","#eTax","#ePromo"].forEach(s=>$(s).addEventListener("input",calcE));
 $("#eLiq").addEventListener("input",()=>{liqManual=true;calcE()});
 $("#eTipo").addEventListener("change",togE);$("#eRec").addEventListener("change",togE);$("#eCanal").addEventListener("change",togE);
 function abrirE(id,base){
@@ -1053,7 +1065,7 @@ function abrirE(id,base){
  $("#eTipo").value=e.tipo||"venda";
  $("#eData").value=e.data||(hoje().slice(0,7)===ym?hoje():ym+"-01");
  $("#eCanal").value=e.tipo==="venda"&&e.canal?e.canal:"salao";$("#eRec").value=e.tipo==="ifood"?(e.rec==="receber"?"receber":"recebido"):"receber";
- $("#eDin").value=fmtN(e.din);$("#eCart").value=fmtN(e.cart);$("#ePix").value=fmtN(e.pix);$("#eOnl").value=fmtN(e.onl);
+ $("#eDin").value=fmtN(e.din);$("#eCred").value=fmtN(e.tipo==="venda"?crE(e):"");$("#eDeb").value=fmtN(e.deb);$("#eVale").value=fmtN(e.vale);$("#ePix").value=fmtN(e.pix);$("#eOnl").value=fmtN(e.onl);
  $("#eIni").value=e.ini||"";$("#eFim").value=e.fim||"";
  $("#eBruto").value=fmtN(e.bruto);$("#eCom").value=fmtN(e.comissao);$("#eTax").value=fmtN(e.taxas);$("#ePromo").value=fmtN(e.promo);$("#eLiq").value=fmtN(e.liquido);
  liqManual=!!id;$("#eContaI").value=e.conta&&e.tipo==="ifood"?e.conta:"ifood";
@@ -1070,7 +1082,7 @@ $("#frmE").addEventListener("submit",async ev=>{
  const t=$("#eTipo").value,data=$("#eData").value;if(!data)return err("Informe a data.");
  const old=editE?ent[editE]:{};
  let doc={tipo:t,data,obs:$("#eObs").value.trim(),arq:old.arq||"",arqNome:old.arqNome||"",criado:old.criado||new Date().toLocaleString("pt-BR")};
- if(t==="venda"){const din=num($("#eDin").value),cart=num($("#eCart").value),pix=num($("#ePix").value),onl=num($("#eOnl").value);if(!(din+cart+pix+onl>0))return err("Informe ao menos um valor recebido.");Object.assign(doc,{canal:$("#eCanal").value,din,cart,pix,onl})}
+ if(t==="venda"){const din=num($("#eDin").value),cred=num($("#eCred").value),deb=num($("#eDeb").value),vale=num($("#eVale").value),pix=num($("#ePix").value),onl=num($("#eOnl").value),cart=Math.round((cred+deb+vale)*100)/100;if(!(din+cart+pix+onl>0))return err("Informe ao menos um valor recebido.");Object.assign(doc,{canal:$("#eCanal").value,din,cred,deb,vale,cart,pix,onl,origem:old.origem||"",pedidos:old.pedidos||0})}
  if(t==="ifood"){const d={canal:"ifood",ini:$("#eIni").value,fim:$("#eFim").value,bruto:num($("#eBruto").value),comissao:num($("#eCom").value),taxas:num($("#eTax").value),promo:num($("#ePromo").value),liquido:num($("#eLiq").value),conta:$("#eContaI").value,rec:$("#eRec").value,dataRec:$("#eRec").value==="recebido"?(old.dataRec||data):""};if(!(d.liquido>0||d.bruto>0))return err("Informe o bruto e o líquido do repasse.");Object.assign(doc,d)}
  if(t==="transf"){const o=$("#eOrig").value,dd=$("#eDest").value,v=num($("#eValT").value);if(o===dd)return err("Origem e destino precisam ser contas diferentes.");if(!(v>0))return err("Informe o valor.");Object.assign(doc,{origem:o,destino:dd,valor:v})}
  if(t==="outra"){const v=num($("#eValO").value);if(!(v>0))return err("Informe o valor.");if(!$("#eDescO").value.trim())return err("Informe a descrição.");Object.assign(doc,{desc:$("#eDescO").value.trim(),valor:v,conta:$("#eContaO").value})}
@@ -1286,8 +1298,8 @@ $("#copiar").addEventListener("click",async()=>{
  const base=location.origin,cl=x=>String(x??"").replace(/[\t\n]/g," ");
  const L=[["Data","Situação","Documento","Favorecido","CNPJ/CPF","Descrição","Tipo","Categoria","Valor","Emissão","Vencimento","Conta","Conta pessoal","Origem","Detalhe origem","Arquivo","Nota fiscal","Tipo NF","Número NF","Emissão NF","Valor NF","Chave","Motivo sem nota","Pode gerar crédito","Arquivo NF"].join("\t")];
  doMes().forEach(c=>L.push([dBR(c.data),c.situacao==="apagar"?"A pagar":"Pago",FORMAS[c.forma]||"",c.fav,c.favDoc,c.desc,c.tipo,c.cat,String(c.valor).replace(".",","),dBR(c.emissao),dBR(c.venc),c.pessoal?"Pessoal":contaNome(c.conta),c.contaP,c.origem,c.origObs,c.arq?base+url(c.arq):"FALTA",NF_ST[nfSt(c)],c.nfTipo,c.nfNum,dBR(c.nfData),fmtN(c.nfValor),c.nfChave,c.nfMotivo,credito(c)?"Sim":"Não",c.nfArq?base+url(c.nfArq):""].map(cl).join("\t")));
- L.push("","Entradas "+nomeMes(ym),["Data","Origem","Canal","Dinheiro","Cartão na loja","PIX no balcão","Online","Bruto iFood","Comissão","Taxas","Promoções","Líquido/Valor","Conta(s)","Arquivo"].join("\t"));
- entMes().forEach(e=>L.push([dBR(e.data),(e.tipo==="ifood"?(e.rec==="receber"?"Repasse iFood a receber":"Repasse iFood recebido"):{venda:"Venda",transf:"Transferência",outra:"Outra entrada"}[e.tipo]),e.tipo==="venda"?CANAIS[e.canal]:e.tipo==="ifood"?"iFood":e.tipo==="transf"?contaNome(e.origem)+" → "+contaNome(e.destino):e.desc,fmtN(e.din),fmtN(e.cart),fmtN(e.pix),fmtN(e.onl),fmtN(e.bruto),fmtN(e.comissao),fmtN(e.taxas),fmtN(e.promo),fmtN(valE(e)),e.tipo==="venda"?"":contaNome(e.conta||e.destino),e.arq?base+url(e.arq):""].map(cl).join("\t")));
+ L.push("","Entradas "+nomeMes(ym),["Data","Origem","Canal","Dinheiro","Crédito","Débito","Voucher","PIX","Online","Bruto iFood","Comissão","Taxas","Promoções","Líquido/Valor","Conta(s)","Arquivo"].join("\t"));
+ entMes().forEach(e=>L.push([dBR(e.data),(e.tipo==="ifood"?(e.rec==="receber"?"Repasse iFood a receber":"Repasse iFood recebido"):{venda:"Venda",transf:"Transferência",outra:"Outra entrada"}[e.tipo]),e.tipo==="venda"?CANAIS[e.canal]:e.tipo==="ifood"?"iFood":e.tipo==="transf"?contaNome(e.origem)+" → "+contaNome(e.destino):e.desc,fmtN(e.din),fmtN(e.tipo==="venda"?crE(e):""),fmtN(e.deb),fmtN(e.vale),fmtN(e.pix),fmtN(e.onl),fmtN(e.bruto),fmtN(e.comissao),fmtN(e.taxas),fmtN(e.promo),fmtN(valE(e)),e.tipo==="venda"?"":contaNome(e.conta||e.destino),e.arq?base+url(e.arq):""].map(cl).join("\t")));
  L.push("","Extratos "+nomeMes(ym));
  BANCOS.forEach(b=>{const e=extr[ym+"_"+b.id]||{};L.push([b.nome,e.arq?base+url(e.arq):"FALTA",e.obs||""].map(cl).join("\t"))});
  const b=$("#copiar");

@@ -85,7 +85,9 @@ function formaDe(pag) {
   if (/online/.test(p)) return "onl";
   if (/dinheiro/.test(p)) return "din";
   if (/pix/.test(p)) return "pix";
-  if (/credito|debito|vale|cartao|refeic|alimenta/.test(p)) return "cart";
+  if (/debito/.test(p)) return "deb";
+  if (/vale|voucher|refeic|alimenta|ticket|sodexo|alelo|\bvr\b/.test(p)) return "vale";
+  if (/credito|cartao/.test(p)) return "cred";
   return "";
 }
 function canalDe(tipo, canal) {
@@ -94,6 +96,8 @@ function canalDe(tipo, canal) {
   if (!c && (t === "m" || t === "f" || t === "b" || /mesa|salao|ficha|balcao/.test(t))) return "salao";
   return "delivery";
 }
+const novoG = (data, canal) => ({ data, canal, din: 0, cred: 0, deb: 0, vale: 0, pix: 0, onl: 0, sem: 0, n: 0 });
+const totG = g => g.din + g.cred + g.deb + g.vale + g.pix + g.onl + g.sem;
 function agruparPlanilha(linhas) {
   let hi = linhas.findIndex(l => l && l.some(v => semAcento(v) === "data da venda"));
   if (hi < 0) throw new Error('não achei a coluna "Data da venda". Exporte o relatório "Vendas por período" da Saipos.');
@@ -107,7 +111,7 @@ function agruparPlanilha(linhas) {
     if (iCanc >= 0 && semAcento(l[iCanc]).startsWith("s")) { canc++; continue; }
     const v = r2(numBR(l[iTot])); ped++; tot += v;
     const canal = canalDe(iTipo >= 0 ? l[iTipo] : "", iCanal >= 0 ? l[iCanal] : "");
-    const k = data + "|" + canal, o = g[k] || (g[k] = { data, canal, din: 0, cart: 0, pix: 0, onl: 0, sem: 0, n: 0 });
+    const k = data + "|" + canal, o = g[k] || (g[k] = novoG(data, canal));
     o[formaDe(iPag >= 0 ? l[iPag] : "") || "sem"] += v; o.n++;
   }
   if (!ped) throw new Error("nenhuma venda encontrada na planilha.");
@@ -134,15 +138,15 @@ function agruparPdf(txt) {
   const vSal = r2(total - vIf - vDel);
   const data = fim || ini || "";
   const grupos = [];
-  if (vSal > 0) grupos.push({ data, canal: "salao", din: 0, cart: 0, pix: 0, onl: 0, sem: vSal, n: 0 });
-  if (vDel > 0) grupos.push({ data, canal: "delivery", din: 0, cart: 0, pix: 0, onl: 0, sem: vDel, n: 0 });
-  if (vIf > 0) grupos.push({ data, canal: "ifood", din: 0, cart: 0, pix: 0, onl: vIf, sem: 0, n: 0 });
+  if (vSal > 0) grupos.push({ ...novoG(data, "salao"), sem: vSal });
+  if (vDel > 0) grupos.push({ ...novoG(data, "delivery"), sem: vDel });
+  if (vIf > 0) grupos.push({ ...novoG(data, "ifood"), onl: vIf });
   return { tipo: "pdf", grupos, ped, canc, tot: r2(total), ini, fim, canais };
 }
 
 /* ---------- tela de prévia ---------- */
 const NOMES = { salao: "Salão", delivery: "Delivery próprio", ifood: "iFood" };
-const FORMAS_V = [["cart", "Cartão"], ["din", "Dinheiro"], ["pix", "PIX"], ["onl", "Online"]];
+const FORMAS_V = [["cred", "Crédito"], ["deb", "Débito"], ["vale", "Voucher"], ["din", "Dinheiro"], ["pix", "PIX"], ["onl", "Online"]];
 let atual = null, arquivo = null;
 function montar() {
   const r = atual, sem = r.grupos.reduce((s, g) => s + g.sem, 0);
@@ -158,12 +162,12 @@ function montar() {
     + (jaImp.length ? `<p class="small mut">${jaImp.length} dia(s)/canal(is) já tinham sido importados: serão substituídos, sem duplicar.</p>` : "")
     + (manuais.length ? `<p class="small erro">Atenção: já existe venda lançada à mão em ${[...new Set(manuais.map(g => dBR(g.data) + " (" + NOMES[g.canal] + ")"))].join(", ")}. Exclua a manual depois de importar para não contar duas vezes.</p>` : "");
   const linha = (g, i) => r.tipo === "pdf"
-    ? `<tr><td>${esc(NOMES[g.canal])}</td><td class="num">${brl(g.sem + g.onl)}</td><td>${g.canal === "ifood" ? `<select data-fi="${i}"><option value="onl">Pago no app do iFood</option><option value="cart">Cartão na entrega</option><option value="pix">PIX na entrega</option><option value="din">Dinheiro</option></select>` : `<select data-fi="${i}">${FORMAS_V.map(([k, n]) => `<option value="${k}">${n}</option>`).join("")}</select>`}</td></tr>`
-    : `<tr><td>${esc(dBR(g.data))}</td><td>${esc(NOMES[g.canal])}<div class="sub">${g.n} pedido(s)</div></td><td class="num">${g.din ? brl(g.din) : "—"}</td><td class="num">${g.cart ? brl(g.cart) : "—"}</td><td class="num">${g.pix ? brl(g.pix) : "—"}</td><td class="num">${g.onl ? brl(g.onl) : "—"}</td><td class="num">${g.sem ? brl(g.sem) : "—"}</td><td class="num"><b>${brl(g.din + g.cart + g.pix + g.onl + g.sem)}</b></td></tr>`;
+    ? `<tr><td>${esc(NOMES[g.canal])}</td><td class="num">${brl(g.sem + g.onl)}</td><td>${g.canal === "ifood" ? `<select data-fi="${i}"><option value="onl">Pago no app do iFood</option><option value="cred">Crédito na entrega</option><option value="deb">Débito na entrega</option><option value="pix">PIX na entrega</option><option value="din">Dinheiro</option></select>` : `<select data-fi="${i}">${FORMAS_V.map(([k, n]) => `<option value="${k}">${n}</option>`).join("")}</select>`}</td></tr>`
+    : `<tr><td>${esc(dBR(g.data))}</td><td>${esc(NOMES[g.canal])}<div class="sub">${g.n} pedido(s)</div></td><td class="num">${g.din ? brl(g.din) : "—"}</td><td class="num">${g.cred ? brl(g.cred) : "—"}</td><td class="num">${g.deb ? brl(g.deb) : "—"}</td><td class="num">${g.vale ? brl(g.vale) : "—"}</td><td class="num">${g.pix ? brl(g.pix) : "—"}</td><td class="num">${g.onl ? brl(g.onl) : "—"}</td><td class="num">${g.sem ? brl(g.sem) : "—"}</td><td class="num"><b>${brl(totG(g))}</b></td></tr>`;
   r.grupos.sort((a, b) => a.data.localeCompare(b.data) || "salao delivery ifood".indexOf(a.canal) - "salao delivery ifood".indexOf(b.canal));
   $s("#impTab").innerHTML = r.tipo === "pdf"
     ? `<thead><tr><th>Canal</th><th class="num">Valor</th><th>Forma de pagamento</th></tr></thead><tbody>${r.grupos.map(linha).join("")}</tbody>`
-    : `<thead><tr><th>Data</th><th>Canal</th><th class="num">Dinheiro</th><th class="num">Cartão</th><th class="num">PIX</th><th class="num">Online</th><th class="num">Sem forma</th><th class="num">Total</th></tr></thead><tbody>${r.grupos.map(linha).join("")}</tbody>`;
+    : `<thead><tr><th>Data</th><th>Canal</th><th class="num">Dinheiro</th><th class="num">Crédito</th><th class="num">Débito</th><th class="num">Voucher</th><th class="num">PIX</th><th class="num">Online</th><th class="num">Sem forma</th><th class="num">Total</th></tr></thead><tbody>${r.grupos.map(linha).join("")}</tbody>`;
   $s("#impOk").textContent = `Importar ${r.grupos.length} lançamento(s)`;
   $s("#impErro").textContent = "";
 }
@@ -185,9 +189,9 @@ async function importar() {
   const r = atual, btn = $s("#impOk");
   if (r.tipo === "pdf") {
     const d = $s("#impData").value; if (!d) { $s("#impErro").textContent = "Informe a data."; return; }
-    document.querySelectorAll("[data-fi]").forEach(s => { const g = r.grupos[+s.dataset.fi], v = r2(g.sem + g.onl); Object.assign(g, { din: 0, cart: 0, pix: 0, onl: 0, sem: 0, data: d }); g[s.value] = v; });
+    document.querySelectorAll("[data-fi]").forEach(s => { const g = r.grupos[+s.dataset.fi], v = r2(g.sem + g.onl); Object.assign(g, { din: 0, cred: 0, deb: 0, vale: 0, pix: 0, onl: 0, sem: 0, data: d }); g[s.value] = v; });
   } else {
-    const fs = $s("#impSem") ? $s("#impSem").value : "cart";
+    const fs = $s("#impSem") ? $s("#impSem").value : "cred";
     r.grupos.forEach(g => { if (g.sem) { g[fs] = r2(g[fs] + g.sem); g.semOrig = r2(g.sem); g.sem = 0; } });
   }
   btn.disabled = true; btn.textContent = "Importando…";
@@ -199,7 +203,7 @@ async function importar() {
       const id = "saipos-" + g.data + "-" + g.canal, old = F.ent[id] || {};
       const obs = r.tipo === "pdf" ? `Importado da Saipos (PDF${r.ini ? " " + dBR(r.ini) + (r.fim && r.fim !== r.ini ? " a " + dBR(r.fim) : "") : ""})`
         : `Importado da Saipos: ${g.n} pedido(s)${g.semOrig ? `; ${brl(g.semOrig)} sem forma de pagamento na Saipos` : ""}`;
-      await F.db.doc("entradas/" + id).set({ tipo: "venda", data: g.data, canal: g.canal, din: r2(g.din), cart: r2(g.cart), pix: r2(g.pix), onl: r2(g.onl), obs, origem: "saipos", pedidos: g.n || 0, arq: arq || old.arq || "", arqNome: arqNome || old.arqNome || "", criado: old.criado || agora });
+      await F.db.doc("entradas/" + id).set({ tipo: "venda", data: g.data, canal: g.canal, din: r2(g.din), cred: r2(g.cred), deb: r2(g.deb), vale: r2(g.vale), cart: r2(g.cred + g.deb + g.vale), pix: r2(g.pix), onl: r2(g.onl), obs, origem: "saipos", pedidos: g.n || 0, arq: arq || old.arq || "", arqNome: arqNome || old.arqNome || "", criado: old.criado || agora });
     }
     $s("#dlgImp").close();
     toast(`${r.grupos.length} venda(s) importada(s) da Saipos.`);
