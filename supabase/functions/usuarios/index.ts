@@ -10,8 +10,8 @@ Deno.serve(async (req) => {
     const acao0 = String(corpo0.acao || "");
     // Primeiro acesso: cria a conta do administrador geral pelo app, uma única vez.
     if (acao0 === "precisa" || acao0 === "primeiro") {
-      const { data: ag } = await svc0.from("acesso").select("email").eq("papel", "admin_geral").maybeSingle();
-      if (!ag) return resp({ error: "Administrador geral não definido." }, 500);
+      const { data: ag, error: eAg } = await svc0.from("acesso").select("email").eq("papel", "admin_geral").maybeSingle();
+      if (!ag) return resp({ error: "Administrador geral não definido.", det: eAg ? eAg.message : null, temChave: !!Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") }, 500);
       const emailAg = String(ag.email).toLowerCase();
       let existe = false;
       for (let page = 1; page < 50; page++) {

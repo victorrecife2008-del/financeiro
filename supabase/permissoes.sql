@@ -67,3 +67,9 @@ create policy "admin remove" on public.acesso for delete to authenticated
   using (public.eh_admin() and papel <> 'admin_geral');
 grant insert, update, delete on public.acesso to authenticated;
 
+
+-- Funções do servidor (usuarios) leem e gravam com a chave de serviço
+grant usage on schema public to service_role;
+grant select, insert, update, delete on public.acesso to service_role;
+grant select, insert, update, delete on public.docs to service_role;
+grant execute on all functions in schema public to service_role;
