@@ -245,7 +245,7 @@ details summary{cursor:pointer;padding:10px 16px;font-size:13px;color:var(--mut)
 
   <section class="view" id="v-entradas">
     <div class="card">
-      <div class="ph"><h2>Vendas: salão, delivery próprio e iFood</h2><button class="btn sm pri" data-nova="venda">+ Nova venda</button></div>
+      <div class="ph"><h2>Vendas: salão, delivery próprio e iFood</h2><div class="acts"><label class="btn sm" id="impBtn" for="impArq" title="Planilha (.xlsx/.csv) ou PDF do relatório Vendas por período">Importar da Saipos</label><input type="file" id="impArq" accept=".xlsx,.csv,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden><button class="btn sm pri" data-nova="venda">+ Nova venda</button></div></div>
       <div class="scroll"><table class="tb stack lab" id="tVen"><thead><tr><th>Data</th><th>Canal</th><th class="num">Dinheiro</th><th class="num">Cartão na loja</th><th class="num">PIX no balcão</th><th class="num">Online</th><th class="num">Total</th><th></th></tr></thead><tbody></tbody></table></div>
       <div id="venVazio"></div><div class="tfoot" id="venTot"></div>
     </div>
@@ -298,7 +298,7 @@ body.no-despesas :is([data-v=lancamentos],[data-v=apagar],[data-v=notas]),
 body.no-bancos :is([data-v=conferencia],[data-v=extratos]),
 body.no-caixa [data-v=caixa]{display:none!important}
 body.ro-despesas :is(#novo,.top label[for=auto],#drop,#nfDrop,#tLanc button,#tAp button,#tNf button,#conf [data-lan],#conf [data-all],#conf [data-env],#conf [data-vin]){display:none!important}
-body.ro-entradas :is([data-nova],#tVen button,#tIf button,#tTr button,#ifRec button,#conf [data-tr]){display:none!important}
+body.ro-entradas :is([data-nova],#impBtn,#tVen button,#tIf button,#tTr button,#ifRec button,#conf [data-tr]){display:none!important}
 body.ro-bancos :is(#bancos button,#bancos textarea,#conf [data-ign],#conf [data-vol]){display:none!important}
 .perm{display:grid;gap:8px}
 .perm .pl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
@@ -389,6 +389,17 @@ fieldset{border:1px solid var(--line);border-radius:10px;padding:12px;margin:0;d
   <div class="f"><label for="sConf">Repita a nova senha</label><input id="sConf" type="password" autocomplete="new-password"></div>
   <p class="erro" id="sErro"></p>
   <div class="fim"><button type="button" class="btn" id="sCancelar">Cancelar</button><button class="btn pri" type="submit" id="sSalvar">Salvar senha</button></div>
+</form>
+</dialog>
+
+<dialog id="dlgImp" style="max-width:820px;width:96vw">
+<form method="dialog" onsubmit="return false">
+  <h3>Importar vendas da Saipos</h3>
+  <div id="impInfo"></div>
+  <div class="scroll"><table class="tb" id="impTab"></table></div>
+  <p class="small mut">Salão = mesas e balcão sem canal. Delivery próprio = entregas e retiradas por Telefone, Anota.ai, WhatsApp e site. iFood = pedidos do iFood. Pedidos cancelados não entram.</p>
+  <p class="erro" id="impErro"></p>
+  <div class="fim"><button type="button" class="btn" id="impCancelar">Cancelar</button><button type="button" class="btn pri" id="impOk">Importar</button></div>
 </form>
 </dialog>
 
@@ -1298,6 +1309,7 @@ let timer=0;
  db.collection("saidas").onSnapshot(s=>{said={};s.docs.forEach(d=>said[d.id]=d.data());ok();render()},e=>toast("Erro ao carregar conferência: "+e.message,true));
  db.collection("comprovantes").onSnapshot(s=>{comp={};s.docs.forEach(d=>comp[d.id]=d.data());ok();render()},e=>toast("Erro ao carregar despesas: "+e.message,true));
 })();
+window.__fin={get db(){return db},get assets(){return assets},get ent(){return ent},get ym(){return ym},setMes,toast,paginas,precisaDb,esc,brl,dBR};
 }
 </script>
 <script>
@@ -1308,6 +1320,7 @@ document.addEventListener("click",async e=>{if(!e.target.closest("[data-instalar
 if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
 </script>
 <script src="leitor.js"></script>
+<script src="saipos.js"></script>
 <script type="module" src="supabase.js"></script>
 </body>
 </html>

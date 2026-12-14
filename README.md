@@ -91,3 +91,14 @@ A função `ler` já está publicada no Supabase. Para usá-la:
 
 1. Cadastre a chave da API do Claude em **Edge Functions > Secrets**, com o nome `ANTHROPIC_API_KEY`.
 2. Mude `leituraIA` para `true` em `public/supabase-config.js`.
+
+## Importar vendas da Saipos
+
+Na aba **Vendas**, botão **Importar da Saipos**. Aceita:
+
+- **Planilha** (.xlsx ou .csv) do relatório *Vendas por período* (botão EXPORTAR na Saipos): o app soma os pedidos por dia, canal e forma de pagamento. É o formato recomendado.
+- **PDF** do mesmo relatório (botão IMPRIMIR > salvar como PDF): traz só o total por canal do período, então a forma de pagamento de cada canal é escolhida na prévia.
+
+Regras: pedidos cancelados ficam de fora; *Salão* = mesas e balcão sem canal; *Delivery próprio* = Telefone, Anota.ai, WhatsApp, site etc.; *iFood* = pedidos do iFood ("Pago Online" vira *Pago no app do iFood*). "Voucher Parceiro Desconto" é desconto, não forma de pagamento. Crédito, débito e vale entram como cartão. Pedidos sem forma de pagamento na Saipos são lançados na forma escolhida na prévia.
+
+Cada dia + canal vira uma venda com identificador fixo: importar o mesmo período de novo substitui os valores, sem duplicar. Se já houver venda lançada à mão no mesmo dia e canal, a prévia avisa.
