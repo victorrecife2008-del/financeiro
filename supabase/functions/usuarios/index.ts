@@ -5,6 +5,31 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
     const url = Deno.env.get("SUPABASE_URL")!;
+    const svc0 = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+    const corpo0 = await req.clone().json().catch(() => ({}));
+    const acao0 = String(corpo0.acao || "");
+    // Primeiro acesso: cria a conta do administrador geral pelo app, uma única vez.
+    if (acao0 === "precisa" || acao0 === "primeiro") {
+      const { data: ag } = await svc0.from("acesso").select("email").eq("papel", "admin_geral").maybeSingle();
+      if (!ag) return resp({ error: "Administrador geral não definido." }, 500);
+      const emailAg = String(ag.email).toLowerCase();
+      let existe = false;
+      for (let page = 1; page < 50; page++) {
+        const { data, error } = await svc0.auth.admin.listUsers({ page, perPage: 1000 });
+        if (error) throw error;
+        if (data.users.some((x) => (x.email || "").toLowerCase() === emailAg)) { existe = true; break; }
+        if (data.users.length < 1000) break;
+      }
+      if (acao0 === "precisa") return resp({ precisa: !existe });
+      if (existe) return resp({ error: "O primeiro acesso já foi feito. Entre com e-mail e senha." }, 409);
+      const email0 = String(corpo0.email || "").trim().toLowerCase();
+      const senha0 = String(corpo0.senha || "");
+      if (email0 !== emailAg) return resp({ error: "O primeiro acesso é só para o e-mail do administrador geral." }, 403);
+      if (senha0.length < 8) return resp({ error: "A senha precisa ter pelo menos 8 caracteres." }, 400);
+      const r0 = await svc0.auth.admin.createUser({ email: emailAg, password: senha0, email_confirm: true });
+      if (r0.error) return resp({ error: r0.error.message }, 400);
+      return resp({ ok: true });
+    }
     const quem = createClient(url, req.headers.get("apikey") ?? Deno.env.get("SUPABASE_ANON_KEY") ?? "", { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
     const { data: u } = await quem.auth.getUser();
     if (!u || !u.user) return resp({ error: "Entre com sua conta." }, 401);

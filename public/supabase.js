@@ -131,7 +131,8 @@ const sampleApi = cfg.leituraIA ? sampleRemoto : window.LeitorLocal;
 
 // ---------- login por e-mail e senha ----------
 let resolver; window.__firebaseApi = new Promise(r => resolver = r);
-const passo = () => { $("#passo1").hidden = false; };
+let precisaPrimeiro = false;
+const passo = () => { $("#passo1").hidden = precisaPrimeiro; $("#primeiro").hidden = !precisaPrimeiro; };
 try { $("#loginEmail").value = localStorage.getItem("fin_email") || ""; } catch { }
 $("#passo1").addEventListener("submit", async e => {
   e.preventDefault();
@@ -144,6 +145,24 @@ $("#passo1").addEventListener("submit", async e => {
   if (error) { mostrar(/invalid|credentials/i.test(error.message) ? "E-mail ou senha incorretos." : /rate|too many/i.test(error.message) ? "Muitas tentativas. Aguarde alguns minutos." : "Não foi possível entrar: " + error.message, true); return; }
   try { localStorage.setItem("fin_email", email); } catch { }
   $("#loginSenha").value = "";
+});
+// primeiro acesso do administrador geral (só enquanto a conta dele não existe)
+const fnPub = (corpo) => fetch(cfg.url + "/functions/v1/usuarios", { method: "POST", headers: { "content-type": "application/json", apikey: cfg.chave, Authorization: "Bearer " + cfg.chave }, body: JSON.stringify(corpo) }).then(r => r.json()).catch(() => ({}));
+fnPub({ acao: "precisa" }).then(r => { precisaPrimeiro = !!(r && r.precisa); if (precisaPrimeiro && !$("#login").hidden && !$("#passo1").hidden) passo(); });
+$("#primeiro").addEventListener("submit", async e => {
+  e.preventDefault();
+  const email = $("#pEmail").value.trim().toLowerCase(), a = $("#pSenha").value, b = $("#pConf").value;
+  if (!/^\S+@\S+\.\S+$/.test(email)) { mostrar("Digite um e-mail válido.", true); return; }
+  if (a.length < 8) { mostrar("A senha precisa ter pelo menos 8 caracteres.", true); return; }
+  if (a !== b) { mostrar("As duas senhas não são iguais.", true); return; }
+  mostrar("Criando a conta…"); $("#pBtn").disabled = true;
+  const r = await fnPub({ acao: "primeiro", email, senha: a });
+  if (!r || !r.ok) { $("#pBtn").disabled = false; mostrar((r && r.error) || "Não foi possível criar a conta.", true); return; }
+  const { error } = await sb.auth.signInWithPassword({ email, password: a });
+  $("#pBtn").disabled = false; $("#pSenha").value = ""; $("#pConf").value = "";
+  precisaPrimeiro = false; passo();
+  mostrar(error ? "Conta criada. Entre com e-mail e senha." : "");
+  try { localStorage.setItem("fin_email", email); } catch { }
 });
 // trocar a própria senha
 document.addEventListener("click", e => { if (e.target.closest("[data-senha]")) { $("#sNova").value = ""; $("#sConf").value = ""; $("#sErro").textContent = ""; const m = $("#mais"); if (m) m.classList.remove("on"); $("#dlgSenha").showModal(); } });
@@ -168,7 +187,7 @@ async function entrar(sessao) {
   mostrar("Verificando acesso…");
   const { data, error } = await sb.from("acesso").select("email,nome,papel,permissoes").eq("email", String(u.email).toLowerCase()).limit(1);
   if (error || !data || !data.length) {
-    tela.hidden = false; $("#passo1").hidden = true; $("#passo2").hidden = true;
+    tela.hidden = false; $("#passo1").hidden = true; $("#passo2").hidden = true; $("#primeiro").hidden = true;
     msg.innerHTML = ""; msg.className = "erro";
     msg.append("O e-mail " + u.email + " ainda não tem acesso. Peça ao administrador para incluí-lo (veja o README). ");
     const b = document.createElement("button"); b.className = "btn sm"; b.textContent = "Usar outro e-mail"; b.dataset.sair = "1"; msg.append(b);

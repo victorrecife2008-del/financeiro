@@ -29,7 +29,7 @@ vercel.json                diz à Vercel para publicar a pasta public/
 
 O login é por **e-mail e senha**. Ninguém consegue criar conta sozinho: o cadastro livre está desligado no Supabase.
 
-- **Administrador geral:** a conta de victorrecife2008@gmail.com foi criada no painel do Supabase (Authentication > Users), com a senha definida por ele.
+- **Administrador geral (primeiro acesso):** enquanto a conta de victorrecife2008@gmail.com não existe, a tela de entrada mostra **Primeiro acesso do administrador geral**. Ele digita o próprio e-mail e cria a senha ali mesmo. Isso funciona uma única vez e só para esse e-mail; depois a tela volta a ser só e-mail e senha.
 - **Demais pessoas:** um administrador cadastra na aba **Usuários**, com uma senha inicial (mínimo de 8 caracteres), e passa e-mail e senha para a pessoa.
 - **Trocar a senha:** cada pessoa troca a própria senha em **Trocar minha senha**, no rodapé do menu (no celular, em **Mais**).
 - **Esqueceu a senha:** um administrador edita a pessoa em **Usuários** e define uma nova senha. A do administrador geral só é redefinida pelo painel do Supabase.

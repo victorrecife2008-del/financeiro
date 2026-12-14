@@ -89,6 +89,7 @@ aside .sec{font-size:12px;color:#7f88a6;padding:16px 12px 6px}
 <div id="login" hidden><div class="box">
   <div class="lg">R$</div><h1>Financeiro</h1><p class="mut">Extratos, comprovantes, vendas e notas fiscais da empresa.</p>
   <form id="passo1" class="lgf" autocomplete="on" onsubmit="return false"><input id="loginEmail" type="email" autocomplete="username" placeholder="seu@email.com" aria-label="E-mail"><input id="loginSenha" type="password" autocomplete="current-password" placeholder="Senha" aria-label="Senha"><button class="btn pri" id="loginBtn" type="submit">Entrar</button><p class="small mut" style="margin:0">Esqueceu a senha? Peça a um administrador para redefinir.</p></form>
+  <form id="primeiro" class="lgf" hidden onsubmit="return false"><p class="small" style="margin:0"><b>Primeiro acesso do administrador geral</b><br><span class="mut">Crie a senha da conta principal. Isso só pode ser feito uma vez.</span></p><input id="pEmail" type="email" autocomplete="username" placeholder="E-mail do administrador geral" aria-label="E-mail"><input id="pSenha" type="password" autocomplete="new-password" placeholder="Nova senha (mín. 8 caracteres)" aria-label="Nova senha"><input id="pConf" type="password" autocomplete="new-password" placeholder="Repita a senha" aria-label="Repita a senha"><button class="btn pri" id="pBtn" type="submit">Criar conta e entrar</button></form>
   <div id="passo2" hidden></div>
   <p id="loginMsg" class="mut"></p>
 </div></div>
