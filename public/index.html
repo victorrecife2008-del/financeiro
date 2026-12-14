@@ -113,7 +113,7 @@ aside .sec{font-size:12px;color:#7f88a6;padding:16px 12px 6px}
 #venKpis{grid-template-columns:repeat(auto-fit,minmax(min(100%,124px),1fr));gap:10px}#venKpis .kpi{padding:12px 14px}#venKpis .kpi b{font-size:19px}@media(max-width:700px){#venKpis{grid-template-columns:1fr 1fr}#venKpis .kpi.t{grid-column:1/-1;order:-1}}#venKpis .kpi.t{background:var(--pri,#1d4ed8);color:#fff}#venKpis .kpi.t span,#venKpis .kpi.t small{color:#dbe4ff}
 @media(max-width:700px){#v-entradas .ph{flex-wrap:wrap;gap:8px}.venPer{flex-wrap:wrap}}
 body[data-view=entradas] .top :is(#novo,label[for=auto],.mes){display:none}
-body[data-view=painel] .top :is(.mes,#novo,label[for=auto]){display:none}
+:is(body[data-view=painel],body[data-view=caixa]) .top :is(.mes,#novo,label[for=auto]){display:none}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px;margin-bottom:18px}
 .kpi{padding:16px;display:grid;gap:4px;text-decoration:none;color:inherit}
