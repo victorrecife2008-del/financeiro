@@ -112,15 +112,16 @@ function agrupar(vendas: any[]) {
     const total = r2(+v.total_amount || 0);
     ped++; tot += total;
     const c = canal(v), loja = String(v.id_store || ""), k = loja + "|" + data + "|" + c;
-    const o = g[k] || (g[k] = { loja, lojaNome: nomes[loja] || ("Loja " + loja), data, canal: c, din: 0, cred: 0, deb: 0, vale: 0, pix: 0, onl: 0, sem: 0, n: 0 });
+    const o = g[k] || (g[k] = { loja, lojaNome: nomes[loja] || ("Loja " + loja), data, canal: c, din: 0, cred: 0, deb: 0, vale: 0, pix: 0, onl: 0, sem: 0, vpar: 0, n: 0 });
     o.n++;
+    for (const p of (v.payments || [])) if (/voucher parceiro/.test(sem(p.desc_store_payment_type))) o.vpar += +p.payment_amount || 0;
     const pags = (v.payments || []).filter((p: any) => !ehDesconto(p.desc_store_payment_type)).map((p: any) => ({ f: forma(p.desc_store_payment_type) || "sem", v: +p.payment_amount || 0 }));
     const soma = pags.reduce((s: number, p: any) => s + p.v, 0);
     if (soma <= 0) { o.sem += total; continue; }
     // reparte o total da venda entre as formas, na proporção do que foi pago em cada uma (troco e arredondamentos não distorcem)
     for (const p of pags) o[p.f] += total * p.v / soma;
   }
-  return { grupos: Object.values(g).map((o: any) => { for (const f of ["din", "cred", "deb", "vale", "pix", "onl", "sem"]) o[f] = r2(o[f]); return o; }), ped, canc, tot: r2(tot) };
+  return { grupos: Object.values(g).map((o: any) => { for (const f of ["din", "cred", "deb", "vale", "pix", "onl", "sem", "vpar"]) o[f] = r2(o[f]); return o; }), ped, canc, tot: r2(tot) };
 }
 
 Deno.serve(async (req) => {
@@ -205,7 +206,7 @@ Deno.serve(async (req) => {
       return {
         colecao: "entradas", id: "saipos-" + g.loja + "-" + g.data + "-" + g.canal, atualizado: agora,
         dados: {
-          tipo: "venda", data: g.data, canal: g.canal, loja: g.loja, lojaNome: g.lojaNome, din: g.din, cred: r2(g.cred + g.sem), deb: g.deb, vale, cart, pix: g.pix, onl: g.onl,
+          tipo: "venda", data: g.data, canal: g.canal, loja: g.loja, lojaNome: g.lojaNome, din: g.din, cred: r2(g.cred + g.sem), deb: g.deb, vale, cart, pix: g.pix, onl: g.onl, vpar: g.vpar,
           obs: `Saipos (API): ${g.n} pedido(s)${g.sem ? `; ${String(g.sem.toFixed(2)).replace(".", ",")} sem forma de pagamento, lançado em crédito` : ""}`,
           origem: "saipos", via: "api", pedidos: g.n, criado: quando, sincronizadoPor: quemEmail,
         },
