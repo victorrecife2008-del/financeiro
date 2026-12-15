@@ -116,7 +116,9 @@ body.no-entradas .fcEsp{display:none}
 #v-fechamento .ph{flex-wrap:wrap;gap:4px 12px}
 @media(max-width:700px){#tFc{font-size:13px}#tFc .sub{display:none}#tFc th,#tFc td{padding:8px 4px}#tFc input{width:88px;padding:0 6px}#tFc td:last-child{white-space:normal;max-width:84px}#tFc th:first-child,#tFc td:first-child{max-width:70px}}
 body.ro-caixa #fcEnviar,body.ro-caixa #fcReabrir,body.ro-caixa #fcAprovar{display:none}
-body:not(.admin) #fcAprovar,body:not(.admin) #fcReabrir{display:none!important}
+body:not(.admin) #fcAprovar,body:not(.admin) #fcReabrir,body:not(.admin) #fcFechar{display:none!important}
+#fcPrint{display:none}
+@media print{body{background:#fff!important}body>*:not(#fcPrint){display:none!important}#fcPrint{display:block!important;color:#000;font:13px/1.45 Inter,Arial,sans-serif;padding:0}#fcPrint h1{font-size:20px;margin:0 0 2px}#fcPrint table{width:100%;border-collapse:collapse;margin:14px 0}#fcPrint th,#fcPrint td{border-bottom:1px solid #999;padding:6px 4px;text-align:left}#fcPrint .n{text-align:right}#fcPrint .tot td{font-weight:700;border-top:2px solid #000}#fcPrint .ass{display:flex;gap:40px;margin-top:48px}#fcPrint .ass div{flex:1;border-top:1px solid #000;padding-top:4px;text-align:center}@page{margin:14mm}}
 :is(body[data-view=fechamento]) .top :is(.mes,#novo,label[for=auto]){display:none}
 .venPer{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mut)}.venPer input{min-height:32px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--card);color:var(--ink,inherit)}
 #venKpis{grid-template-columns:repeat(auto-fit,minmax(min(100%,124px),1fr));gap:10px}#venKpis .kpi{padding:12px 14px}#venKpis .kpi b{font-size:19px}@media(max-width:700px){#venKpis{grid-template-columns:1fr 1fr}#venKpis .kpi.t{grid-column:1/-1;order:-1}}#venKpis .kpi.t{background:var(--pri,#1d4ed8);color:#fff}#venKpis .kpi.t span,#venKpis .kpi.t small{color:#dbe4ff}
@@ -247,6 +249,10 @@ details summary{cursor:pointer;padding:10px 16px;font-size:13px;color:var(--mut)
 .cx3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px;margin-bottom:16px}
 </style>
   <section class="view" id="v-fechamento">
+    <div class="card" id="fcPendBox" style="margin-bottom:14px" hidden>
+      <div class="ph"><h2>Caixas aguardando</h2><span class="small mut" id="fcPendN"></span></div>
+      <div class="scroll"><table class="tb stack lab" id="tFcPend"><thead><tr><th>Loja</th><th>Dia</th><th class="num">Conferido</th><th class="num fcEsp">Diferença</th><th>Situação</th><th></th></tr></thead><tbody></tbody></table></div>
+    </div>
     <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap"><select id="fcLoja" hidden aria-label="Loja" style="min-height:34px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--card)"></select><b style="font-size:14px">Dia</b><input type="date" id="fcDia" style="min-height:34px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--card)"><span id="fcSt"></span></div>
     <div class="card">
       <div class="ph"><h2>Fechamento do dia</h2><span class="small mut" id="fcSub"></span></div>
@@ -255,7 +261,7 @@ details summary{cursor:pointer;padding:10px 16px;font-size:13px;color:var(--mut)
         <div class="scroll"><table class="tb" id="tFc"><thead><tr><th>Forma</th><th class="num fcEsp">Saipos</th><th class="num">Conferido</th><th class="num fcEsp">Diferença</th></tr></thead><tbody></tbody></table></div>
         <div class="f" style="margin-top:12px"><label for="fcObs">Observação</label><textarea id="fcObs" rows="2" placeholder="Ex.: sangria de R$ 200 para pagar fornecedor; maquininha 2 fora do ar"></textarea></div>
         <p class="erro" id="fcErro"></p>
-        <div class="fim" style="justify-content:flex-end;gap:8px;display:flex;flex-wrap:wrap"><button type="button" class="btn" id="fcReabrir" hidden>Reabrir</button><button type="button" class="btn pri" id="fcEnviar">Enviar fechamento</button><button type="button" class="btn pri" id="fcAprovar" hidden>Conferir e aprovar</button></div>
+        <div class="fim" style="justify-content:flex-end;gap:8px;display:flex;flex-wrap:wrap"><button type="button" class="btn" id="fcReabrir" hidden>Reabrir</button><button type="button" class="btn" id="fcImprimir" hidden>Imprimir</button><button type="button" class="btn pri" id="fcFechar" hidden>Imprimir e fechar caixa</button><button type="button" class="btn pri" id="fcEnviar">Enviar fechamento</button><button type="button" class="btn pri" id="fcAprovar" hidden>Conferir e aprovar</button></div>
       </div>
     </div>
     <div class="card" style="margin-top:14px">
@@ -614,17 +620,18 @@ const lendo={};
 const FC_F=[["din","Dinheiro","contado na gaveta, sem o fundo de troco"],["cred","Crédito","total da maquininha"],["deb","Débito","total da maquininha"],["vale","Voucher","vale-refeição"],["pix","PIX","recebido no balcão e na entrega"]];
 let fcDia="",fcEditado=false,fcLoja="";
 const r2c=n=>Math.round((+n||0)*100)/100;
+function fcEsperadoL(d,loja){const ant=fcLoja;fcLoja=loja;try{return fcEsperado(d)}finally{fcLoja=ant}}
 function fcEsperado(d){const o={din:0,cred:0,deb:0,vale:0,pix:0,n:0};entTodas().filter(e=>e.tipo==="venda"&&e.data===d&&(!fcLoja||e.loja===fcLoja)).forEach(e=>{o.din+=+e.din||0;o.cred+=crE(e);o.deb+=+e.deb||0;o.vale+=+e.vale||0;o.pix+=+e.pix||0;o.n++});FC_F.forEach(([k])=>o[k]=r2c(o[k]));o.tot=r2c(FC_F.reduce((a,[k])=>a+o[k],0));return o}
 const fcId=d=>"caixa-"+(fcLoja?fcLoja+"-":"")+d;
 const fcTot=f=>r2c(FC_F.reduce((a,[k])=>a+(+f[k]||0),0));
 const fcDif=v=>Math.abs(v)<0.005?`<span class="fcOk">ok</span>`:`<span class="${v<0?"fcFalta":"fcSobra"}">${v<0?"falta ":"sobra +"}${brl(Math.abs(v))}</span>`;
-const fcChip=f=>!f?`<span class="chip no">Sem fechamento</span>`:f.status==="aprovado"?`<span class="chip ok">Aprovado</span>`:`<span class="chip pend">Aguardando conferência</span>`;
+const fcChip=f=>!f?`<span class="chip no">Sem fechamento</span>`:f.status==="fechado"?`<span class="chip ok">Caixa fechado</span>`:f.status==="aprovado"?`<span class="chip" style="background:#dbeafe;color:#1e40af">Conferido · falta fechar</span>`:`<span class="chip pend">Aguardando conferência</span>`;
 function renderFech(){
  if(!fcDia)fcDia=hoje();
  const lj=lojasVendas();if(lj.length&&!lj.some(x=>x[0]===fcLoja))fcLoja=lj[0][0];$("#fcLoja").hidden=lj.length<2;$("#fcLoja").innerHTML=optLojas(fcLoja);
  const id=fcId(fcDia),f=fech[id],esp=fcEsperado(fcDia),body=document.body;
  const verVendas=!body.classList.contains("no-entradas"),admin=body.classList.contains("admin"),podeEd=!body.classList.contains("ro-caixa");
- const trav=f&&f.status==="aprovado";
+ const trav=f&&(f.status==="aprovado"||f.status==="fechado");
  $("#fcDia").value=fcDia;$("#fcSt").innerHTML=fcChip(f);
  $("#fcSub").textContent=f?`enviado por ${f.por||"—"} em ${f.quando||"—"}${f.aprovadoPor?` · aprovado por ${f.aprovadoPor} em ${f.aprovadoEm}`:""}`:"";
  $("#fcAviso").textContent=!verVendas?"Informe os valores conferidos. A comparação com a Saipos aparece para quem confere.":esp.n?`Valores da Saipos: ${esp.n} lançamento(s) de venda do dia (salão, delivery e iFood, sem o que foi pago no app do iFood).`:"Ainda não há vendas da Saipos neste dia. Atualize ou importe na aba Vendas para comparar.";
@@ -637,32 +644,56 @@ function renderFech(){
  fcCalc();
  $("#fcEnviar").hidden=!!trav;$("#fcEnviar").textContent=f?"Salvar alterações":"Enviar fechamento";
  $("#fcAprovar").hidden=!(admin&&f&&!trav);$("#fcReabrir").hidden=!(admin&&trav);
+ $("#fcFechar").hidden=!(admin&&f&&f.status==="aprovado");$("#fcImprimir").hidden=!(f&&trav);
+ // lista de caixas aguardando (todas as lojas)
+ const nomeLoja=id=>(lojasVendas().find(x=>x[0]===id)||[,""])[1];
+ const pendL=Object.entries(fech).filter(([,x])=>x.status==="enviado"||x.status==="aprovado").sort((a,b)=>(a[1].data||"").localeCompare(b[1].data||""));
+ $("#fcPendBox").hidden=!pendL.length;$("#fcPendN").textContent=pendL.length+" caixa(s)";
+ $("#tFcPend tbody").innerHTML=pendL.map(([k,x])=>{const e=fcEsperadoL(x.data,x.loja||""),c=fcTot(x);return `<tr><td data-label="Loja"><b>${esc(x.lojaNome||nomeLoja(x.loja)||"—")}</b></td><td data-label="Dia">${esc(dBR(x.data))}</td><td class="num" data-label="Conferido">${brl(c)}</td><td class="num fcEsp" data-label="Diferença">${fcDif(r2c(c-e.tot))}</td><td data-label="Situação">${fcChip(x)}</td><td><button type="button" class="btn sm" data-fcabrir="${esc(k)}">Abrir</button></td></tr>`}).join("");
  // histórico
  const lin=[];for(let i=0;i<31;i++){const d=ymd(new Date(Date.now()-i*864e5)),fx=fech[fcId(d)],e=fcEsperado(d);if(!fx&&!e.n)continue;const c=fx?fcTot(fx):0;lin.push(`<tr data-fcdia="${d}" style="cursor:pointer"><td data-label="Dia"><b>${esc(dBR(d))}</b></td><td class="num fcEsp" data-label="Saipos">${brl(e.tot)}</td><td class="num" data-label="Conferido">${fx?brl(c):"—"}</td><td class="num fcEsp" data-label="Diferença">${fx?fcDif(r2c(c-e.tot)):"—"}</td><td data-label="Situação">${fcChip(fx)}</td></tr>`)}
  $("#tFcHist tbody").innerHTML=lin.join("")||`<tr><td colspan="5" class="mut">Nenhum fechamento ou venda nos últimos 31 dias.</td></tr>`;
- const pend=Object.values(fech).filter(x=>x.status!=="aprovado").length,bd=document.querySelector('[data-bd="fechamento"]');if(bd){bd.textContent=admin&&pend?pend:"";}
+ const pend=Object.values(fech).filter(x=>x.status==="enviado"||x.status==="aprovado").length,bd=document.querySelector('[data-bd="fechamento"]');if(bd){bd.textContent=admin&&pend?pend:"";}
 }
 function fcLer(){const o={};document.querySelectorAll("[data-fc]").forEach(i=>o[i.dataset.fc]=i.value.trim()===""?null:r2c(num(i.value)));return o}
 function fcCalc(){const esp=fcEsperado(fcDia),c=fcLer();FC_F.forEach(([k])=>{const td=document.querySelector(`[data-dif="${k}"]`);if(td)td.innerHTML=c[k]==null?"—":fcDif(r2c(c[k]-esp[k]))});const tc=fcTot(c);$("#fcTotC").textContent=brl(tc);$("#fcTotD").innerHTML=Object.values(c).some(v=>v!=null)?fcDif(r2c(tc-esp.tot)):"—"}
 document.addEventListener("input",e=>{if(e.target.matches("[data-fc],#fcObs")){fcEditado=true;fcCalc()}});
+document.addEventListener("click",e=>{const b=e.target.closest("[data-fcabrir]");if(b){const x=fech[b.dataset.fcabrir];if(x){fcLoja=x.loja||"";fcDia=x.data;fcEditado=false;renderFech();document.getElementById("fcDia").scrollIntoView({behavior:"smooth",block:"start"})}}});
 document.addEventListener("click",e=>{const tr=e.target.closest("[data-fcdia]");if(tr){fcDia=tr.dataset.fcdia;fcEditado=false;renderFech();scrollTo({top:0,behavior:"smooth"})}});
 document.getElementById("fcLoja")?.addEventListener("change",e=>{fcLoja=e.target.value;fcEditado=false;renderFech()});
 document.getElementById("fcDia")?.addEventListener("change",e=>{fcDia=e.target.value||hoje();fcEditado=false;renderFech()});
 async function fcSalvar(status){
  const id=fcId(fcDia),old=fech[id]||{},c=fcLer();$("#fcErro").textContent="";
+ if(status==="fechado"){const doc={...old,status:"fechado",fechadoPor:quem0(),fechadoEm:new Date().toLocaleString("pt-BR")};try{await db.doc("fechamentos/"+id).set(doc);fcImprimir(doc);toast("Caixa fechado.")}catch(er){$("#fcErro").textContent="Não foi possível fechar: "+(er.message||er)}return}
  if(status!=="aprovado"&&!Object.values(c).some(v=>v!=null))return $("#fcErro").textContent="Informe ao menos um valor conferido.";
- const quem=(document.querySelector("[data-usuario]")?.textContent.match(/\S+@\S+/)||[""])[0];
+ const quem=quem0()||(document.querySelector("[data-usuario]")?.textContent.match(/\S+@\S+/)||[""])[0];
  const agora=new Date().toLocaleString("pt-BR");
  const esp=fcEsperado(fcDia);
  const doc={...old,data:fcDia,loja:fcLoja,lojaNome:(lojasVendas().find(x=>x[0]===fcLoja)||[,""])[1],...Object.fromEntries(FC_F.map(([k])=>[k,c[k]??0])),obs:$("#fcObs").value.trim(),status};
- if(status==="aprovado"){doc.aprovadoPor=quem;doc.aprovadoEm=agora;doc.esperado=esp}
- else{doc.por=quem||old.por;doc.quando=agora;delete doc.aprovadoPor;delete doc.aprovadoEm;delete doc.esperado}
- try{await db.doc("fechamentos/"+id).set(doc);fcEditado=false;toast(status==="aprovado"?"Fechamento aprovado.":status==="reaberto"?"Fechamento reaberto.":"Fechamento enviado.")}
+ if(status==="fechado"){doc.fechadoPor=quem;doc.fechadoEm=agora}
+ else if(status==="aprovado"){doc.aprovadoPor=quem;doc.aprovadoEm=agora;doc.esperado=esp;delete doc.fechadoPor;delete doc.fechadoEm}
+ else{doc.por=quem||old.por;doc.quando=agora;delete doc.aprovadoPor;delete doc.aprovadoEm;delete doc.esperado;delete doc.fechadoPor;delete doc.fechadoEm}
+ try{await db.doc("fechamentos/"+id).set(doc);fcEditado=false;toast(status==="aprovado"?"Conferido. Agora é só imprimir e fechar o caixa.":status==="reaberto"?"Fechamento reaberto.":"Fechamento enviado.")}
  catch(er){$("#fcErro").textContent="Não foi possível salvar: "+(er.message||er)}
 }
 document.getElementById("fcEnviar")?.addEventListener("click",()=>fcSalvar("enviado"));
 document.getElementById("fcAprovar")?.addEventListener("click",()=>fcSalvar("aprovado"));
 document.getElementById("fcReabrir")?.addEventListener("click",()=>fcSalvar("enviado"));
+document.getElementById("fcFechar")?.addEventListener("click",()=>fcSalvar("fechado"));
+document.getElementById("fcImprimir")?.addEventListener("click",()=>{const f=fech[fcId(fcDia)];if(f)fcImprimir(f)});
+function quem0(){return(document.querySelector("[data-usuario]")?.textContent.match(/\S+@\S+/)||[""])[0]}
+function fcImprimir(f){
+ const esp=f.esperado||fcEsperadoL(f.data,f.loja||""),loja=f.lojaNome||(lojasVendas().find(x=>x[0]===f.loja)||[,""])[1]||"";
+ const dif=v=>Math.abs(v)<0.005?"ok":(v<0?"falta ":"sobra ")+brl(Math.abs(v));
+ const ct=fcTot(f);
+ $("#fcPrint").innerHTML=`<h1>Conferência de caixa${loja?" · "+esc(loja):""}</h1><div>Dia <b>${esc(dBR(f.data))}</b> · situação: <b>${f.status==="fechado"?"caixa fechado":f.status==="aprovado"?"conferido":"aguardando conferência"}</b></div>
+ <table><thead><tr><th>Forma de pagamento</th><th class="n">Saipos</th><th class="n">Conferido</th><th class="n">Diferença</th></tr></thead><tbody>${FC_F.map(([k,n])=>`<tr><td>${n}</td><td class="n">${brl(esp[k])}</td><td class="n">${brl(f[k])}</td><td class="n">${dif(r2c((+f[k]||0)-(+esp[k]||0)))}</td></tr>`).join("")}<tr class="tot"><td>Total</td><td class="n">${brl(esp.tot)}</td><td class="n">${brl(ct)}</td><td class="n">${dif(r2c(ct-(+esp.tot||0)))}</td></tr></tbody></table>
+ ${f.obs?`<p><b>Observação:</b> ${esc(f.obs)}</p>`:""}
+ <p>Enviado por ${esc(f.por||"—")} em ${esc(f.quando||"—")}<br>Conferido por ${esc(f.aprovadoPor||"—")} em ${esc(f.aprovadoEm||"—")}${f.fechadoEm?`<br>Caixa fechado por ${esc(f.fechadoPor||"—")} em ${esc(f.fechadoEm)}`:""}</p>
+ <p style="font-size:11px;color:#555">Valores da Saipos sem o que foi pago pelo app do iFood. Impresso em ${esc(new Date().toLocaleString("pt-BR"))}.</p>
+ <div class="ass"><div>Responsável do turno</div><div>Conferido por</div></div>`;
+ setTimeout(()=>window.print(),50);
+}
 
 /* ---------- navegação ---------- */
 const svgI=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg>`;
@@ -1449,5 +1480,6 @@ if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWor
 <script src="leitor.js"></script>
 <script src="saipos.js"></script>
 <script type="module" src="supabase.js"></script>
+<div id="fcPrint"></div>
 </body>
 </html>

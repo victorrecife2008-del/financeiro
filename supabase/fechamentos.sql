@@ -33,11 +33,11 @@ begin
   if tg_op = 'DELETE' then
     raise exception 'Só um administrador pode apagar um fechamento de caixa.';
   end if;
-  if tg_op = 'UPDATE' and old.dados ->> 'status' = 'aprovado' then
+  if tg_op = 'UPDATE' and old.dados ->> 'status' in ('aprovado', 'fechado') then
     raise exception 'Este fechamento já foi aprovado. Peça a um administrador para reabrir.';
   end if;
-  if new.dados ->> 'status' = 'aprovado' then
-    raise exception 'Só um administrador pode aprovar o fechamento.';
+  if new.dados ->> 'status' in ('aprovado', 'fechado') then
+    raise exception 'Só um administrador pode conferir e fechar o caixa.';
   end if;
   return new;
 end;
