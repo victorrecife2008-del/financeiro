@@ -337,3 +337,22 @@ sb.auth.onAuthStateChange((ev, s) => { if (ev === "SIGNED_OUT") { tela.hidden = 
     finally { btn.disabled = false; btn.textContent = txt; }
   });
 })();
+
+// ---------- token da Saipos (só administradores; guardado no servidor) ----------
+(() => {
+  const f = document.getElementById("spForm"); if (!f) return;
+  const st = document.getElementById("spSt"), er = document.getElementById("spErro"), inp = document.getElementById("spToken"), btn = document.getElementById("spSalvar");
+  const chamar = async body => { const { data, error } = await sb.functions.invoke("saipos", { body }); let msg = data && data.error; if (error && !msg) { try { msg = (await error.context.json()).error; } catch { msg = error.message; } } if (msg) throw new Error(msg); return data; };
+  const status = async () => { try { const r = await chamar({ acao: "status" }); st.textContent = r.configurado ? `Token cadastrado (termina em …${r.final})` : "Nenhum token cadastrado"; st.style.color = r.configurado ? "#15803d" : ""; } catch (e) { st.textContent = ""; } };
+  let feito = false;
+  new MutationObserver(() => { if (!feito && document.body.classList.contains("admin")) { feito = true; status(); } }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+  if (document.body.classList.contains("admin")) { feito = true; status(); }
+  f.addEventListener("submit", async e => {
+    e.preventDefault(); er.textContent = "";
+    const t = inp.value.trim(); if (!t) { er.textContent = "Cole o token."; return; }
+    btn.disabled = true; btn.textContent = "Testando na Saipos…";
+    try { const r = await chamar({ acao: "token", token: t }); inp.value = ""; st.textContent = `Token cadastrado (termina em …${r.final})`; st.style.color = "#15803d"; window.__fin && window.__fin.toast("Token da Saipos salvo e testado. Já dá para usar Atualizar da Saipos em Vendas."); }
+    catch (x) { er.textContent = x.message || String(x); }
+    finally { btn.disabled = false; btn.textContent = "Salvar token"; }
+  });
+})();

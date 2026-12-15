@@ -382,6 +382,14 @@ body.ro-bancos :is(#bancos button,#bancos textarea,#conf [data-ign],#conf [data-
       </div>
     </div>
     <p class="small mut">O administrador geral é fixo: não pode ser alterado nem removido. As permissões valem no banco de dados, não só nas telas.</p>
+    <div class="card" id="cardSaipos" style="margin-top:14px">
+      <div class="ph"><h2>Integração Saipos</h2><span class="small mut" id="spSt">verificando…</span></div>
+      <div class="pb">
+        <p class="small mut" style="margin-top:0">Cole o token da API de Dados da Saipos. Ele é testado na Saipos e guardado só no servidor: não fica no app e não aparece de novo aqui.</p>
+        <form id="spForm" onsubmit="return false" style="display:flex;gap:8px;flex-wrap:wrap"><input id="spToken" type="password" autocomplete="off" placeholder="Cole o token aqui" aria-label="Token da Saipos" style="flex:1 1 260px;min-height:40px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--card)"><button class="btn pri" id="spSalvar" type="submit">Salvar token</button></form>
+        <p class="erro" id="spErro"></p>
+      </div>
+    </div>
   </section>
 
   <section class="view" id="v-conferencia">

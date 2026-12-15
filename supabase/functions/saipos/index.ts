@@ -14,10 +14,10 @@ const DIA = 864e5;
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 
 // ---------- chamada à Saipos (descobre sozinha o formato do cabeçalho do token) ----------
-let modoAuth = "";
+let modoAuth = "", tokenCfg = "";
 async function saipos(caminho: string, params: Record<string, string>) {
-  const token = (Deno.env.get("SAIPOS_TOKEN") || "").trim();
-  if (!token) throw new Error("O token da Saipos não foi cadastrado no Supabase (segredo SAIPOS_TOKEN).");
+  const token = (tokenCfg || Deno.env.get("SAIPOS_TOKEN") || "").trim();
+  if (!token) throw new Error("O token da Saipos ainda não foi cadastrado. Um administrador cola o token em Usuários › Integração Saipos.");
   const url = BASE + caminho + "?" + new URLSearchParams(params);
   const modos: [string, Record<string, string>][] = [
     ["bearer", { Authorization: "Bearer " + token.replace(/^Bearer\s+/i, "") }],
@@ -127,10 +127,27 @@ Deno.serve(async (req) => {
       const { data: u } = await quem.auth.getUser();
       if (!u || !u.user) return resp({ error: "Entre com sua conta." }, 401);
       quemEmail = u.user.email || "";
-      const { data: ok } = acao === "diagnostico" ? await quem.rpc("eh_admin") : await quem.rpc("pode", { col: "entradas", acao: "editar" });
-      if (!ok) return resp({ error: acao === "diagnostico" ? "Só administradores." : "Você não tem permissão para editar Vendas." }, 403);
+      const soAdmin = acao === "diagnostico" || acao === "token" || acao === "status";
+      const { data: ok } = soAdmin ? await quem.rpc("eh_admin") : await quem.rpc("pode", { col: "entradas", acao: "editar" });
+      if (!ok) return resp({ error: soAdmin ? "Só administradores." : "Você não tem permissão para editar Vendas." }, 403);
     }
 
+    const { data: cfg } = await svc.from("config").select("valor,atualizado").eq("chave", "saipos_token").maybeSingle();
+    tokenCfg = cfg?.valor || "";
+    if (acao === "status") {
+      const t = (tokenCfg || Deno.env.get("SAIPOS_TOKEN") || "").trim();
+      return resp({ configurado: !!t, final: t ? t.slice(-4) : "", atualizado: cfg?.atualizado || null });
+    }
+    if (acao === "token") {
+      const t = String(corpo.token || "").trim().replace(/^Bearer\s+/i, "");
+      if (t.length < 20) return resp({ error: "Token inválido: cole o token completo da API de Dados da Saipos." }, 400);
+      tokenCfg = t; modoAuth = "";
+      try { await saipos("/search_sales", { p_date_column_filter: "shift_date", p_filter_date_start: fmt(iso(new Date()), false), p_filter_date_end: fmt(iso(new Date()), true), p_limit: "1", p_offset: "0" }); }
+      catch (e) { return resp({ error: "A Saipos não aceitou esse token: " + String((e as Error)?.message || e) }, 400); }
+      const { error } = await svc.from("config").upsert({ chave: "saipos_token", valor: t, atualizado: new Date().toISOString() });
+      if (error) throw error;
+      return resp({ ok: true, final: t.slice(-4) });
+    }
     const hoje = new Date(Date.now() - 3 * 36e5); // horário de Brasília
     let de = String(corpo.de || ""), ate = String(corpo.ate || "");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(ate)) ate = iso(hoje);
