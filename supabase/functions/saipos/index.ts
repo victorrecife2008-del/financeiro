@@ -77,7 +77,7 @@ function forma(desc: unknown) {
 const ehDesconto = (desc: unknown) => /voucher parceiro|desconto/.test(sem(desc));
 function textoParceiro(v: any) {
   const ps = v.partner_sale || {};
-  return sem([ps.desc_partner, ps.partner_name, ps.desc_sale_channel, ps.desc_store_partner, ps.cod_store && "", v.desc_sale, v.sale_channel, v.desc_sale_channel, v.origin].filter(Boolean).join(" "));
+  return sem([ps.desc_partner_sale, ps.desc_partner, ps.partner_name, ps.desc_sale_channel, ps.cod_store && "", v.desc_sale, v.sale_channel, v.desc_sale_channel, v.origin].filter(Boolean).join(" "));
 }
 function canal(v: any) {
   const t = textoParceiro(v);
@@ -127,7 +127,7 @@ Deno.serve(async (req) => {
       const { data: u } = await quem.auth.getUser();
       if (!u || !u.user) return resp({ error: "Entre com sua conta." }, 401);
       quemEmail = u.user.email || "";
-      const soAdmin = acao === "diagnostico" || acao === "token" || acao === "status";
+      const soAdmin = acao === "diagnostico" || acao === "token" || acao === "status" || acao === "lojas";
       const { data: ok } = soAdmin ? await quem.rpc("eh_admin") : await quem.rpc("pode", { col: "entradas", acao: "editar" });
       if (!ok) return resp({ error: soAdmin ? "Só administradores." : "Você não tem permissão para editar Vendas." }, 403);
     }
@@ -136,7 +136,8 @@ Deno.serve(async (req) => {
     tokenCfg = cfg?.valor || "";
     if (acao === "status") {
       const t = (tokenCfg || Deno.env.get("SAIPOS_TOKEN") || "").trim();
-      return resp({ configurado: !!t, final: t ? t.slice(-4) : "", atualizado: cfg?.atualizado || null });
+      const { data: lj } = await svc.from("config").select("valor").eq("chave", "saipos_lojas").maybeSingle();
+      return resp({ configurado: !!t, final: t ? t.slice(-4) : "", atualizado: cfg?.atualizado || null, lojas: lj?.valor || "" });
     }
     if (acao === "token") {
       const t = String(corpo.token || "").trim().replace(/^Bearer\s+/i, "");
@@ -155,7 +156,17 @@ Deno.serve(async (req) => {
     if (de > ate) [de, ate] = [ate, de];
     if ((Date.parse(ate) - Date.parse(de)) / DIA > 400) return resp({ error: "Período muito longo: escolha até 13 meses por vez." }, 400);
 
-    const vendas = await buscarVendas(de, ate);
+    const { data: lojasCfg } = await svc.from("config").select("valor").eq("chave", "saipos_lojas").maybeSingle();
+    const lojas = String(lojasCfg?.valor || corpo.lojas || "").split(",").map(x => x.trim()).filter(Boolean);
+    if (acao === "lojas") {
+      const l = String(corpo.lista || "").split(",").map(x => x.trim()).filter(x => /^\d+$/.test(x));
+      if (!l.length) return resp({ error: "Informe ao menos uma loja." }, 400);
+      await svc.from("config").upsert({ chave: "saipos_lojas", valor: l.join(","), atualizado: new Date().toISOString() });
+      return resp({ ok: true, lojas: l });
+    }
+    const todasVendas = await buscarVendas(de, ate);
+    const vendas = acao === "diagnostico" || !lojas.length ? todasVendas : todasVendas.filter(v => lojas.includes(String(v.id_store)));
+    if (acao !== "diagnostico" && !lojas.length) return resp({ error: "Escolha a loja da Saipos (o token enxerga mais de uma loja)." }, 400);
 
     if (acao === "diagnostico") {
       const chaves = (o: any) => o && typeof o === "object" ? Object.keys(o) : [];
@@ -169,6 +180,8 @@ Deno.serve(async (req) => {
         formas_pagamento: cont(vendas.flatMap(v => (v.payments || []).map((p: any) => String(p.desc_store_payment_type)))),
         parceiros: cont(vendas.map(v => { const ps = v.partner_sale || {}; return [ps.desc_partner, ps.partner_name, ps.desc_store_partner, v.desc_sale].filter(Boolean).join(" | ") || "(nenhum)"; })),
         canais: cont(vendas.filter(v => String(v.canceled).toUpperCase() !== "Y").map(canal)),
+        desc_partner_sale: cont(vendas.map(v => String(v.partner_sale?.desc_partner_sale ?? "(nenhum)"))),
+        lojas: Object.values(vendas.reduce((m: any, v: any) => { const k = String(v.id_store); const o = m[k] || (m[k] = { id_store: k, nomes: {}, pedidos: 0, total: 0 }); if (String(v.canceled).toUpperCase() !== "Y") { o.pedidos++; o.total = r2(o.total + (+v.total_amount || 0)); } const n = v.partner_sale?.desc_store_partner; if (n) o.nomes[n] = (o.nomes[n] || 0) + 1; return m; }, {})),
         totais: { pedidos: r.ped, cancelados: r.canc, total: r.tot, por_dia: r.grupos.reduce((m: any, g: any) => (m[g.data] = r2((m[g.data] || 0) + g.din + g.cred + g.deb + g.vale + g.pix + g.onl + g.sem), m), {}) },
       });
     }
