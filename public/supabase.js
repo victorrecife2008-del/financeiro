@@ -318,3 +318,22 @@ function iniciarUsuarios() {
 }
 
 sb.auth.onAuthStateChange((ev, s) => { if (ev === "SIGNED_OUT") { tela.hidden = false; passo(1); return; } if (ev === "INITIAL_SESSION" || ev === "SIGNED_IN") setTimeout(() => entrar(s), 0); });
+
+// ---------- vendas direto da API da Saipos (função "saipos" no servidor) ----------
+(() => {
+  const btn = document.getElementById("syncBtn"); if (!btn) return;
+  btn.addEventListener("click", async () => {
+    const de = document.getElementById("venDe").value, ate = document.getElementById("venAte").value;
+    if (!de || !ate) return;
+    btn.disabled = true; const txt = btn.textContent; btn.textContent = "Buscando na Saipos…";
+    try {
+      const { data, error } = await sb.functions.invoke("saipos", { body: { acao: "sincronizar", de, ate } });
+      let msg = data && data.error;
+      if (error && !msg) { try { msg = (await error.context.json()).error; } catch { msg = error.message; } }
+      if (msg) throw new Error(msg);
+      const brl = v => (+v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+      window.__fin && window.__fin.toast(`Saipos: ${data.pedidos} pedidos (${brl(data.total)}) em ${data.lancamentos} lançamento(s)${data.cancelados ? `; ${data.cancelados} cancelado(s) fora` : ""}.`);
+    } catch (e) { window.__fin && window.__fin.toast("Não foi possível buscar na Saipos: " + (e.message || e), true); }
+    finally { btn.disabled = false; btn.textContent = txt; }
+  });
+})();

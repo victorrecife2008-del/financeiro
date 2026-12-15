@@ -1,0 +1,184 @@
+// Sincroniza vendas da API de Dados da Saipos com a aba Vendas.
+// O token fica só no segredo SAIPOS_TOKEN do Supabase (nunca vai para o app).
+// Ações:
+//   { acao: "sincronizar", de: "AAAA-MM-DD", ate: "AAAA-MM-DD" }  -> quem pode editar Vendas (ou o agendamento diário)
+//   { acao: "diagnostico", de, ate }                              -> só administradores; mostra nomes de campos, sem dados de clientes
+import { createClient } from "jsr:@supabase/supabase-js@2";
+
+const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-agendamento", "Access-Control-Allow-Methods": "POST, OPTIONS" };
+const resp = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "content-type": "application/json" } });
+const BASE = "https://data.saipos.io/v1";
+const r2 = (n: number) => Math.round((+n || 0) * 100) / 100;
+const sem = (s: unknown) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+const DIA = 864e5;
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+
+// ---------- chamada à Saipos (descobre sozinha o formato do cabeçalho do token) ----------
+let modoAuth = "";
+async function saipos(caminho: string, params: Record<string, string>) {
+  const token = (Deno.env.get("SAIPOS_TOKEN") || "").trim();
+  if (!token) throw new Error("O token da Saipos não foi cadastrado no Supabase (segredo SAIPOS_TOKEN).");
+  const url = BASE + caminho + "?" + new URLSearchParams(params);
+  const modos: [string, Record<string, string>][] = [
+    ["bearer", { Authorization: "Bearer " + token.replace(/^Bearer\s+/i, "") }],
+    ["raw", { Authorization: token }],
+    ["token", { token }],
+  ];
+  const lista = modoAuth ? modos.filter(m => m[0] === modoAuth) : modos;
+  let ultimo = "";
+  for (const [nome, h] of lista) {
+    for (let tent = 0; tent < 4; tent++) {
+      const r = await fetch(url, { headers: { ...h, accept: "application/json" } });
+      if (r.status === 429 || r.status >= 500) { await new Promise(ok => setTimeout(ok, 1500 * (tent + 1))); ultimo = `${r.status}`; continue; }
+      if (r.status === 401 || r.status === 403) { ultimo = `${r.status} ${(await r.text()).slice(0, 200)}`; break; }
+      const txt = await r.text();
+      if (!r.ok) throw new Error(`Saipos respondeu ${r.status}: ${txt.slice(0, 300)}`);
+      modoAuth = nome;
+      const j = JSON.parse(txt);
+      return Array.isArray(j) ? j : (j.data || j.sales || j.result || j.items || []);
+    }
+  }
+  throw new Error("A Saipos recusou o token (" + ultimo + "). Confira o token cadastrado.");
+}
+
+const fmt = (d: string, fim: boolean) => `${d} ${fim ? "23:59:59" : "00:00:00"}`;
+async function buscarVendas(de: string, ate: string) {
+  const todas: any[] = [];
+  let ini = new Date(de + "T00:00:00Z");
+  const fimT = new Date(ate + "T00:00:00Z");
+  while (ini <= fimT) {
+    const fimBloco = new Date(Math.min(fimT.getTime(), ini.getTime() + 13 * DIA)); // blocos de 14 dias (limite da API: 15)
+    for (let off = 0; off < 200000; off += 1000) {
+      const lote = await saipos("/search_sales", {
+        p_date_column_filter: "shift_date", p_filter_date_start: fmt(iso(ini), false), p_filter_date_end: fmt(iso(fimBloco), true),
+        p_limit: "1000", p_offset: String(off),
+      });
+      todas.push(...lote);
+      if (lote.length < 1000) break;
+    }
+    ini = new Date(fimBloco.getTime() + DIA);
+  }
+  const vistos = new Set<string>();
+  return todas.filter(v => { const k = String(v.id_sale ?? v.id ?? Math.random()); if (vistos.has(k)) return false; vistos.add(k); return true; });
+}
+
+// ---------- regras (as mesmas da importação por planilha) ----------
+function forma(desc: unknown) {
+  const p = sem(desc);
+  if (!p || /voucher parceiro|desconto|nao cadastrado/.test(p)) return "";
+  if (/online|pago no app|pagamento via app/.test(p)) return "onl";
+  if (/dinheiro/.test(p)) return "din";
+  if (/pix/.test(p)) return "pix";
+  if (/debito/.test(p)) return "deb";
+  if (/vale|voucher|refeic|alimenta|ticket|sodexo|alelo|\bvr\b/.test(p)) return "vale";
+  if (/credito|cartao/.test(p)) return "cred";
+  return "sem";
+}
+const ehDesconto = (desc: unknown) => /voucher parceiro|desconto/.test(sem(desc));
+function textoParceiro(v: any) {
+  const ps = v.partner_sale || {};
+  return sem([ps.desc_partner, ps.partner_name, ps.desc_sale_channel, ps.desc_store_partner, ps.cod_store && "", v.desc_sale, v.sale_channel, v.desc_sale_channel, v.origin].filter(Boolean).join(" "));
+}
+function canal(v: any) {
+  const t = textoParceiro(v);
+  if (/ifood/.test(t)) return "ifood";
+  const pagIfood = (v.payments || []).some((p: any) => /ifood/.test(sem(p.desc_store_payment_type)));
+  if (pagIfood) return "ifood";
+  const tipo = +v.id_sale_type;
+  const temParceiro = !!(v.partner_sale && (v.partner_sale.cod_sale1 || v.partner_sale.cod_store));
+  if (tipo === 3 || tipo === 4) return "salao";
+  if (tipo === 2 && !temParceiro && !t) return "salao";
+  return "delivery";
+}
+function agrupar(vendas: any[]) {
+  const g: Record<string, any> = {};
+  let ped = 0, canc = 0, tot = 0;
+  for (const v of vendas) {
+    if (String(v.canceled).toUpperCase() === "Y") { canc++; continue; }
+    const data = String(v.shift_date || v.created_at || "").slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) continue;
+    const total = r2(+v.total_amount || 0);
+    ped++; tot += total;
+    const c = canal(v), k = data + "|" + c;
+    const o = g[k] || (g[k] = { data, canal: c, din: 0, cred: 0, deb: 0, vale: 0, pix: 0, onl: 0, sem: 0, n: 0 });
+    o.n++;
+    const pags = (v.payments || []).filter((p: any) => !ehDesconto(p.desc_store_payment_type)).map((p: any) => ({ f: forma(p.desc_store_payment_type) || "sem", v: +p.payment_amount || 0 }));
+    const soma = pags.reduce((s: number, p: any) => s + p.v, 0);
+    if (soma <= 0) { o.sem += total; continue; }
+    // reparte o total da venda entre as formas, na proporção do que foi pago em cada uma (troco e arredondamentos não distorcem)
+    for (const p of pags) o[p.f] += total * p.v / soma;
+  }
+  return { grupos: Object.values(g).map((o: any) => { for (const f of ["din", "cred", "deb", "vale", "pix", "onl", "sem"]) o[f] = r2(o[f]); return o; }), ped, canc, tot: r2(tot) };
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  try {
+    const url = Deno.env.get("SUPABASE_URL")!;
+    const svc = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+    const corpo = await req.json().catch(() => ({}));
+    const acao = String(corpo.acao || "sincronizar");
+
+    // quem está pedindo
+    const agendado = !!Deno.env.get("SAIPOS_AGENDAMENTO") && req.headers.get("x-agendamento") === Deno.env.get("SAIPOS_AGENDAMENTO");
+    let quemEmail = "agendamento diário";
+    if (!agendado) {
+      const quem = createClient(url, req.headers.get("apikey") ?? "", { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
+      const { data: u } = await quem.auth.getUser();
+      if (!u || !u.user) return resp({ error: "Entre com sua conta." }, 401);
+      quemEmail = u.user.email || "";
+      const { data: ok } = acao === "diagnostico" ? await quem.rpc("eh_admin") : await quem.rpc("pode", { col: "entradas", acao: "editar" });
+      if (!ok) return resp({ error: acao === "diagnostico" ? "Só administradores." : "Você não tem permissão para editar Vendas." }, 403);
+    }
+
+    const hoje = new Date(Date.now() - 3 * 36e5); // horário de Brasília
+    let de = String(corpo.de || ""), ate = String(corpo.ate || "");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(ate)) ate = iso(hoje);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(de)) de = iso(new Date(hoje.getTime() - 3 * DIA)); // padrão: últimos 4 dias (refaz turnos recentes)
+    if (de > ate) [de, ate] = [ate, de];
+    if ((Date.parse(ate) - Date.parse(de)) / DIA > 400) return resp({ error: "Período muito longo: escolha até 13 meses por vez." }, 400);
+
+    const vendas = await buscarVendas(de, ate);
+
+    if (acao === "diagnostico") {
+      const chaves = (o: any) => o && typeof o === "object" ? Object.keys(o) : [];
+      const cont = (arr: string[]) => arr.reduce((m: Record<string, number>, k) => (m[k] = (m[k] || 0) + 1, m), {});
+      const ex = vendas[0] || {};
+      const r = agrupar(vendas);
+      return resp({
+        auth: modoAuth, vendas: vendas.length, de, ate,
+        campos: chaves(ex), campos_partner_sale: chaves(ex.partner_sale), campos_pagamento: chaves((ex.payments || [])[0]),
+        tipos_venda: cont(vendas.map(v => String(v.id_sale_type))),
+        formas_pagamento: cont(vendas.flatMap(v => (v.payments || []).map((p: any) => String(p.desc_store_payment_type)))),
+        parceiros: cont(vendas.map(v => { const ps = v.partner_sale || {}; return [ps.desc_partner, ps.partner_name, ps.desc_store_partner, v.desc_sale].filter(Boolean).join(" | ") || "(nenhum)"; })),
+        canais: cont(vendas.filter(v => String(v.canceled).toUpperCase() !== "Y").map(canal)),
+        totais: { pedidos: r.ped, cancelados: r.canc, total: r.tot, por_dia: r.grupos.reduce((m: any, g: any) => (m[g.data] = r2((m[g.data] || 0) + g.din + g.cred + g.deb + g.vale + g.pix + g.onl + g.sem), m), {}) },
+      });
+    }
+
+    const r = agrupar(vendas);
+    const agora = new Date().toISOString();
+    const quando = new Date().toLocaleString("pt-BR", { timeZone: "America/Fortaleza" });
+    const linhas = r.grupos.map((g: any) => {
+      const vale = g.vale, cart = r2(g.cred + g.deb + g.vale + g.sem);
+      return {
+        colecao: "entradas", id: "saipos-" + g.data + "-" + g.canal, atualizado: agora,
+        dados: {
+          tipo: "venda", data: g.data, canal: g.canal, din: g.din, cred: r2(g.cred + g.sem), deb: g.deb, vale, cart, pix: g.pix, onl: g.onl,
+          obs: `Saipos (API): ${g.n} pedido(s)${g.sem ? `; ${String(g.sem.toFixed(2)).replace(".", ",")} sem forma de pagamento, lançado em crédito` : ""}`,
+          origem: "saipos", via: "api", pedidos: g.n, criado: quando, sincronizadoPor: quemEmail,
+        },
+      };
+    });
+    // dias/canais do período que ficaram sem vendas (ex.: tudo cancelado) somem
+    const { data: antigos } = await svc.from("docs").select("id,dados").eq("colecao", "entradas").like("id", "saipos-%");
+    const novos = new Set(linhas.map(l => l.id));
+    const apagar = (antigos || []).filter((d: any) => d.dados?.data >= de && d.dados?.data <= ate && !novos.has(d.id)).map((d: any) => d.id);
+    if (linhas.length) { const { error } = await svc.from("docs").upsert(linhas); if (error) throw error; }
+    if (apagar.length) await svc.from("docs").delete().eq("colecao", "entradas").in("id", apagar);
+    await svc.from("docs").upsert({ colecao: "entradas", id: "_saipos_status", atualizado: agora, dados: { tipo: "_status", quando, de, ate, pedidos: r.ped, cancelados: r.canc, total: r.tot, por: quemEmail } });
+    return resp({ ok: true, de, ate, pedidos: r.ped, cancelados: r.canc, total: r.tot, lancamentos: linhas.length });
+  } catch (e) {
+    return resp({ error: String((e as Error)?.message || e) }, 500);
+  }
+});

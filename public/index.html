@@ -250,9 +250,10 @@ details summary{cursor:pointer;padding:10px 16px;font-size:13px;color:var(--mut)
 
   <section class="view" id="v-entradas">
     <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap"><b style="font-size:14px">Período</b><span class="venPer"><label for="venDe">De</label><input type="date" id="venDe"><label for="venAte">até</label><input type="date" id="venAte"></span></div>
+    <p class="small mut" id="syncInfo" style="margin:-4px 0 10px"></p>
     <div class="kpis" id="venKpis"></div>
     <div class="card">
-      <div class="ph"><h2>Vendas: salão, delivery próprio e iFood</h2><div class="acts"><label class="btn sm pri" id="impBtn" for="impArq" title="Planilha (.xlsx/.csv) ou PDF do relatório Vendas por período">Importar da Saipos</label><input type="file" id="impArq" accept=".xlsx,.csv,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden></div></div>
+      <div class="ph"><h2>Vendas: salão, delivery próprio e iFood</h2><div class="acts"><button type="button" class="btn sm pri" id="syncBtn" title="Busca as vendas do período direto na Saipos">Atualizar da Saipos</button><label class="btn sm" id="impBtn" for="impArq" title="Planilha (.xlsx/.csv) ou PDF do relatório Vendas por período">Importar da Saipos</label><input type="file" id="impArq" accept=".xlsx,.csv,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden></div></div>
       <div class="scroll"><table class="tb stack lab" id="tVen"><thead><tr><th>Data</th><th>Canal</th><th class="num">Dinheiro</th><th class="num">Crédito</th><th class="num">Débito</th><th class="num">Voucher</th><th class="num">PIX</th><th class="num">Online</th><th class="num">Total</th><th></th></tr></thead><tbody></tbody></table></div>
       <div id="venVazio"></div><div class="tfoot" id="venTot"></div>
     </div>
@@ -309,7 +310,7 @@ body.no-despesas :is([data-v=lancamentos],[data-v=apagar],[data-v=notas]),
 body.no-bancos :is([data-v=conferencia],[data-v=extratos]),
 body.no-caixa [data-v=caixa]{display:none!important}
 body.ro-despesas :is(#novo,.top label[for=auto],#drop,#nfDrop,#tLanc button,#tAp button,#tNf button,#conf [data-lan],#conf [data-all],#conf [data-env],#conf [data-vin]){display:none!important}
-body.ro-entradas :is([data-nova],#impBtn,#tVen button,#tIf button,#tTr button,#ifRec button,#conf [data-tr]){display:none!important}
+body.ro-entradas :is([data-nova],#impBtn,#syncBtn,#tVen button,#tIf button,#tTr button,#ifRec button,#conf [data-tr]){display:none!important}
 body.ro-bancos :is(#bancos button,#bancos textarea,#conf [data-ign],#conf [data-vol]){display:none!important}
 .perm{display:grid;gap:8px}
 .perm .pl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
@@ -974,6 +975,7 @@ function renderEntradas(){
  const fimMes=ym+"-"+String(new Date(+ym.slice(0,4),+ym.slice(5,7),0).getDate()).padStart(2,"0");
  if(venYm!==ym){venYm=ym;venDe=ym+"-01";venAte=fimMes}
  $("#venDe").value=venDe;$("#venAte").value=venAte;
+ const st=window.__saiposStatus;$("#syncInfo").textContent=st?`Saipos atualizada em ${st.quando} (${dBR(st.de)} a ${dBR(st.ate)}: ${st.pedidos} pedidos, ${brl(st.total)})${st.por&&st.por!=="agendamento diário"?" por "+st.por:st.por?" · automática":""}.`:"";
  const de=venDe||"0000",ate=venAte||"9999";
  const v=entTodas().filter(e=>(e.tipo==="venda"||e.tipo==="outra")&&e.data>=de&&e.data<=ate).sort((a,b)=>(a.data||"").localeCompare(b.data||""));
  const per=venDe===venAte?dBR(venDe):dBR(venDe)+" a "+dBR(venAte);
@@ -1334,7 +1336,7 @@ let timer=0;
  toast("Carregando…",true);timer=setTimeout(()=>{if(!pronto)toast("Os dados estão demorando para carregar. Verifique a conexão.",true)},10000);
  let n=0;const ok=()=>{if(++n>=4&&!pronto){pronto=true;clearTimeout(timer);toast("")}};
  db.collection("extratos").onSnapshot(s=>{extr={};s.docs.forEach(d=>extr[d.id]=d.data());ok();render()},e=>toast("Erro ao carregar extratos: "+e.message,true));
- db.collection("entradas").onSnapshot(s=>{ent={};s.docs.forEach(d=>ent[d.id]=d.data());ok();render()},e=>toast("Erro ao carregar entradas: "+e.message,true));
+ db.collection("entradas").onSnapshot(s=>{ent={};window.__saiposStatus=null;s.docs.forEach(d=>{if(d.id==="_saipos_status"){window.__saiposStatus=d.data();return}ent[d.id]=d.data()});ok();render()},e=>toast("Erro ao carregar entradas: "+e.message,true));
  db.collection("saidas").onSnapshot(s=>{said={};s.docs.forEach(d=>said[d.id]=d.data());ok();render()},e=>toast("Erro ao carregar conferência: "+e.message,true));
  db.collection("comprovantes").onSnapshot(s=>{comp={};s.docs.forEach(d=>comp[d.id]=d.data());ok();render()},e=>toast("Erro ao carregar despesas: "+e.message,true));
 })();
