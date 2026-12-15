@@ -325,14 +325,21 @@ sb.auth.onAuthStateChange((ev, s) => { if (ev === "SIGNED_OUT") { tela.hidden = 
   btn.addEventListener("click", async () => {
     const de = document.getElementById("venDe").value, ate = document.getElementById("venAte").value;
     if (!de || !ate) return;
-    btn.disabled = true; const txt = btn.textContent; btn.textContent = "Buscando na Saipos…";
+    btn.disabled = true; const txt = btn.textContent;
+    const brl = v => (+v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    const dia = 864e5, d0 = new Date(de + "T12:00:00Z"), d1 = new Date(ate + "T12:00:00Z");
+    const blocos = []; for (let x = d0; x <= d1; x = new Date(x.getTime() + 2 * dia)) { const f = new Date(Math.min(d1.getTime(), x.getTime() + dia)); blocos.push([x.toISOString().slice(0, 10), f.toISOString().slice(0, 10)]); }
+    let ped = 0, canc = 0, tot = 0, lanc = 0;
     try {
-      const { data, error } = await sb.functions.invoke("saipos", { body: { acao: "sincronizar", de, ate } });
-      let msg = data && data.error;
-      if (error && !msg) { try { msg = (await error.context.json()).error; } catch { msg = error.message; } }
-      if (msg) throw new Error(msg);
-      const brl = v => (+v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-      window.__fin && window.__fin.toast(`Saipos: ${data.pedidos} pedidos (${brl(data.total)}) em ${data.lancamentos} lançamento(s)${data.cancelados ? `; ${data.cancelados} cancelado(s) fora` : ""}.`);
+      for (let i = 0; i < blocos.length; i++) {
+        btn.textContent = blocos.length > 1 ? `Buscando na Saipos… ${i + 1}/${blocos.length}` : "Buscando na Saipos…";
+        const { data, error } = await sb.functions.invoke("saipos", { body: { acao: "sincronizar", de: blocos[i][0], ate: blocos[i][1], periodoDe: de, periodoAte: ate, acumPedidos: ped, acumCanc: canc, acumTotal: tot } });
+        let msg = data && data.error;
+        if (error && !msg) { try { msg = (await error.context.json()).error; } catch { msg = error.message; } }
+        if (msg) throw new Error(msg + (i ? ` (os dias até ${blocos[i - 1][1].split("-").reverse().join("/")} já foram atualizados)` : ""));
+        ped += data.pedidos; canc += data.cancelados; tot += data.total; lanc += data.lancamentos;
+      }
+      window.__fin && window.__fin.toast(`Saipos: ${ped} pedidos (${brl(tot)}) em ${lanc} lançamento(s)${canc ? `; ${canc} cancelado(s) fora` : ""}.`);
     } catch (e) { window.__fin && window.__fin.toast("Não foi possível buscar na Saipos: " + (e.message || e), true); }
     finally { btn.disabled = false; btn.textContent = txt; }
   });

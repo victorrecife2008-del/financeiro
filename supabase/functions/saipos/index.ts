@@ -90,7 +90,19 @@ function canal(v: any) {
   if (tipo === 2 && !temParceiro && !t) return "salao";
   return "delivery";
 }
+function nomesLojas(vendas: any[]) {
+  const cont: Record<string, Record<string, number>> = {};
+  for (const v of vendas) { const n = String(v.partner_sale?.desc_store_partner || "").trim(); if (!n) continue; const k = String(v.id_store); (cont[k] ||= {})[n] = (cont[k][n] || 0) + 1; }
+  const out: Record<string, string> = {};
+  for (const [k, ns] of Object.entries(cont)) {
+    const lista = Object.entries(ns).sort((a, b) => b[1] - a[1]).map(x => x[0]);
+    const comBairro = lista.find(n => / - /.test(n));
+    out[k] = comBairro ? comBairro.split(" - ").slice(1).join(" - ").trim() : lista[0];
+  }
+  return out;
+}
 function agrupar(vendas: any[]) {
+  const nomes = nomesLojas(vendas);
   const g: Record<string, any> = {};
   let ped = 0, canc = 0, tot = 0;
   for (const v of vendas) {
@@ -99,8 +111,8 @@ function agrupar(vendas: any[]) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) continue;
     const total = r2(+v.total_amount || 0);
     ped++; tot += total;
-    const c = canal(v), k = data + "|" + c;
-    const o = g[k] || (g[k] = { data, canal: c, din: 0, cred: 0, deb: 0, vale: 0, pix: 0, onl: 0, sem: 0, n: 0 });
+    const c = canal(v), loja = String(v.id_store || ""), k = loja + "|" + data + "|" + c;
+    const o = g[k] || (g[k] = { loja, lojaNome: nomes[loja] || ("Loja " + loja), data, canal: c, din: 0, cred: 0, deb: 0, vale: 0, pix: 0, onl: 0, sem: 0, n: 0 });
     o.n++;
     const pags = (v.payments || []).filter((p: any) => !ehDesconto(p.desc_store_payment_type)).map((p: any) => ({ f: forma(p.desc_store_payment_type) || "sem", v: +p.payment_amount || 0 }));
     const soma = pags.reduce((s: number, p: any) => s + p.v, 0);
@@ -154,7 +166,7 @@ Deno.serve(async (req) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(ate)) ate = iso(hoje);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(de)) de = iso(new Date(hoje.getTime() - 3 * DIA)); // padrão: últimos 4 dias (refaz turnos recentes)
     if (de > ate) [de, ate] = [ate, de];
-    if ((Date.parse(ate) - Date.parse(de)) / DIA > 400) return resp({ error: "Período muito longo: escolha até 13 meses por vez." }, 400);
+    if ((Date.parse(ate) - Date.parse(de)) / DIA > 6) return resp({ error: "Período muito longo para uma busca: no máximo 7 dias por vez." }, 400);
 
     const { data: lojasCfg } = await svc.from("config").select("valor").eq("chave", "saipos_lojas").maybeSingle();
     const lojas = String(lojasCfg?.valor || corpo.lojas || "").split(",").map(x => x.trim()).filter(Boolean);
@@ -166,7 +178,6 @@ Deno.serve(async (req) => {
     }
     const todasVendas = await buscarVendas(de, ate);
     const vendas = acao === "diagnostico" || !lojas.length ? todasVendas : todasVendas.filter(v => lojas.includes(String(v.id_store)));
-    if (acao !== "diagnostico" && !lojas.length) return resp({ error: "Escolha a loja da Saipos (o token enxerga mais de uma loja)." }, 400);
 
     if (acao === "diagnostico") {
       const chaves = (o: any) => o && typeof o === "object" ? Object.keys(o) : [];
@@ -192,9 +203,9 @@ Deno.serve(async (req) => {
     const linhas = r.grupos.map((g: any) => {
       const vale = g.vale, cart = r2(g.cred + g.deb + g.vale + g.sem);
       return {
-        colecao: "entradas", id: "saipos-" + g.data + "-" + g.canal, atualizado: agora,
+        colecao: "entradas", id: "saipos-" + g.loja + "-" + g.data + "-" + g.canal, atualizado: agora,
         dados: {
-          tipo: "venda", data: g.data, canal: g.canal, din: g.din, cred: r2(g.cred + g.sem), deb: g.deb, vale, cart, pix: g.pix, onl: g.onl,
+          tipo: "venda", data: g.data, canal: g.canal, loja: g.loja, lojaNome: g.lojaNome, din: g.din, cred: r2(g.cred + g.sem), deb: g.deb, vale, cart, pix: g.pix, onl: g.onl,
           obs: `Saipos (API): ${g.n} pedido(s)${g.sem ? `; ${String(g.sem.toFixed(2)).replace(".", ",")} sem forma de pagamento, lançado em crédito` : ""}`,
           origem: "saipos", via: "api", pedidos: g.n, criado: quando, sincronizadoPor: quemEmail,
         },
@@ -206,7 +217,7 @@ Deno.serve(async (req) => {
     const apagar = (antigos || []).filter((d: any) => d.dados?.data >= de && d.dados?.data <= ate && !novos.has(d.id)).map((d: any) => d.id);
     if (linhas.length) { const { error } = await svc.from("docs").upsert(linhas); if (error) throw error; }
     if (apagar.length) await svc.from("docs").delete().eq("colecao", "entradas").in("id", apagar);
-    await svc.from("docs").upsert({ colecao: "entradas", id: "_saipos_status", atualizado: agora, dados: { tipo: "_status", quando, de, ate, pedidos: r.ped, cancelados: r.canc, total: r.tot, por: quemEmail } });
+    await svc.from("docs").upsert({ colecao: "entradas", id: "_saipos_status", atualizado: agora, dados: { tipo: "_status", quando, de: corpo.periodoDe || de, ate: corpo.periodoAte || ate, pedidos: (+corpo.acumPedidos || 0) + r.ped, cancelados: (+corpo.acumCanc || 0) + r.canc, total: r2((+corpo.acumTotal || 0) + r.tot), por: quemEmail } });
     return resp({ ok: true, de, ate, pedidos: r.ped, cancelados: r.canc, total: r.tot, lancamentos: linhas.length });
   } catch (e) {
     return resp({ error: String((e as Error)?.message || e) }, 500);
