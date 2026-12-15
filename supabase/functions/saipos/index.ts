@@ -206,8 +206,8 @@ Deno.serve(async (req) => {
       return {
         colecao: "entradas", id: "saipos-" + g.loja + "-" + g.data + "-" + g.canal, atualizado: agora,
         dados: {
-          tipo: "venda", data: g.data, canal: g.canal, loja: g.loja, lojaNome: g.lojaNome, din: g.din, cred: r2(g.cred + g.sem), deb: g.deb, vale, cart, pix: g.pix, onl: g.onl, vpar: g.vpar,
-          obs: `Saipos (API): ${g.n} pedido(s)${g.sem ? `; ${String(g.sem.toFixed(2)).replace(".", ",")} sem forma de pagamento, lançado em crédito` : ""}`,
+          tipo: "venda", data: g.data, canal: g.canal, loja: g.loja, lojaNome: g.lojaNome, din: g.din, cred: g.cred, deb: g.deb, vale, sem: g.sem, cart, pix: g.pix, onl: g.onl, vpar: g.vpar,
+          obs: `Saipos (API): ${g.n} pedido(s)${g.sem ? `; ${String(g.sem.toFixed(2)).replace(".", ",")} em "Pagamento não cadastrado"` : ""}`,
           origem: "saipos", via: "api", pedidos: g.n, criado: quando, sincronizadoPor: quemEmail,
         },
       };
