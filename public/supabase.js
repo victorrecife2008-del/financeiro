@@ -205,10 +205,10 @@ const MODS = [
   ["entradas", "Entradas", "Vendas, repasses do iFood e transferências", true],
   ["despesas", "Despesas", "Despesas, contas a pagar e notas fiscais", true],
   ["bancos", "Bancos", "Extratos e conferência", true],
-  ["caixa", "Caixa e resultados", "Caixa, faturamento e resultado do mês", false]
+  ["caixa", "Caixa e conferência", "Caixa do mês e conferência de caixa: com Editar, a pessoa faz o fechamento do dia", true]
 ];
 const NIVEL = { nenhum: "Sem acesso", ver: "Ver", editar: "Editar" };
-const VIEW_MOD = { entradas: "entradas", ifood: "entradas", transferencias: "entradas", lancamentos: "despesas", apagar: "despesas", notas: "despesas", conferencia: "bancos", extratos: "bancos", caixa: "caixa" };
+const VIEW_MOD = { entradas: "entradas", ifood: "entradas", transferencias: "entradas", lancamentos: "despesas", apagar: "despesas", notas: "despesas", conferencia: "bancos", extratos: "bancos", caixa: "caixa", fechamento: "caixa" };
 let meu = null;
 function nivel(mod) { if (!meu) return "nenhum"; if (meu.papel !== "responsavel") return "editar"; return (meu.permissoes || {})[mod] || "nenhum"; }
 function aplicarPermissoes(row) {

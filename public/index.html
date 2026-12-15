@@ -109,6 +109,15 @@ aside .sec{font-size:12px;color:#7f88a6;padding:16px 12px 6px}
 
 <style>
 .view{display:none}.view.on{display:block}
+#tFc input{width:130px;text-align:right;min-height:34px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--card)}
+#tFc td,#tFc th{vertical-align:middle}.fcOk{color:#15803d;font-weight:600}.fcFalta{color:#b91c1c;font-weight:600}.fcSobra{color:#b45309;font-weight:600}
+.chip{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;background:#eef2ff;color:#3730a3}.chip.ok{background:#dcfce7;color:#166534}.chip.pend{background:#fef3c7;color:#92400e}.chip.no{background:#f1f5f9;color:#475569}
+body.no-entradas .fcEsp{display:none}
+#v-fechamento .ph{flex-wrap:wrap;gap:4px 12px}
+@media(max-width:700px){#tFc{font-size:13px}#tFc .sub{display:none}#tFc th,#tFc td{padding:8px 4px}#tFc input{width:88px;padding:0 6px}#tFc td:last-child{white-space:normal;max-width:84px}#tFc th:first-child,#tFc td:first-child{max-width:70px}}
+body.ro-caixa #fcEnviar,body.ro-caixa #fcReabrir,body.ro-caixa #fcAprovar{display:none}
+body:not(.admin) #fcAprovar,body:not(.admin) #fcReabrir{display:none!important}
+:is(body[data-view=fechamento]) .top :is(.mes,#novo,label[for=auto]){display:none}
 .venPer{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mut)}.venPer input{min-height:32px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--card);color:var(--ink,inherit)}
 #venKpis{grid-template-columns:repeat(auto-fit,minmax(min(100%,124px),1fr));gap:10px}#venKpis .kpi{padding:12px 14px}#venKpis .kpi b{font-size:19px}@media(max-width:700px){#venKpis{grid-template-columns:1fr 1fr}#venKpis .kpi.t{grid-column:1/-1;order:-1}}#venKpis .kpi.t{background:var(--pri,#1d4ed8);color:#fff}#venKpis .kpi.t span,#venKpis .kpi.t small{color:#dbe4ff}
 @media(max-width:700px){#v-entradas .ph{flex-wrap:wrap;gap:8px}.venPer{flex-wrap:wrap}}
@@ -237,6 +246,24 @@ details summary{cursor:pointer;padding:10px 16px;font-size:13px;color:var(--mut)
 @media(max-width:600px){.tb.lab td{padding-inline-start:9.5em}.tb.lab td::before{display:block;content:attr(data-l);float:inline-start;width:9em;margin-inline-start:-9.5em;color:var(--mut);font-size:13px;font-weight:400}.tb.lab td:first-child{padding-inline-start:0;font-weight:600}.tb.lab td:first-child::before{display:none}.tb.lab .num{text-align:start}}
 .cx3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px;margin-bottom:16px}
 </style>
+  <section class="view" id="v-fechamento">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap"><b style="font-size:14px">Dia</b><input type="date" id="fcDia" style="min-height:34px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--card)"><span id="fcSt"></span></div>
+    <div class="card">
+      <div class="ph"><h2>Fechamento do dia</h2><span class="small mut" id="fcSub"></span></div>
+      <div class="pb">
+        <p class="small mut" id="fcAviso" style="margin-top:0"></p>
+        <div class="scroll"><table class="tb" id="tFc"><thead><tr><th>Forma</th><th class="num fcEsp">Saipos</th><th class="num">Conferido</th><th class="num fcEsp">Diferença</th></tr></thead><tbody></tbody></table></div>
+        <div class="f" style="margin-top:12px"><label for="fcObs">Observação</label><textarea id="fcObs" rows="2" placeholder="Ex.: sangria de R$ 200 para pagar fornecedor; maquininha 2 fora do ar"></textarea></div>
+        <p class="erro" id="fcErro"></p>
+        <div class="fim" style="justify-content:flex-end;gap:8px;display:flex;flex-wrap:wrap"><button type="button" class="btn" id="fcReabrir" hidden>Reabrir</button><button type="button" class="btn pri" id="fcEnviar">Enviar fechamento</button><button type="button" class="btn pri" id="fcAprovar" hidden>Conferir e aprovar</button></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <div class="ph"><h2>Últimos fechamentos</h2><span class="small mut">31 dias</span></div>
+      <div class="scroll"><table class="tb stack lab" id="tFcHist"><thead><tr><th>Dia</th><th class="num fcEsp">Saipos</th><th class="num">Conferido</th><th class="num fcEsp">Diferença</th><th>Situação</th></tr></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+
   <section class="view" id="v-caixa">
     <div class="kpis" id="cxKpis"></div>
     <div class="cx3">
@@ -545,6 +572,7 @@ const IC={
  apagar:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
  conferencia:'<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
  extratos:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+ fechamento:'<path d="M9 11l2 2 4-4"/><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/>',
  caixa:'<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/>',
  entradas:'<path d="M12 3v12M7 10l5 5 5-5M4 21h16"/>',
  ifood:'<path d="M6 8h12l-1 12H7z"/><path d="M9 8a3 3 0 0 1 6 0"/>',
@@ -552,8 +580,8 @@ const IC={
  notas:'<path d="M14 3H6a2 2 0 0 0-2 2v16l3-2 3 2 3-2 3 2 3-2V8z"/><path d="M14 3v5h5M8 11h8M8 15h5"/>',
  usuarios:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>',
  mais:'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>'};
-const VIEWS=[["painel","Painel"],["caixa","Caixa"],["entradas","Vendas"],["ifood","Repasses iFood"],["transferencias","Transferências"],["lancamentos","Despesas"],["apagar","A pagar"],["notas","Notas fiscais"],["conferencia","Conferência"],["extratos","Extratos"],["usuarios","Usuários"]];
-const GRUPOS=[["Visão geral",["painel","caixa"]],["Entradas",["entradas","ifood","transferencias"]],["Saídas",["lancamentos","apagar","notas"]],["Bancos",["conferencia","extratos"]],["Administração",["usuarios"]]];
+const VIEWS=[["painel","Painel"],["caixa","Caixa"],["fechamento","Conferência de caixa"],["entradas","Vendas"],["ifood","Repasses iFood"],["transferencias","Transferências"],["lancamentos","Despesas"],["apagar","A pagar"],["notas","Notas fiscais"],["conferencia","Conferência"],["extratos","Extratos"],["usuarios","Usuários"]];
+const GRUPOS=[["Visão geral",["painel","caixa","fechamento"]],["Entradas",["entradas","ifood","transferencias"]],["Saídas",["lancamentos","apagar","notas"]],["Bancos",["conferencia","extratos"]],["Administração",["usuarios"]]];
 const TABS=["painel","entradas","lancamentos","caixa"];
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -571,8 +599,59 @@ const dias=(a,b)=>Math.round((new Date(a+"T12:00")-new Date(b+"T12:00"))/864e5);
 
 let ym; try{ym=localStorage.getItem("fin_mes")}catch(e){}
 if(!/^\d{4}-\d{2}$/.test(ym||""))ym=hoje().slice(0,7);
-let db=null,assets=null,sample=null,podeImg=false,extr={},comp={},said={},ent={},pronto=false,editId=null,arqPend=null,view="painel";
+let db=null,assets=null,sample=null,podeImg=false,extr={},comp={},said={},ent={},fech={},pronto=false,editId=null,arqPend=null,view="painel";
 const lendo={};
+
+/* ---------- conferência de caixa ---------- */
+const FC_F=[["din","Dinheiro","contado na gaveta, sem o fundo de troco"],["cred","Crédito","total da maquininha"],["deb","Débito","total da maquininha"],["vale","Voucher","vale-refeição"],["pix","PIX","recebido no balcão e na entrega"]];
+let fcDia="",fcEditado=false;
+const r2c=n=>Math.round((+n||0)*100)/100;
+function fcEsperado(d){const o={din:0,cred:0,deb:0,vale:0,pix:0,n:0};entTodas().filter(e=>e.tipo==="venda"&&e.data===d).forEach(e=>{o.din+=+e.din||0;o.cred+=crE(e);o.deb+=+e.deb||0;o.vale+=+e.vale||0;o.pix+=+e.pix||0;o.n++});FC_F.forEach(([k])=>o[k]=r2c(o[k]));o.tot=r2c(FC_F.reduce((a,[k])=>a+o[k],0));return o}
+const fcTot=f=>r2c(FC_F.reduce((a,[k])=>a+(+f[k]||0),0));
+const fcDif=v=>Math.abs(v)<0.005?`<span class="fcOk">ok</span>`:`<span class="${v<0?"fcFalta":"fcSobra"}">${v<0?"falta ":"sobra +"}${brl(Math.abs(v))}</span>`;
+const fcChip=f=>!f?`<span class="chip no">Sem fechamento</span>`:f.status==="aprovado"?`<span class="chip ok">Aprovado</span>`:`<span class="chip pend">Aguardando conferência</span>`;
+function renderFech(){
+ if(!fcDia)fcDia=hoje();
+ const id="caixa-"+fcDia,f=fech[id],esp=fcEsperado(fcDia),body=document.body;
+ const verVendas=!body.classList.contains("no-entradas"),admin=body.classList.contains("admin"),podeEd=!body.classList.contains("ro-caixa");
+ const trav=f&&f.status==="aprovado";
+ $("#fcDia").value=fcDia;$("#fcSt").innerHTML=fcChip(f);
+ $("#fcSub").textContent=f?`enviado por ${f.por||"—"} em ${f.quando||"—"}${f.aprovadoPor?` · aprovado por ${f.aprovadoPor} em ${f.aprovadoEm}`:""}`:"";
+ $("#fcAviso").textContent=!verVendas?"Informe os valores conferidos. A comparação com a Saipos aparece para quem confere.":esp.n?`Valores da Saipos: ${esp.n} lançamento(s) de venda do dia (salão, delivery e iFood, sem o que foi pago no app do iFood).`:"Ainda não há vendas da Saipos neste dia. Atualize ou importe na aba Vendas para comparar.";
+ const ativo=document.activeElement&&document.activeElement.closest&&document.activeElement.closest("#tFc,#fcObs");
+ if(!ativo||!fcEditado){
+  const val=k=>f&&f[k]!=null&&f[k]!==""?(+f[k]).toFixed(2).replace(".",","):"";
+  $("#tFc tbody").innerHTML=FC_F.map(([k,n,d])=>`<tr><td><b>${n}</b><div class="sub">${d}</div></td><td class="num fcEsp">${brl(esp[k])}</td><td class="num"><input data-fc="${k}" inputmode="decimal" placeholder="0,00" value="${esc(val(k))}" ${trav||!podeEd?"disabled":""} aria-label="${n} conferido"></td><td class="num fcEsp" data-dif="${k}"></td></tr>`).join("")+`<tr class="tr-tot"><td>Total</td><td class="num fcEsp">${brl(esp.tot)}</td><td class="num" id="fcTotC"></td><td class="num fcEsp" id="fcTotD"></td></tr>`;
+  $("#fcObs").value=f?.obs||"";$("#fcObs").disabled=!!trav||!podeEd;fcEditado=false;
+ }
+ fcCalc();
+ $("#fcEnviar").hidden=!!trav;$("#fcEnviar").textContent=f?"Salvar alterações":"Enviar fechamento";
+ $("#fcAprovar").hidden=!(admin&&f&&!trav);$("#fcReabrir").hidden=!(admin&&trav);
+ // histórico
+ const lin=[];for(let i=0;i<31;i++){const d=ymd(new Date(Date.now()-i*864e5)),fx=fech["caixa-"+d],e=fcEsperado(d);if(!fx&&!e.n)continue;const c=fx?fcTot(fx):0;lin.push(`<tr data-fcdia="${d}" style="cursor:pointer"><td data-label="Dia"><b>${esc(dBR(d))}</b></td><td class="num fcEsp" data-label="Saipos">${brl(e.tot)}</td><td class="num" data-label="Conferido">${fx?brl(c):"—"}</td><td class="num fcEsp" data-label="Diferença">${fx?fcDif(r2c(c-e.tot)):"—"}</td><td data-label="Situação">${fcChip(fx)}</td></tr>`)}
+ $("#tFcHist tbody").innerHTML=lin.join("")||`<tr><td colspan="5" class="mut">Nenhum fechamento ou venda nos últimos 31 dias.</td></tr>`;
+ const pend=Object.values(fech).filter(x=>x.status!=="aprovado").length,bd=document.querySelector('[data-bd="fechamento"]');if(bd){bd.textContent=admin&&pend?pend:"";}
+}
+function fcLer(){const o={};document.querySelectorAll("[data-fc]").forEach(i=>o[i.dataset.fc]=i.value.trim()===""?null:r2c(num(i.value)));return o}
+function fcCalc(){const esp=fcEsperado(fcDia),c=fcLer();FC_F.forEach(([k])=>{const td=document.querySelector(`[data-dif="${k}"]`);if(td)td.innerHTML=c[k]==null?"—":fcDif(r2c(c[k]-esp[k]))});const tc=fcTot(c);$("#fcTotC").textContent=brl(tc);$("#fcTotD").innerHTML=Object.values(c).some(v=>v!=null)?fcDif(r2c(tc-esp.tot)):"—"}
+document.addEventListener("input",e=>{if(e.target.matches("[data-fc],#fcObs")){fcEditado=true;fcCalc()}});
+document.addEventListener("click",e=>{const tr=e.target.closest("[data-fcdia]");if(tr){fcDia=tr.dataset.fcdia;fcEditado=false;renderFech();scrollTo({top:0,behavior:"smooth"})}});
+document.getElementById("fcDia")?.addEventListener("change",e=>{fcDia=e.target.value||hoje();fcEditado=false;renderFech()});
+async function fcSalvar(status){
+ const id="caixa-"+fcDia,old=fech[id]||{},c=fcLer();$("#fcErro").textContent="";
+ if(status!=="aprovado"&&!Object.values(c).some(v=>v!=null))return $("#fcErro").textContent="Informe ao menos um valor conferido.";
+ const quem=(document.querySelector("[data-usuario]")?.textContent.match(/\S+@\S+/)||[""])[0];
+ const agora=new Date().toLocaleString("pt-BR");
+ const esp=fcEsperado(fcDia);
+ const doc={...old,data:fcDia,...Object.fromEntries(FC_F.map(([k])=>[k,c[k]??0])),obs:$("#fcObs").value.trim(),status};
+ if(status==="aprovado"){doc.aprovadoPor=quem;doc.aprovadoEm=agora;doc.esperado=esp}
+ else{doc.por=quem||old.por;doc.quando=agora;delete doc.aprovadoPor;delete doc.aprovadoEm;delete doc.esperado}
+ try{await db.doc("fechamentos/"+id).set(doc);fcEditado=false;toast(status==="aprovado"?"Fechamento aprovado.":status==="reaberto"?"Fechamento reaberto.":"Fechamento enviado.")}
+ catch(er){$("#fcErro").textContent="Não foi possível salvar: "+(er.message||er)}
+}
+document.getElementById("fcEnviar")?.addEventListener("click",()=>fcSalvar("enviado"));
+document.getElementById("fcAprovar")?.addEventListener("click",()=>fcSalvar("aprovado"));
+document.getElementById("fcReabrir")?.addEventListener("click",()=>fcSalvar("enviado"));
 
 /* ---------- navegação ---------- */
 const svgI=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg>`;
@@ -609,6 +688,7 @@ const soma=a=>a.reduce((s,c)=>s+(+c.valor||0),0);
 
 /* ---------- render ---------- */
 function render(){
+ try{renderFech()}catch(e){console.error(e)}
  const cs=doMes();
  const ok=BANCOS.filter(b=>extr[ym+"_"+b.id]?.arq).length;
  const rev=cs.filter(c=>c.auto&&!c.revisado);
@@ -1338,6 +1418,7 @@ let timer=0;
  db.collection("extratos").onSnapshot(s=>{extr={};s.docs.forEach(d=>extr[d.id]=d.data());ok();render()},e=>toast("Erro ao carregar extratos: "+e.message,true));
  db.collection("entradas").onSnapshot(s=>{ent={};window.__saiposStatus=null;s.docs.forEach(d=>{if(d.id==="_saipos_status"){window.__saiposStatus=d.data();return}ent[d.id]=d.data()});ok();render()},e=>toast("Erro ao carregar entradas: "+e.message,true));
  db.collection("saidas").onSnapshot(s=>{said={};s.docs.forEach(d=>said[d.id]=d.data());ok();render()},e=>toast("Erro ao carregar conferência: "+e.message,true));
+ db.collection("fechamentos").onSnapshot(s=>{fech={};s.docs.forEach(d=>fech[d.id]=d.data());render()},e=>{});
  db.collection("comprovantes").onSnapshot(s=>{comp={};s.docs.forEach(d=>comp[d.id]=d.data());ok();render()},e=>toast("Erro ao carregar despesas: "+e.message,true));
 })();
 window.__fin={get db(){return db},get assets(){return assets},get ent(){return ent},get ym(){return ym},setMes,toast,paginas,precisaDb,esc,brl,dBR};

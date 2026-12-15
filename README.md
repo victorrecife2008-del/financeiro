@@ -102,3 +102,11 @@ Na aba **Vendas**, botão **Importar da Saipos**. Aceita:
 Regras: pedidos cancelados ficam de fora; *Salão* = mesas e balcão sem canal; *Delivery próprio* = Telefone, Anota.ai, WhatsApp, site etc.; *iFood* = pedidos do iFood ("Pago Online" vira *Pago no app do iFood*). "Voucher Parceiro Desconto" é desconto, não forma de pagamento. Cada venda guarda dinheiro, crédito, débito, voucher (vale-refeição), PIX e online separados, e a aba Vendas mostra o montante de cada forma por dia. Pedidos sem forma de pagamento na Saipos são lançados na forma escolhida na prévia.
 
 Cada dia + canal vira uma venda com identificador fixo: importar o mesmo período de novo substitui os valores, sem duplicar. Se já houver venda lançada à mão no mesmo dia e canal, a prévia avisa.
+
+## Conferência de caixa
+
+Aba **Conferência de caixa** (Visão geral). Um fechamento por dia:
+
+- Os valores **esperados** vêm das vendas da Saipos do dia (API ou planilha), por forma: dinheiro, crédito, débito, voucher e PIX. O que foi pago no app do iFood não entra, porque não passa pelo caixa.
+- O **responsável do turno** (área *Caixa e conferência* com **Editar**) informa o que contou e envia. Se ele não tiver acesso a Vendas, faz a conferência "às cegas": não vê os valores da Saipos.
+- O **administrador** vê a diferença de cada forma (falta/sobra), aprova ou reabre. Fechamento aprovado fica travado; só administrador aprova, altera ou apaga (regra no banco: `supabase/fechamentos.sql`).
