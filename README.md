@@ -118,7 +118,7 @@ Aba **Conferência de caixa** (Visão geral). Um fechamento por dia:
 - **Memória por fornecedor**: ao lançar (por PDF ou à mão), se o mesmo CNPJ/CPF — ou o mesmo nome — já tiver uma despesa revisada, o app repete tipo, categoria e centro de custo da última vez e avisa no formulário.
 - **Painel › Por centro de custo**: soma das despesas pela competência do mês. A exportação traz as colunas Competência e Centro de custo.
 
-## Categorias = plano de contas da Saipos
+## Categorias (plano reorganizado a partir da Saipos)
 
 As categorias de despesa são as mesmas "Categorias financeiras" da Saipos (Financeiro › Categorias financeiras), no formato **Grupo › Subcategoria** — ex.: *Despesas Administrativas › Luz*, *Impostos Gerais › Impostos Municipais*. No lançamento aparecem agrupadas. O Painel soma "Pago por categoria" pelo grupo.
 Ao ler um PDF, o app já escolhe a subcategoria pelo favorecido (Neoenergia → Luz, Compesa → Água, Copergás → Gás Natural / GLP, Claro → Internet, Saipos → Sistema Saipos, DAS → Impostos Federais, IPTU → Impostos Municipais…). Se não reconhecer, usa *Fornecedores*. A memória por fornecedor continua valendo.
@@ -144,3 +144,8 @@ Na Conferência de caixa, botão **Importar iFood** (aceita uma ou várias plani
 A Saipos não tem centro de custo: o financeiro dela separa só por **loja** (escolhida no topo) e por **conta** (ex.: Cofre). No app:
 - Enquanto a lista de centros estiver vazia, os centros de custo são **as lojas da Saipos**. Em Usuários › Centros de custo, "Usar as lojas da Saipos" preenche a lista com as lojas + "Administrativo / Central" para você ajustar.
 - **Rateio entre centros**: uma despesa de várias lojas (contador, sistema, marketing) pode ser dividida em % — "Dividir igual" ou percentuais livres, somando 100%. O Painel distribui o valor pelos centros; a memória por fornecedor repete o rateio.
+
+### Plano de categorias reorganizado
+Partindo das "Categorias financeiras" da Saipos, o app usa 13 grupos (na ordem de uma DRE): Insumos e mercadorias · Pessoal · Entregas · Ocupação e utilidades · Sistemas e aplicativos · Taxas de venda e financeiras · Marketing e vendas · Manutenção e operação · Serviços profissionais · Impostos · Outras despesas · Investimentos (fora do resultado) · Movimentações (fora do resultado).
+Correções: duplicados unidos (ANOTAI/Mensalidade Anotai, Ifood Comissão/TAXA IFOOD separados em comissão × taxas, Retirada Victor repetida, Motoboy/Motoboy Terceirizado), itens soltos agrupados (Bebidas, Caixa de Pizza, Descartáveis, Limpeza, Gráfico), Plano de Saúde movido para Pessoal, Imobilizado/Equipamentos/Reforma separados como investimento, Retiradas/Empréstimos/Fiado/Frente de caixa/Saldo inicial fora do resultado, nomes padronizados.
+Despesas com categorias antigas são convertidas automaticamente (`CAT_MAPA`); a exportação traz "Categoria na Saipos" para lançar igual lá.

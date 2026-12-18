@@ -85,42 +85,49 @@
     let ano = +m[2]; if (ano < 100) ano += 2000;
     return mes >= 1 && mes <= 12 && ano > 2000 && ano < 2100 ? `${ano}-${String(mes).padStart(2, "0")}` : "";
   }
-  // nomes iguais às "Categorias financeiras" da Saipos (Grupo › Subcategoria)
+  // nomes do plano de categorias do app (reorganizado a partir das "Categorias financeiras" da Saipos)
   function categoria(n) {
-    const A = "Despesas Administrativas › ", P = "Despesas com o Pessoal › ", I = "Impostos Gerais › ", G = "Despesas Gerais e Operacionais › ";
-    if (/compesa|saneamento|\bagua\b|abastecimento de agua|esgoto|embasa|cagece|caern|sabesp/.test(n)) return A + "Água";
-    if (/neoenergia|celpe|coelba|cosern|enel|equatorial|cemig|energisa|energia eletrica|conta de luz|\bkwh\b/.test(n)) return A + "Luz";
-    if (/copergas|\bgas\b|glp|ultragaz|liquigas|supergasbras|botijao/.test(n)) return "Outras Despesas Gerais › Gás Natural / GLP";
-    if (/telefon|celular|linha movel/.test(n)) return A + "Telefone";
-    if (/internet|claro|vivo|\btim\b|\boi\b|fibra|banda larga|brisanet/.test(n)) return A + "Internet";
-    if (/saipos/.test(n)) return A + "Sistema Saipos";
-    if (/anota\.?ai/.test(n)) return A + "Mensalidade Anotai";
-    if (/emitte/.test(n)) return A + "SISTEMA FISCA EMITTE";
-    if (/ponto ?mais/.test(n)) return A + "APP Ponto Mais";
-    if (/contabil|contador|honorario/.test(n)) return A + "Contador";
-    if (/plano de saude|hapvida|unimed|amil|bradesco saude/.test(n)) return A + "Plano de Saúde";
-    if (/seguro|seguradora|porto seguro/.test(n)) return A + "SEGURO EMPRESARIAL";
-    if (/vigilancia|monitoramento|alarme|seguranca/.test(n)) return A + "Segurança";
-    if (/aluguel|imobiliaria|locacao|condominio/.test(n)) return A + "Alugueis";
-    if (/\biptu\b|\biss\b|prefeitura|taxa de licenca/.test(n)) return I + "Impostos Municipais";
-    if (/icms|sefaz|gnre|\bdae\b/.test(n)) return I + "Impostos Estaduais";
-    if (/\bdas\b|darf|simples nacional|receita federal|pis|cofins|irpj|csll/.test(n)) return I + "Impostos Federais";
+    const O = "Ocupação e utilidades › ", P = "Pessoal › ", I = "Impostos › ", MO = "Manutenção e operação › ", S = "Sistemas e aplicativos › ", T = "Taxas de venda e financeiras › ", SP = "Serviços profissionais › ";
+    if (/compesa|saneamento|\bagua\b|abastecimento de agua|esgoto|embasa|cagece|caern|sabesp/.test(n)) return O + "Água";
+    if (/neoenergia|celpe|coelba|cosern|enel|equatorial|cemig|energisa|energia eletrica|conta de luz|\bkwh\b/.test(n)) return O + "Luz";
+    if (/copergas|\bgas\b|glp|ultragaz|liquigas|supergasbras|botijao/.test(n)) return O + "Gás (GLP)";
+    if (/telefon|celular|linha movel/.test(n)) return O + "Telefone";
+    if (/internet|claro|vivo|\btim\b|\boi\b|fibra|banda larga|brisanet/.test(n)) return O + "Internet";
+    if (/condominio/.test(n)) return O + "Condomínio";
+    if (/\biptu\b/.test(n)) return O + "IPTU";
+    if (/aluguel|imobiliaria|locacao/.test(n)) return O + "Aluguel";
+    if (/vigilancia|monitoramento|alarme|seguranca/.test(n)) return O + "Segurança e monitoramento";
+    if (/seguro|seguradora|porto seguro/.test(n)) return O + "Seguro empresarial";
+    if (/saipos/.test(n)) return S + "Saipos";
+    if (/anota\.?ai/.test(n)) return S + "Anota AI";
+    if (/emitte/.test(n)) return S + "Emitte (fiscal)";
+    if (/ponto ?mais/.test(n)) return S + "Ponto Mais";
+    if (/contabil|contador|honorario/.test(n)) return SP + "Contabilidade";
+    if (/nutricionista/.test(n)) return SP + "Nutricionista";
+    if (/plano de saude|hapvida|unimed|amil|bradesco saude/.test(n)) return P + "Plano de saúde";
+    if (/\biss\b|prefeitura|taxa de licenca/.test(n)) return I + "Municipais (ISS e taxas)";
+    if (/icms|sefaz|gnre|\bdae\b/.test(n)) return I + "Estaduais (ICMS)";
+    if (/\bdas\b|darf|simples nacional|receita federal|pis|cofins|irpj|csll/.test(n)) return I + "Federais (DAS / Simples)";
     if (/fgts/.test(n)) return P + "FGTS";
     if (/\binss\b|\bgps\b/.test(n)) return P + "INSS";
-    if (/ferias/.test(n)) return P + "Ferias";
-    if (/rescisao/.test(n)) return P + "Rescisão";
-    if (/vale transporte/.test(n)) return P + "Vale Transporte";
-    if (/folha|salario/.test(n)) return P + "Salario de Funcionários";
-    if (/tarifa|pacote de servicos|cesta de servicos|anuidade/.test(n)) return "Despesas Financeiras › Despesas Bancarias";
-    if (/ifood/.test(n)) return "TAXA IFOOD";
-    if (/motoboy|entregador|lalamove|loggi/.test(n)) return "Motoboy";
-    if (/dedetiz|controle de pragas/.test(n)) return G + "Dedetização";
-    if (/manutencao|conserto|reparo|refrigeracao|eletricista|encanador|assistencia tecnica/.test(n)) return G + "Manutenção";
-    if (/marketing|publicidade|agencia|anuncio|impulsionamento/.test(n)) return "Despesas Comerciais / Vendas › Marketing";
-    if (/ceasa/.test(n)) return "Compra de Mercadorias e Insumos › CEASA";
-    if (/embalage|descartave/.test(n)) return "Descartaveis";
-    if (/limpeza/.test(n)) return "Matérias de Limpeza";
-    return "Fornecedores";
+    if (/ferias/.test(n)) return P + "Férias";
+    if (/rescisao/.test(n)) return P + "Rescisões";
+    if (/vale transporte/.test(n)) return P + "Vale-transporte";
+    if (/folha|salario/.test(n)) return P + "Salários";
+    if (/tarifa|pacote de servicos|cesta de servicos|anuidade/.test(n)) return T + "Tarifas bancárias";
+    if (/ifood/.test(n)) return T + "Taxas iFood";
+    if (/maquininha|stone|cielo|rede s\.?a|getnet|pagseguro|sumup/.test(n)) return T + "Taxas de cartão e maquininha";
+    if (/motoboy|entregador|lalamove|loggi/.test(n)) return "Entregas › Motoboys fixos";
+    if (/dedetiz|controle de pragas/.test(n)) return MO + "Dedetização";
+    if (/manutencao|conserto|reparo|refrigeracao|eletricista|encanador|assistencia tecnica/.test(n)) return MO + "Manutenção e consertos";
+    if (/limpeza/.test(n)) return MO + "Materiais de limpeza";
+    if (/papelaria|escritorio/.test(n)) return MO + "Material de escritório";
+    if (/marketing|publicidade|agencia|anuncio|impulsionamento/.test(n)) return "Marketing e vendas › Agência";
+    if (/grafica|panfleto|cardapio impresso/.test(n)) return "Marketing e vendas › Material gráfico";
+    if (/ceasa|hortifruti|verdura|frutas/.test(n)) return "Insumos e mercadorias › Hortifrúti / CEASA";
+    if (/embalage|descartave|caixa de pizza|embalex/.test(n)) return /caixa de pizza|embalex/.test(n) ? "Insumos e mercadorias › Caixas de pizza" : "Insumos e mercadorias › Embalagens e descartáveis";
+    if (/bebida|ambev|coca|refrigerante|cervej/.test(n)) return "Insumos e mercadorias › Bebidas";
+    return "Insumos e mercadorias › Mercadorias e insumos";
   }
 
   // ---- boleto: valor e vencimento saem da própria linha digitável ----
