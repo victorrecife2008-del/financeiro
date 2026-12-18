@@ -284,6 +284,8 @@ details summary{cursor:pointer;padding:10px 16px;font-size:13px;color:var(--mut)
         <p class="small mut" id="fcAviso" style="margin-top:0"></p>
         <div class="scroll"><table class="tb" id="tFc"><thead><tr><th>Forma pgto.</th><th class="num fcEsp">Esperado</th><th class="num">Em caixa</th><th class="num fcEsp">Saldo</th></tr></thead><tbody></tbody></table></div>
         <div id="fcIf" hidden></div>
+        <div id="fcAnxBox" style="margin-top:12px"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b style="font-size:14px">Anexos do caixa</b><span class="small mut">fita da maquininha, foto da gaveta, comprovante de retirada…</span><label class="btn sm" id="fcAnxBtn" for="fcAnxArq" style="margin-left:auto">Anexar arquivo</label><input type="file" id="fcAnxArq" multiple accept="application/pdf,image/*" hidden></div><div id="fcAnx" class="small" style="margin-top:6px"></div></div>
+        <div id="fcFichaBox" class="small" style="margin-top:10px" hidden></div>
         <div class="f" style="margin-top:12px"><label for="fcObs">Obs. Fechamento</label><textarea id="fcObs" rows="2" placeholder="Ex.: retirada de R$ 200 para pagar fornecedor; maquininha 2 fora do ar"></textarea></div><div class="f" id="fcObsConfBox" style="margin-top:8px"><label for="fcObsConf">Obs. Conferência</label><textarea id="fcObsConf" rows="2" maxlength="500" placeholder="Anotação de quem confere"></textarea></div>
         <p class="erro" id="fcErro"></p>
         <div class="fim" style="justify-content:flex-end;gap:8px;display:flex;flex-wrap:wrap"><button type="button" class="btn" id="fcReabrir" hidden>Reabrir</button><button type="button" class="btn" id="fcImprimir" hidden>Imprimir</button><button type="button" class="btn pri" id="fcFechar" hidden>Imprimir e fechar caixa</button><button type="button" class="btn pri" id="fcEnviar">Enviar fechamento</button><button type="button" class="btn pri" id="fcAprovar" hidden>Conferir e aprovar</button></div>
@@ -732,6 +734,9 @@ function renderFech(){
   box.innerHTML=`<h4>Conferência iFood <span class="small mut">importado em ${esc(I.quando||"")}</span></h4><div class="g">`+
   (P?`<div><b>iFood Pago</b> <span class="small mut">${esc((P.lojas||[]).join(", "))}</span><br>Crédito ${brl(P.cred)} · Débito ${brl(P.deb)} · Pix ${brl(P.pix)} · Vale ${brl(P.vale)}<br>Bruto ${brl(P.bruto)} · <span class="fcFalta">taxa ${brl(P.taxa)}</span> · líquido ${brl(P.liq)}</div>`:"")+
   (Q?`<div><b>Pedidos iFood</b> <span class="small mut">${esc((Q.lojas||[]).join(", "))}</span><br>${Q.n} pedido(s) no iFood${nSai?` · ${nSai} na Saipos ${nSai===Q.n?'<span class="fcOk">✓</span>':`<span class="fcFalta">(diferença de ${Math.abs(nSai-Q.n)})</span>`}`:""}<br>Pago pelo app ${brl(Q.onl)} · incentivo iFood ${brl(Q.incIf)} · incentivo da loja ${brl(Q.incLj)}<br>Pago na entrega: crédito ${brl(Q.entCred)} · débito ${brl(Q.entDeb)} · vale ${brl(Q.entVale)}${Q.entPix?` · pix ${brl(Q.entPix)}`:""}${Q.entDin?` · dinheiro ${brl(Q.entDin)}`:""}<br>Comissões e taxas ${brl(Math.abs(Q.com))} · líquido do iFood ${brl(Q.liq)}</div>`:"")+`</div>`}}
+ {const ax=f?.anexos||[];$("#fcAnx").innerHTML=ax.length?ax.map(a=>`<div>📎 <a href="${esc(url(a.id))}">${esc(a.nome||"arquivo")}</a> <span class="mut">· ${esc(a.por||"")} ${esc(a.quando||"")}</span></div>`).join(""):`<span class="mut">Nenhum anexo.</span>`;
+  $("#fcAnxBtn").hidden=!(f||esp.n)||(trav&&!admin)||(!podeEd&&!admin);
+  const fb=$("#fcFichaBox");fb.hidden=!(f&&trav);if(f&&trav)fb.innerHTML=(f.ficha?`📄 <a href="${esc(url(f.ficha.id))}"><b>Ficha de conferência (PDF)</b></a> <span class="mut">gerada em ${esc(f.ficha.quando||"")}</span>`:`<span class="mut">Ficha de conferência ainda não gerada.</span>`)+(admin?` <button type="button" class="btn sm" id="fcGerarFicha">${f.ficha?"Gerar de novo":"Gerar ficha"}</button>`:"");}
  $("#fcEnviar").hidden=!!trav;$("#fcEnviar").textContent=f?"Salvar alterações":"Enviar fechamento";
  $("#fcAprovar").hidden=!(admin&&f&&!trav);$("#fcReabrir").hidden=!(admin&&trav);
  $("#fcFechar").hidden=!(admin&&f&&f.status==="aprovado");$("#fcImprimir").hidden=!(f&&trav);
@@ -749,7 +754,7 @@ function renderFech(){
      <div class="big"><span class="fcEsp">Esperado<b>${brl(e.tot)}</b></span><span>Em caixa<b>${fx?brl(c):"—"}</b></span></div>
      <div class="rod fcEsp"><span>Saldo</span><span class="sal">${sd==null?"—":fcSaldo(sd)}</span></div>
      ${linhas?`<table><tr><th>Forma</th><th class="fcEsp">Saipos</th><th>Caixa</th><th class="fcEsp"></th></tr>${linhas}</table>`:`<div class="small mut">Sem vendas da Saipos neste dia.</div>`}
-     <div class="rod"><span>${fx?.ifood?"iFood importado":"&nbsp;"}</span><span>Abrir ›</span></div></div>`}).join("");
+     <div class="rod"><span>${[fx?.ifood?"iFood":"",fx?.anexos?.length?"📎 "+fx.anexos.length:"",fx?.ficha?"📄 ficha":""].filter(Boolean).join(" · ")||"&nbsp;"}</span><span>Abrir ›</span></div></div>`}).join("");
    $("#fcDiaTit").textContent="Caixas do dia "+dBR(fcDia);
    $("#fcDiaRes").innerHTML=`<span class="fcEsp">Esperado ${brl(r2c(tE))} · </span>Em caixa ${brl(r2c(tC))}<span class="fcEsp"> · Saldo ${fcSaldo(r2c(tS))}</span> · ${nOk} de ${L.length} sem diferença`;}}
  // caixas aguardando (todas as lojas)
@@ -785,7 +790,7 @@ function quem0(){return(document.querySelector("[data-usuario]")?.textContent.ma
 async function fcSalvar(status){
  const id=fcId(fcDia),old=fech[id]||{},c=fcLer(),x=fcLerX();$("#fcErro").textContent="";
  const quem=quem0(),agora=new Date().toLocaleString("pt-BR");
- if(status==="fechado"){const doc={...old,status:"fechado",obsConf:$("#fcObsConf").value.trim()||old.obsConf||"",fechadoPor:quem,fechadoEm:agora};try{await db.doc("fechamentos/"+id).set(doc);fcImprimir(doc);toast("Caixa fechado.")}catch(er){$("#fcErro").textContent="Não foi possível fechar: "+(er.message||er)}return}
+ if(status==="fechado"){const doc={...old,status:"fechado",obsConf:$("#fcObsConf").value.trim()||old.obsConf||"",fechadoPor:quem,fechadoEm:agora};try{try{doc.ficha=await fcGerarFicha(doc)}catch(e){console.warn(e)}await db.doc("fechamentos/"+id).set(doc);fcImprimir(doc);toast(doc.ficha?"Caixa fechado. Ficha de conferência anexada.":"Caixa fechado.")}catch(er){$("#fcErro").textContent="Não foi possível fechar: "+(er.message||er)}return}
  if(status==="enviado"&&!Object.values(c).some(v=>v!=null))return $("#fcErro").textContent="Informe ao menos um valor em caixa.";
  const esp=fcEspX(fcEsperado(fcDia),x);
  const doc={...old,data:fcDia,loja:fcLoja,lojaNome:(lojasVendas().find(y=>y[0]===fcLoja)||[,""])[1],...(status==="enviado"||!old.data?{...Object.fromEntries(FC_F.map(([k])=>[k,c[k]??null])),mov:x,obs:$("#fcObs").value.trim()}:{}),obsConf:$("#fcObsConf").value.trim(),status};
@@ -799,6 +804,34 @@ document.getElementById("fcAprovar")?.addEventListener("click",()=>fcSalvar("apr
 document.getElementById("fcReabrir")?.addEventListener("click",()=>fcSalvar("enviado"));
 document.getElementById("fcFechar")?.addEventListener("click",()=>fcSalvar("fechado"));
 document.getElementById("fcImprimir")?.addEventListener("click",()=>{const f=fech[fcId(fcDia)];if(f)fcImprimir(f)});
+function fcFichaDados(f){
+ const e0=fcEsperadoL(f.data,f.loja||""),esp=f.esperado||fcEspX(e0,f.mov),loja=f.lojaNome||(lojasVendas().find(x=>x[0]===f.loja)||[,""])[1]||"",m=f.mov||{};
+ const nb=v=>"R$ "+(+v||0).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
+ const sal=v=>Math.abs(v)<0.005?"OK":(v<0?"-":"+")+nb(Math.abs(v));
+ const lin=(n,k)=>({n,esp:nb(esp[k]),cx:fcInf(f,k)?nb(f[k]):"-",sal:fcInf(f,k)?sal(r2c((+f[k]||0)-(+esp[k]||0))):"-"});
+ const ct=fcTot(f),I=f.ifood||{};
+ const ifl=[];if(I.pago)ifl.push(`iFood Pago: crédito ${nb(I.pago.cred)}, débito ${nb(I.pago.deb)}, pix ${nb(I.pago.pix)}, vale ${nb(I.pago.vale)}; taxa ${nb(I.pago.taxa)}; líquido ${nb(I.pago.liq)}.`);
+ if(I.pedidos)ifl.push(`Pedidos iFood: ${I.pedidos.n} pedido(s); pago pelo app ${nb(I.pedidos.onl)}; incentivo iFood ${nb(I.pedidos.incIf)}; incentivo da loja ${nb(I.pedidos.incLj)}; pago na entrega crédito ${nb(I.pedidos.entCred)}, débito ${nb(I.pedidos.entDeb)}, vale ${nb(I.pedidos.entVale)}; líquido ${nb(I.pedidos.liq)}.`);
+ return{titulo:"Ficha de conferência de caixa",loja:loja||"Loja",dia:dBR(f.data),situacao:f.status==="fechado"?"CAIXA FECHADO":f.status==="aprovado"?"CONFERIDO":"EM CONFERÊNCIA",
+  linhas:[lin("Dinheiro","din"),{n:"Vendas (+)",esp:nb(e0.vendasDin),sub:1},...FC_X.map(([k,n,sg])=>({n:`${n} (${sg})`,esp:nb(m[k]||0),sub:1})),...FC_F.slice(1).map(([k,n])=>lin(n,k))],
+  total:{esp:nb(esp.tot),cx:nb(ct),sal:sal(r2c(ct-fcEspInf(f,esp)))},obsF:f.obs,obsC:f.obsConf,ifood:ifl,
+  anexos:(f.anexos||[]).map(a=>`${a.nome} (${a.por||""} ${a.quando||""})`),
+  quem:[`Fechamento enviado por ${f.por||"-"} em ${f.quando||"-"}`,`Conferido por ${f.aprovadoPor||"-"} em ${f.aprovadoEm||"-"}`,...(f.fechadoEm?[`Caixa fechado por ${f.fechadoPor||"-"} em ${f.fechadoEm}`]:[])],
+  rodape:`Esperado: vendas do dia na Saipos; no dinheiro, também abertura, retiradas, reforços e transferências. Saldo do total considera só as formas preenchidas. Gerado em ${new Date().toLocaleString("pt-BR")}.`};
+}
+async function fcGerarFicha(f){
+ if(!window.__fichaPdf||!assets)throw new Error("não foi possível gerar a ficha");
+ const blob=window.__fichaPdf(fcFichaDados(f)),nome=`ficha-caixa-${(f.lojaNome||f.loja||"loja").normalize("NFD").replace(/[^\w]+/g,"-")}-${f.data}.pdf`;
+ const r=await assets.upload(new File([blob],nome,{type:"application/pdf"}));
+ return{id:r.id,nome,quando:new Date().toLocaleString("pt-BR")};
+}
+document.addEventListener("click",async e=>{if(e.target.id!=="fcGerarFicha")return;const id=fcId(fcDia),f=fech[id];if(!f)return;e.target.disabled=true;e.target.textContent="Gerando…";
+ try{const fi=await fcGerarFicha(f);await db.doc("fechamentos/"+id).set({...f,ficha:fi});toast("Ficha de conferência anexada ao caixa.")}catch(er){toast("Não foi possível gerar a ficha: "+(er.message||er),true)}});
+document.getElementById("fcAnxArq")?.addEventListener("change",async e=>{const fs=[...e.target.files];e.target.value="";if(!fs.length)return;
+ const id=fcId(fcDia),old=fech[id]||{};if(!assets)return toast("Sem permissão para anexar arquivos.",true);
+ try{toast("Enviando "+fs.length+" arquivo(s)…",true);const ax=[...(old.anexos||[])];for(const f of fs){const r=await assets.upload(f);ax.push({id:r.id,nome:f.name,por:quem0(),quando:new Date().toLocaleString("pt-BR")})}
+  await db.doc("fechamentos/"+id).set({...old,data:fcDia,loja:fcLoja,lojaNome:old.lojaNome||(lojasVendas().find(y=>y[0]===fcLoja)||[,""])[1],status:old.status||"rascunho",anexos:ax});toast(fs.length+" anexo(s) no caixa.")}
+ catch(er){toast("Não foi possível anexar: "+(er.message||er),true)}});
 function fcImprimir(f){
  const e0=fcEsperadoL(f.data,f.loja||""),esp=f.esperado||fcEspX(e0,f.mov),loja=f.lojaNome||(lojasVendas().find(x=>x[0]===f.loja)||[,""])[1]||"";
  const sal=v=>Math.abs(v)<0.005?"✓":(v<0?"-":"+")+brl(Math.abs(v));
@@ -1645,6 +1678,7 @@ if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWor
 <script src="leitor.js"></script>
 <script src="saipos.js"></script>
 <script src="ifood.js"></script>
+<script src="ficha.js"></script>
 <script type="module" src="supabase.js"></script>
 <div id="fcPrint"></div>
 </body>

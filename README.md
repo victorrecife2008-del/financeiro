@@ -132,3 +132,9 @@ Na Conferência de caixa, botão **Importar iFood** (aceita uma ou várias plani
 - **Portal do Parceiro › relatório de pedidos**: preenche Pago Online (pago pelo app) e Voucher Parceiro Desconto (incentivo do iFood); mostra quantidade de pedidos (iFood × Saipos), pago na entrega, incentivo da loja, comissões e líquido. Pedidos de madrugada contam no dia anterior, como na Saipos.
 - Cada loja do iFood (Pizzaria Matuta e Cidade da Pizza de cada bairro) é ligada a uma unidade na primeira importação; a ligação fica salva.
 - O caixa importado fica como **Rascunho** até o responsável contar o dinheiro e enviar. Caixas já conferidos ou fechados não são alterados.
+
+## Ficha de conferência e anexos do caixa
+
+- **Anexos do caixa**: fita da maquininha, foto da gaveta, comprovante de retirada etc. O responsável anexa enquanto o caixa está aberto; depois de conferido/fechado, só administrador.
+- **Ficha de conferência (PDF)**: gerada sozinha ao tocar em **Imprimir e fechar caixa** e anexada ao caixa — loja, dia, Esperado/Em caixa/Saldo por forma, movimentação do dinheiro, observações, conferência iFood, lista de anexos, quem enviou/conferiu/fechou e campos de assinatura. O administrador pode gerar de novo. O PDF é feito no próprio app (`public/ficha.js`), sem serviço externo.
+- Caixa fechado: só administrador altera, reabre ou apaga (regra no banco).
