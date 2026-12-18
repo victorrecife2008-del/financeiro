@@ -503,7 +503,7 @@ body.ro-bancos :is(#bancos button,#bancos textarea,#conf [data-ign],#conf [data-
 .perm .pl b{display:block;font-size:14px}.perm .pl small{color:var(--mut);font-size:12px}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .seg label{display:block;cursor:pointer}
-.seg input{position:absolute;opacity:0;width:1px;height:1px}
+.seg{position:relative;overflow:hidden}.seg input{position:absolute;opacity:0;width:1px;height:1px;left:0;top:0}
 .seg span{display:block;padding:8px 12px;font-size:13px;font-weight:600;color:var(--mut);min-width:64px;text-align:center}
 .seg input:checked+span{background:var(--blue);color:#fff}
 .seg input:focus-visible+span{outline:3px solid var(--blue);outline-offset:-3px}
@@ -556,7 +556,7 @@ body.ro-bancos :is(#bancos button,#bancos textarea,#conf [data-ign],#conf [data-
         <p class="small mut" style="margin-top:0">Um por linha. Enquanto a lista estiver vazia, o app usa as lojas da Saipos. Despesas de várias lojas (contador, sistema, marketing) podem ser rateadas em % no lançamento.</p>
         <textarea id="ccLista" rows="6" placeholder="Ex.:&#10;Zona Norte&#10;Caxangá&#10;Administrativo" style="width:100%;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--card);font:inherit"></textarea>
         <p class="erro" id="ccErro"></p>
-        <div style="display:flex;justify-content:flex-end"><button type="button" class="btn" id="ccLojas" style="margin-right:8px">Usar as lojas da Saipos</button><button type="button" class="btn pri" id="ccSalvar">Salvar centros de custo</button></div>
+        <div style="display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px"><button type="button" class="btn" id="ccLojas">Usar as lojas da Saipos</button><button type="button" class="btn pri" id="ccSalvar">Salvar lojas</button></div>
       </div>
     </div>
     <div class="card" id="cardCats" style="margin-top:14px">
@@ -733,7 +733,36 @@ fieldset{border:1px solid var(--line);border-radius:10px;padding:12px;margin:0;d
   <div class="fim"><button type="button" class="btn" id="eCancelar">Cancelar</button><button class="btn pri" type="submit" id="eSalvar">Salvar</button></div>
 </form>
 </dialog>
-<style>.g{color:var(--ok)}.neg{color:var(--bad)}.sub-box{display:grid;gap:12px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--soft)}.sub-box[hidden]{display:none}.formas{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,160px);gap:8px 12px;align-items:center}.formas label{font-size:15px}.formas input{min-height:42px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--card);text-align:right;width:100%}.formas b:last-child{text-align:right;font-size:17px;padding-right:10px}.leit{display:flex;flex-wrap:wrap;gap:10px;align-items:center}</style>
+<style>.g{color:var(--ok)}.neg{color:var(--bad)}.sub-box{display:grid;gap:12px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--soft)}.sub-box[hidden]{display:none}.formas{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,160px);gap:8px 12px;align-items:center}.formas label{font-size:15px}.formas input{min-height:42px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--card);text-align:right;width:100%}.formas b:last-child{text-align:right;font-size:17px;padding-right:10px}.leit{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+/* ===== celular (APK e iPhone) ===== */
+html{-webkit-text-size-adjust:100%}
+body{-webkit-tap-highlight-color:transparent}
+@media(max-width:900px){
+ html,body{overflow-x:clip}body{overscroll-behavior-y:none}
+ input,select,textarea{font-size:16px!important}
+ .top{padding:calc(8px + env(safe-area-inset-top)) 12px 8px;gap:8px}
+ .top h1{flex:1 1 auto;flex-basis:auto;font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+ .mes button{width:34px;min-height:36px}.mes input{min-height:36px;width:172px;padding:0 4px}
+ body:not([data-view=lancamentos]):not([data-view=apagar]):not([data-view=notas]):not([data-view=conferencia]) .top :is(#novo,label[for=auto]){display:none}
+ body[data-view=usuarios] .top .mes{display:none}
+ .top #novo,.top label[for=auto]{flex:1 1 calc(50% - 5px);min-height:38px;font-size:13.5px;padding:0 10px}
+ .top .mes{flex:none}
+ .content{padding:12px 12px calc(84px + env(safe-area-inset-bottom))}
+ .kpis{gap:10px;margin-bottom:14px}.kpi{padding:12px 13px;min-width:0}
+ .kpi b{font-size:clamp(14px,4.2vw,22px);white-space:nowrap;letter-spacing:-.01em}
+ .kpi span{font-size:12.5px}
+ .card .ph{flex-wrap:wrap;gap:4px 10px}
+ .toolbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:10px 12px}
+ .toolbar input{grid-column:1/-1}.toolbar select{width:100%;min-width:0}
+ dialog:not(.fcDlg):not(.dlgInst){width:100%;max-width:100%;margin:auto 0 0;border-radius:18px 18px 0 0;max-height:92dvh;padding-bottom:env(safe-area-inset-bottom)}
+ dialog:not(.fcDlg) form{padding:18px 16px}
+ dialog .fim{position:sticky;bottom:0;background:var(--card);margin:0 -16px -18px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));z-index:2}
+ dialog .fim .btn{flex:1 1 0}
+ .tabs a{min-height:58px}
+}
+@media(max-width:520px){dialog .dois{grid-template-columns:minmax(0,1fr)!important}}
+
+</style>
 
 <dialog id="dlg">
 <form id="frm" novalidate>
