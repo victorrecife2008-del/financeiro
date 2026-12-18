@@ -1110,8 +1110,11 @@ const togPes=()=>{const p=$("#cPes").checked;$("#boxPes").hidden=!p;$("#boxEmp")
 const togSit=()=>{const ap=$("#cSit").value==="apagar";$("#boxPg").hidden=ap;$("#boxEm").hidden=$("#cForma").value!=="boleto";$("#boxVc").hidden=!ap&&$("#cForma").value!=="boleto"};
 $("#cPes").addEventListener("change",togPes);$("#cSit").addEventListener("change",togSit);$("#cForma").addEventListener("change",togSit);
 
+const CNPJ_PADRAO=[[/boa viagem|pizzaria matuta$|^matuta$/,"26135660000173"],[/casa forte|zona norte/,"26135660000416"],[/caxanga/,"26135660000335"],[/piedade/,"26135660000254"],[/olinda/,"26135660000505"]];
+const semAc=x=>String(x||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+const cnpjLoja=n=>{if(lojaCnpj[n]!==undefined)return lojaCnpj[n];const h=CNPJ_PADRAO.find(([r])=>r.test(semAc(n)));return h?h[1]:""};
 function renderLojas(){const box=$("#ljLista");if(!box||box.contains(document.activeElement))return;const sem=x=>x.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
- box.innerHTML=centrosEf().filter(x=>!/administrativ|central/i.test(x)).map(n=>{const v=lojaCnpj[n]||"";return `<span>${esc(n)}</span><input data-ljc="${esc(n)}" inputmode="numeric" placeholder="00.000.000/0000-00" value="${esc(v?fmtDoc(v):"")}" style="min-height:34px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--card)">`}).join("")}
+ box.innerHTML=centrosEf().filter(x=>!/administrativ|central/i.test(x)).map(n=>{const v=cnpjLoja(n);return `<span>${esc(n)}</span><input data-ljc="${esc(n)}" inputmode="numeric" placeholder="00.000.000/0000-00" value="${esc(v?fmtDoc(v):"")}" style="min-height:34px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--card)">`}).join("")}
 document.getElementById("ljSalvar")?.addEventListener("click",async()=>{const o={};let bad="";document.querySelectorAll("[data-ljc]").forEach(i=>{const d=i.value.replace(/\D/g,"");if(d&&d.length!==14)bad=i.dataset.ljc;o[i.dataset.ljc]=d});
  if(bad)return $("#ljErro").textContent="CNPJ incompleto em "+bad+".";$("#ljErro").textContent="";
  try{await db.doc("cadastros/lojas").set({cnpj:o,atualizado:new Date().toLocaleString("pt-BR")});toast("CNPJs das lojas salvos.")}catch(e){$("#ljErro").textContent="Não foi possível salvar: "+(e.message||e)}});
@@ -1148,7 +1151,7 @@ const togRat=()=>{$("#boxRat").hidden=$("#cCc").value!==RATEIO};
 // parte de cada centro numa despesa (rateio em %)
 const partesCc=c=>c.cc===RATEIO&&Array.isArray(c.rateio)&&c.rateio.length?c.rateio.map(x=>[x.cc,(+c.valor||0)*(+x.pct||0)/100]):[[c.cc||"Sem loja",+c.valor||0]];
 // loja pelo CNPJ de quem pagou (cadastrado em Usuários › Lojas e CNPJs) ou pelo nome do pagador
-function lojaPorDoc(docs,nome){const m=Object.entries(lojaCnpj).filter(([,c])=>c);for(const d of docs){const h=m.find(([,c])=>String(c).replace(/\D/g,"")===String(d).replace(/\D/g,""));if(h)return h[0]}
+function lojaPorDoc(docs,nome){const m=centrosEf().map(n=>[n,cnpjLoja(n)]).filter(([,c])=>c);for(const d of docs){const h=m.find(([,c])=>String(c).replace(/\D/g,"")===String(d).replace(/\D/g,""));if(h)return h[0]}
  const n=String(nome||"").toLowerCase();if(n){const h=centrosEf().find(x=>x.length>3&&n.includes(x.toLowerCase()));if(h)return h}return""}
 function optsCc(sel){const l=[...centrosEf()];if(sel&&!l.includes(sel))l.push(sel);$("#cCc").innerHTML=`<option value="">— escolha a loja —</option><option value="${RATEIO}"${sel===RATEIO?" selected":""}>${RATEIO} (dividir em %)</option>`+l.filter(x=>x!==RATEIO).map(x=>`<option${x===sel?" selected":""}>${esc(x)}</option>`).join("")}
 function aplicarMemo(){
