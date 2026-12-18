@@ -25,6 +25,49 @@ a{color:var(--lnk)}
 table{border-collapse:collapse;width:100%}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;white-space:normal;color:var(--mut);font-size:13px}.stack td:empty{display:none}}
+
+.vd-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.vd-chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.vd-chips::-webkit-scrollbar{display:none}
+.vd-chips button{flex:none;min-height:34px;padding:0 13px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:500 13px/1 inherit;cursor:pointer;white-space:nowrap}
+.vd-chips button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.vd-lojas{margin-bottom:4px}
+.vd-hero{padding:18px;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,2fr);gap:18px;align-items:center;margin-bottom:14px}
+.vd-hero-main{display:grid;gap:4px}
+.vd-hero-main>span:first-child{font-size:13px}
+.vd-hero-main b{font:600 34px/1.05 "Space Grotesk",sans-serif;letter-spacing:-.02em}
+.vd-comp{font-size:13px;font-weight:600}.vd-comp.up{color:var(--ok)}.vd-comp.dn{color:var(--warn)}.vd-comp .mut{font-weight:400}
+.vd-mini{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.vd-mini div{background:var(--soft);border-radius:12px;padding:10px 12px;display:grid;gap:2px}
+.vd-mini span{font-size:12px;color:var(--mut)}.vd-mini b{font:600 18px/1.1 "Space Grotesk",sans-serif}
+.vd-seg{display:inline-flex;background:var(--soft);border-radius:10px;padding:3px}
+.vd-seg button{border:0;background:none;color:var(--mut);font:500 12.5px inherit;padding:6px 10px;border-radius:8px;cursor:pointer}
+.vd-seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px #0002}
+.vd-graf{display:flex;align-items:flex-end;gap:3px;height:190px;overflow-x:auto;padding-top:8px}
+.vd-col{flex:1 0 14px;max-width:44px;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;border:0;background:none;padding:0;cursor:pointer;position:relative}
+.vd-bar{display:flex;flex-direction:column-reverse;border-radius:5px 5px 2px 2px;overflow:hidden;min-height:2px;transition:opacity .15s}
+.vd-bar i{display:block}
+.vd-col small{font-size:10px;color:var(--mut);text-align:center;margin-top:4px;height:12px}
+.vd-graf.sel .vd-col:not(.on) .vd-bar{opacity:.3}
+.vd-col.on small{color:var(--ink);font-weight:700}
+.vd-col:hover .vd-bar{filter:brightness(1.1)}
+.vd-leg{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:12px;color:var(--mut)}
+.vd-leg span{display:inline-flex;align-items:center;gap:5px}.vd-leg i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.vd-duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px;margin-bottom:14px}
+.vd-duo .card{margin:0}
+.vd-fr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:7px 6px;border-radius:10px;cursor:pointer;border:0;background:none;color:inherit;width:100%;text-align:left;font:inherit}
+.vd-fr:hover{background:var(--soft)}.vd-fr.on{background:var(--soft);outline:2px solid var(--blue)}
+.vd-fr .n{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:500}.vd-fr .n i{width:10px;height:10px;border-radius:3px}
+.vd-fr .v{font:600 14px "Space Grotesk",sans-serif;text-align:right}.vd-fr .v small{font:400 12px inherit;color:var(--mut);margin-left:6px}
+.vd-trk{grid-column:1/-1;height:6px;border-radius:9px;background:var(--soft);overflow:hidden}.vd-trk i{display:block;height:100%;border-radius:9px}
+.vd-stk{display:flex;height:14px;border-radius:9px;overflow:hidden;margin:4px 0 14px}
+.vd-lojagrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:10px}
+.vd-loja{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--card);color:inherit;text-align:left;font:inherit;cursor:pointer;display:grid;gap:4px;position:relative}
+.vd-loja:hover{border-color:var(--blue)}.vd-loja.on{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue) inset}
+.vd-loja .r{position:absolute;top:10px;right:12px;font-size:12px;color:var(--mut);font-weight:600}
+.vd-loja b.t{font:600 20px/1.1 "Space Grotesk",sans-serif}.vd-loja .s{font-size:12px;color:var(--mut)}
+.vd-det{padding:0}.vd-det summary{padding:14px 16px;cursor:pointer}
+@media (max-width:700px){.vd-hero{grid-template-columns:1fr}.vd-mini{gap:6px}.vd-mini div{padding:8px 9px}.vd-mini b{font-size:15px}.vd-top .venPer{display:flex;gap:6px;align-items:center;flex-wrap:nowrap}.vd-top .venPer input{min-width:0;width:128px}.vd-hero-main b{font-size:30px}.vd-graf{height:160px}}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
@@ -311,18 +354,50 @@ details summary{cursor:pointer;padding:10px 16px;font-size:13px;color:var(--mut)
   </section>
 
   <section class="view" id="v-entradas">
-    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap"><b style="font-size:14px">Período</b><select id="venLoja" hidden aria-label="Loja" style="min-height:32px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--card)"></select><span class="venPer"><label for="venDe">De</label><input type="date" id="venDe"><label for="venAte">até</label><input type="date" id="venAte"></span></div>
-    <p class="small mut" id="syncInfo" style="margin:-4px 0 10px"></p>
-    <div class="kpis" id="venKpis"></div>
+    <div class="vd-top">
+      <div class="vd-chips" id="vdPer" role="group" aria-label="Período">
+        <button type="button" data-p="hoje">Hoje</button><button type="button" data-p="ontem">Ontem</button><button type="button" data-p="7">7 dias</button><button type="button" data-p="mes">Este mês</button><button type="button" data-p="mesant">Mês passado</button>
+      </div>
+      <span class="venPer"><label for="venDe">De</label><input type="date" id="venDe"><label for="venAte">até</label><input type="date" id="venAte"></span>
+      <div class="acts" style="margin-left:auto"><button type="button" class="btn sm pri" id="syncBtn" title="Busca as vendas do período direto na Saipos">Atualizar da Saipos</button><label class="btn sm" id="impBtn" for="impArq" title="Planilha (.xlsx/.csv) ou PDF do relatório Vendas por período">Importar da Saipos</label><input type="file" id="impArq" accept=".xlsx,.csv,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden></div>
+    </div>
+    <select id="venLoja" hidden aria-label="Loja"></select>
+    <div class="vd-chips vd-lojas" id="vdLojasChips" role="group" aria-label="Loja"></div>
+    <p class="small mut" id="syncInfo" style="margin:2px 0 10px"></p>
+
+    <div class="card vd-hero">
+      <div class="vd-hero-main">
+        <span class="mut" id="vdTitulo">Total vendido</span>
+        <b id="vdTotal">R$ 0,00</b>
+        <span id="vdComp" class="vd-comp"></span>
+      </div>
+      <div class="vd-mini" id="vdMini"></div>
+    </div>
+
     <div class="card">
-      <div class="ph"><h2>Vendas: salão, delivery próprio e iFood</h2><div class="acts"><button type="button" class="btn sm pri" id="syncBtn" title="Busca as vendas do período direto na Saipos">Atualizar da Saipos</button><label class="btn sm" id="impBtn" for="impArq" title="Planilha (.xlsx/.csv) ou PDF do relatório Vendas por período">Importar da Saipos</label><input type="file" id="impArq" accept=".xlsx,.csv,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden></div></div>
+      <div class="ph"><h2 id="vdGrafTit">Vendas por dia</h2>
+        <div class="vd-seg" role="group" aria-label="Cores do gráfico"><button type="button" data-m="canal">Por canal</button><button type="button" data-m="forma">Por pagamento</button></div>
+      </div>
+      <div class="pb">
+        <div class="vd-graf" id="vdGraf"></div>
+        <div class="vd-leg" id="vdLeg"></div>
+        <p class="small mut" id="vdDica" style="margin:6px 0 0">Toque numa barra para ver só aquele dia.</p>
+      </div>
+    </div>
+
+    <div class="vd-duo">
+      <div class="card"><div class="ph"><h2>Formas de pagamento</h2><span class="small mut" id="vdFormaSub"></span></div><div class="pb" id="vdFormas"></div></div>
+      <div class="card"><div class="ph"><h2>Canais</h2></div><div class="pb" id="vdCanais"></div></div>
+    </div>
+
+    <div class="card" id="vdLojasBox"><div class="ph"><h2>Lojas</h2><span class="small mut">toque para filtrar</span></div><div class="pb vd-lojagrid" id="vdLojas"></div></div>
+
+    <details class="card vd-det" id="vdDetBox">
+      <summary><b>Lançamentos</b> <span class="small mut" id="vdDetN"></span></summary>
       <div class="scroll"><table class="tb stack lab" id="tVen"><thead><tr><th>Data</th><th>Canal</th><th class="num">Dinheiro</th><th class="num">Crédito</th><th class="num">Débito</th><th class="num">Voucher</th><th class="num">PIX</th><th class="num">Online</th><th class="num">Total</th><th></th></tr></thead><tbody></tbody></table></div>
-      <div id="venVazio"></div><div class="tfoot" id="venTot"></div>
-    </div>
-    <div class="card" id="venDiaBox" hidden>
-      <div class="ph"><h2>Montante do dia por forma de pagamento</h2><span class="small mut">soma de salão, delivery próprio e iFood</span></div>
-      <div class="scroll"><table class="tb stack lab" id="tDia"><thead><tr><th>Data</th><th class="num">Dinheiro</th><th class="num">Crédito</th><th class="num">Débito</th><th class="num">Voucher</th><th class="num">PIX</th><th class="num">Online</th><th class="num">Total</th></tr></thead><tbody></tbody></table></div>
-    </div>
+      <div class="tfoot" id="venTot"></div>
+    </details>
+    <div id="venVazio"></div>
     <p class="small mut">Vendas do iFood pagas pelo app entram no repasse do iFood. O que ainda falta receber aparece em <a href="#ifood">Repasses iFood</a>.</p>
   </section>
 
@@ -1343,32 +1418,99 @@ const retIf=e=>(+e.comissao||0)+(+e.taxas||0)+(+e.promo||0);
 const sum=(a,f)=>a.reduce((s,x)=>s+(+f(x)||0),0);
 const acts=(e,arqLbl)=>`<div class="acts">${e.arq?`<a class="btn sm" href="${url(e.arq)}" target="_blank" rel="noopener">${arqLbl||"Arquivo"}</a>`:""}<button class="btn sm" data-ee="${esc(e.id)}">Editar</button><button class="btn sm" data-ed2="${esc(e.id)}">Excluir</button></div>`;
 
-let venDe="",venAte="",venYm="",venLoja="";
+let venDe="",venAte="",venYm="",venLoja="",venDia="",venModo="canal",venForma="";
+const VD_F=[["din","Dinheiro","#10a36b"],["cred","Crédito","#1f5cff"],["deb","Débito","#7c5cff"],["vale","Voucher","#e09b0f"],["pix","Pix","#0ea5b7"],["onl","Pago online","#ea1d2c"],["sem","Não cadastrado","#94a0b8"]];
+const VD_C=[["salao","Salão / balcão","#1f5cff"],["delivery","Delivery próprio","#10a36b"],["ifood","iFood","#ea1d2c"]];
+const vdF=(e,k)=>k==="cred"?crE(e):(+e[k]||0);
+const vdAdd=(iso,n)=>{const d=new Date(iso+"T12:00:00");d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)};
+const vdDias=(a,b)=>Math.round((new Date(b+"T12:00:00")-new Date(a+"T12:00:00"))/864e5)+1;
+const vdK=v=>v>=1e6?(v/1e6).toFixed(1).replace(".",",")+" mi":v>=1e3?Math.round(v/1e3)+" mil":Math.round(v)+"";
 function renderEntradas(){
  const fimMes=ym+"-"+String(new Date(+ym.slice(0,4),+ym.slice(5,7),0).getDate()).padStart(2,"0");
- if(venYm!==ym){venYm=ym;venDe=ym+"-01";venAte=fimMes}
+ if(venYm!==ym){venYm=ym;venDe=ym+"-01";venAte=fimMes;venDia=""}
  $("#venDe").value=venDe;$("#venAte").value=venAte;
- const st=window.__saiposStatus;$("#syncInfo").textContent=st?`Saipos atualizada em ${st.quando} (${dBR(st.de)} a ${dBR(st.ate)}: ${st.pedidos} pedidos, ${brl(st.total)})${st.por&&st.por!=="agendamento diário"?" por "+st.por:st.por?" · automática":""}.`:"";
+ const st=window.__saiposStatus;$("#syncInfo").textContent=st?`Saipos atualizada em ${st.quando} (${dBR(st.de)} a ${dBR(st.ate)}: ${st.pedidos} pedidos)${st.por&&st.por!=="agendamento diário"?" por "+st.por:st.por?" · automática":""}.`:"";
  const de=venDe||"0000",ate=venAte||"9999";
- const lj=lojasVendas();if(venLoja&&!lj.some(x=>x[0]===venLoja))venLoja="";$("#venLoja").hidden=lj.length<2;$("#venLoja").innerHTML=optLojas(venLoja,"Todas as lojas");
- const v=entTodas().filter(e=>(!venLoja||e.loja===venLoja)&&(e.tipo==="venda"||e.tipo==="outra")&&e.data>=de&&e.data<=ate).sort((a,b)=>(a.data||"").localeCompare(b.data||""));
- const per=venDe===venAte?dBR(venDe):dBR(venDe)+" a "+dBR(venAte);
+ // atalhos de período
+ const H=hoje(),ini=H.slice(0,8)+"01",mAnt=vdAdd(ini,-1);
+ const pers={hoje:[H,H],ontem:[vdAdd(H,-1),vdAdd(H,-1)],"7":[vdAdd(H,-6),H],mes:[ini,H],mesant:[mAnt.slice(0,8)+"01",mAnt]};
+ document.querySelectorAll("#vdPer button").forEach(b=>{const p=pers[b.dataset.p];b.classList.toggle("on",p[0]===venDe&&p[1]===venAte)});
+ // lojas
+ const lj=lojasVendas();if(venLoja&&!lj.some(x=>x[0]===venLoja))venLoja="";$("#venLoja").innerHTML=optLojas(venLoja,"Todas as lojas");
+ $("#vdLojasChips").hidden=lj.length<2;
+ $("#vdLojasChips").innerHTML=[["","Todas as lojas"],...lj].map(([id,n])=>`<button type="button" data-vl="${esc(id)}" class="${id===venLoja?"on":""}">${esc(n)}</button>`).join("");
+ const todas=entTodas().filter(e=>(e.tipo==="venda"||e.tipo==="outra")&&e.data>=de&&e.data<=ate);
+ const v=todas.filter(e=>!venLoja||e.loja===venLoja).sort((a,b)=>(a.data||"").localeCompare(b.data||""));
+ const vsP=v.filter(e=>e.tipo==="venda");
+ if(venDia&&(venDia<de||venDia>ate))venDia="";
+ const vs=venDia?vsP.filter(e=>e.data===venDia):vsP;
+ const per=venDia?dBR(venDia):venDe===venAte?dBR(venDe):dBR(venDe)+" a "+dBR(venAte);
+ // destaque
+ const tot=sum(vs,valE),ped=sum(vs,e=>e.pedidos),nd=new Set(vs.map(e=>e.data)).size;
+ const lojaN=venLoja?(lj.find(x=>x[0]===venLoja)||[])[1]:"";
+ $("#vdTitulo").textContent=(venDia?"Vendido em "+per:"Total vendido · "+per)+(lojaN?" · "+lojaN:"");
+ $("#vdTotal").textContent=brl(tot);
+ let comp="";
+ if(!venDia&&venDe&&venAte){const L=vdDias(venDe,venAte),pa=vdAdd(venDe,-L),pb=vdAdd(venDe,-1);
+  const ant=sum(entTodas().filter(e=>e.tipo==="venda"&&(!venLoja||e.loja===venLoja)&&e.data>=pa&&e.data<=pb),valE);
+  if(ant>0&&tot>0){const d=(tot-ant)/ant*100;comp=`<span class="${d>=0?"up":"dn"}">${d>=0?"▲":"▼"} ${Math.abs(d).toFixed(1).replace(".",",")}%</span> <span class="mut">vs ${dBR(pa).slice(0,5)} a ${dBR(pb).slice(0,5)} (${brl(ant)})</span>`}}
+ else if(venDia){comp=`<button type="button" class="btn sm" id="vdLimpaDia">← voltar ao período</button>`}
+ $("#vdComp").innerHTML=comp;$("#vdComp").className="vd-comp";
+ const mini=[["Pedidos",ped?ped.toLocaleString("pt-BR"):"—"],["Ticket médio",ped?brl(tot/ped):"—"],[venDia?"Canais":"Média por dia",venDia?String(new Set(vs.map(e=>e.canal)).size):nd?brl(tot/nd):"—"]];
+ $("#vdMini").innerHTML=mini.map(([l,x])=>`<div><span>${l}</span><b>${x}</b></div>`).join("");
+ // gráfico por dia
+ document.querySelectorAll(".vd-seg button").forEach(b=>b.classList.toggle("on",b.dataset.m===venModo));
+ const SER=venModo==="canal"?VD_C:VD_F;
+ const dias={};vsP.forEach(e=>{const d=dias[e.data]||(dias[e.data]={});if(venModo==="canal"){const c=e.canal||"salao";d[c]=(d[c]||0)+valE(e)}else VD_F.forEach(([k])=>{d[k]=(d[k]||0)+vdF(e,k)})});
+ const lista=[];if(venDe&&venAte&&vdDias(venDe,venAte)<=62){for(let d=venDe;d<=venAte;d=vdAdd(d,1))lista.push(d)}else lista.push(...Object.keys(dias).sort());
+ const val=(d,k)=>venForma&&venModo==="forma"&&k!==venForma?0:(dias[d]?.[k]||0);
+ const tDia=d=>SER.reduce((a,[k])=>a+val(d,k),0),mx=Math.max(1,...lista.map(tDia));
+ const SEM=["dom","seg","ter","qua","qui","sex","sáb"];
+ $("#vdGraf").classList.toggle("sel",!!venDia);
+ $("#vdGraf").innerHTML=lista.map(d=>{const t=tDia(d),wd=new Date(d+"T12:00:00").getDay();
+  const tip=dBR(d)+" ("+SEM[wd]+"): "+brl(t)+SER.filter(([k])=>val(d,k)).map(([k,n])=>"\n"+n+": "+brl(val(d,k))).join("");
+  return `<button type="button" class="vd-col${d===venDia?" on":""}" data-vd="${d}" title="${esc(tip)}" aria-label="${esc(tip)}"><div class="vd-bar" style="height:${t?Math.max(2,t/mx*100):0}%">${SER.map(([k,,c])=>{const x=val(d,k);return x?`<i style="flex:${x};background:${c}"></i>`:""}).join("")}</div><small style="${wd===0||wd===6?"color:var(--ink)":""}">${+d.slice(8)}</small></button>`}).join("")||`<div class="vazio" style="width:100%">Sem vendas no período.</div>`;
+ $("#vdLeg").innerHTML=SER.filter(([k])=>lista.some(d=>dias[d]?.[k])).map(([,n,c])=>`<span><i style="background:${c}"></i>${n}</span>`).join("")+(lista.length?`<span style="margin-left:auto">maior dia: <b style="color:var(--ink)">${brl(mx)}</b></span>`:"");
+ $("#vdDica").textContent=venDia?"Toque de novo na barra para voltar ao período inteiro.":"Toque numa barra para ver só aquele dia.";
+ // formas
+ const tf=VD_F.map(([k,n,c])=>[k,n,c,sum(vs,e=>vdF(e,k))]).filter(x=>x[3]);
+ const totF=tf.reduce((a,x)=>a+x[3],0)||1;
+ $("#vdFormaSub").textContent=venModo==="forma"?"toque para destacar no gráfico":"";
+ const vpar=sum(vs,e=>e.vpar),ifOnl=sum(vs.filter(e=>e.canal==="ifood"),e=>e.onl);
+ $("#vdFormas").innerHTML=tf.length?tf.map(([k,n,c,x])=>`<button type="button" class="vd-fr${venForma===k?" on":""}" data-vf="${k}"><span class="n"><i style="background:${c}"></i>${n}</span><span class="v">${brl(x)}<small>${(x/totF*100).toFixed(1).replace(".",",")}%</small></span><span class="vd-trk"><i style="width:${x/totF*100}%;background:${c}"></i></span></button>`).join("")
+  +`<p class="small mut" style="margin:8px 6px 0">${ifOnl?`${brl(ifOnl)} pagos no app do iFood entram no repasse. `:""}${vpar?`Voucher do parceiro (pago pelo iFood): ${brl(vpar)}, fora do total.`:""}</p>`:`<div class="vazio">Sem vendas.</div>`;
+ // canais
+ const tc=VD_C.map(([k,n,c])=>[k,n,c,sum(vs.filter(e=>(e.canal||"salao")===k),valE),sum(vs.filter(e=>(e.canal||"salao")===k),e=>e.pedidos)]).filter(x=>x[3]);
+ const totC=tc.reduce((a,x)=>a+x[3],0)||1;
+ $("#vdCanais").innerHTML=tc.length?`<div class="vd-stk">${tc.map(([,n,c,x])=>`<i title="${esc(n)}" style="flex:${x};background:${c}"></i>`).join("")}</div>`+tc.map(([k,n,c,x,p])=>`<div class="vd-fr" style="cursor:default"><span class="n"><i style="background:${c}"></i>${n}</span><span class="v">${brl(x)}<small>${(x/totC*100).toFixed(1).replace(".",",")}%</small></span><span class="small mut" style="grid-column:1/-1">${p?`${p.toLocaleString("pt-BR")} pedidos · ticket ${brl(x/p)}`:""}</span></div>`).join(""):`<div class="vazio">Sem vendas.</div>`;
+ // lojas (sempre todas, para poder trocar)
+ const vsT=todas.filter(e=>e.tipo==="venda"&&(!venDia||e.data===venDia));
+ const porL=lj.map(([id,n])=>{const a=vsT.filter(e=>e.loja===id);return [id,n,sum(a,valE),sum(a,e=>e.pedidos)]}).filter(x=>x[2]).sort((a,b)=>b[2]-a[2]);
+ const totL=porL.reduce((a,x)=>a+x[2],0)||1;
+ $("#vdLojasBox").hidden=lj.length<2;
+ $("#vdLojas").innerHTML=porL.map(([id,n,x,p],i)=>`<button type="button" class="vd-loja${id===venLoja?" on":""}" data-vl="${esc(id)}"><span class="r">${i+1}º</span><span style="font-weight:600">${esc(n)}</span><b class="t">${brl(x)}</b><span class="vd-trk"><i style="width:${x/totL*100}%;background:var(--blue)"></i></span><span class="s">${(x/totL*100).toFixed(1).replace(".",",")}% do total${p?` · ${p.toLocaleString("pt-BR")} pedidos · ticket ${brl(x/p)}`:""}</span></button>`).join("")||`<div class="vazio">Sem vendas.</div>`;
+ // tabela de lançamentos
+ const vt=venDia?v.filter(e=>e.data===venDia):v;
+ (()=>{const v=vt;
  $("#tVen tbody").innerHTML=v.map(e=>e.tipo==="outra"?
   `<tr><td>${esc(dBR(e.data))}</td><td><div class="ds">Outra entrada</div><div class="sub">${esc(e.desc||"")}</div></td><td class="num"></td><td class="num"></td><td class="num"></td><td class="num"></td><td class="num"></td><td class="num"></td><td class="num">${brl(e.valor)}</td><td>${acts(e)}</td></tr>`:
   `<tr><td>${esc(dBR(e.data))}</td><td><div class="ds">${esc(CANAIS[e.canal]||"Venda")}</div>${e.lojaNome&&!venLoja&&lojasVendas().length>1?`<div class="sub"><b>${esc(e.lojaNome)}</b></div>`:""}${e.canal==="ifood"&&e.onl?`<div class="sub">${brl(e.onl)} pago no app: entra no repasse</div>`:""}${e.obs?`<div class="sub">${esc(e.obs)}</div>`:""}</td><td class="num">${e.din?brl(e.din):"—"}</td><td class="num">${crE(e)?brl(crE(e)):"—"}</td><td class="num">${e.deb?brl(e.deb):"—"}</td><td class="num">${e.vale?brl(e.vale):"—"}</td><td class="num">${e.pix?brl(e.pix):"—"}</td><td class="num">${e.onl?brl(e.onl):"—"}</td><td class="num">${brl(valE(e))}</td>
    <td>${acts(e)}</td></tr>`).join("");
- const vs=v.filter(e=>e.tipo==="venda");
- const dias={};vs.forEach(e=>{const d=dias[e.data]||(dias[e.data]={din:0,cred:0,deb:0,vale:0,pix:0,onl:0});d.din+=+e.din||0;d.cred+=crE(e);d.deb+=+e.deb||0;d.vale+=+e.vale||0;d.pix+=+e.pix||0;d.onl+=+e.onl||0});
- const cel=x=>`<td class="num">${x?brl(x):"—"}</td>`,ks=["din","cred","deb","vale","pix","onl"],dl=Object.keys(dias).sort();
- $("#venDiaBox").hidden=!dl.length;
- const tf=f=>dl.reduce((a,k)=>a+dias[k][f],0),nIfOnl=sum(vs.filter(e=>e.canal!=="ifood"),e=>e.onl),ifOnl=sum(vs.filter(e=>e.canal==="ifood"),e=>e.onl);
- const totV=ks.reduce((a,f)=>a+tf(f),0);
- $("#venKpis").innerHTML=[["Dinheiro",tf("din")],["Crédito",tf("cred")],["Débito",tf("deb")],["Voucher",tf("vale"),"vale-refeição"],["PIX",tf("pix")],["Pago no app do iFood",ifOnl,"vem no repasse"],...(nIfOnl?[["Online (delivery próprio)",nIfOnl]]:[]),...(sum(vs,e=>e.sem)?[["Pagamento não cadastrado",sum(vs,e=>e.sem),"sem forma na Saipos"]]:[]),...(sum(vs,e=>e.vpar)?[["Voucher do parceiro",sum(vs,e=>e.vpar),"pago pelo iFood · fora do total"]]:[]),["Total",totV,per,"t"]].map(([l,val,sub,c])=>`<div class="card kpi ${c||""}"><span>${esc(l)}</span><b>${brl(val)}</b><small>${esc(c?sub:(totV?(val/totV*100).toFixed(1).replace(".",",")+"%":"")+(sub?" · "+sub:""))}</small></div>`).join("");
- $("#tDia tbody").innerHTML=dl.map(k=>{const d=dias[k];return `<tr><td><b>${esc(dBR(k))}</b></td>${ks.map(f=>cel(d[f])).join("")}<td class="num"><b>${brl(ks.reduce((a,f)=>a+d[f],0))}</b></td></tr>`}).join("")+(dl.length>1?`<tr class="tr-tot"><td>Mês</td>${ks.map(f=>cel(dl.reduce((a,k)=>a+dias[k][f],0))).join("")}<td class="num"><b>${brl(dl.reduce((a,k)=>a+ks.reduce((b,f)=>b+dias[k][f],0),0))}</b></td></tr>`:"");
- $("#venVazio").innerHTML=v.length?"":`<div class="vazio">Nenhuma venda de ${esc(per)}. Lance o fechamento do dia por canal e forma de recebimento.</div>`;
+ })();
+ $("#vdDetN").textContent=vt.length?`${vt.length} registro${vt.length>1?"s":""} · editar ou excluir`:"";
+ $("#vdDetBox").hidden=!vt.length;
+ $("#venVazio").innerHTML=v.length?"":`<div class="vazio">Nenhuma venda de ${esc(per)}. Toque em <b>Atualizar da Saipos</b> para buscar o período.</div>`;
  const pc=c=>sum(vs.filter(e=>(e.canal||"salao")===c),valE);
- $("#venTot").innerHTML=v.length?`<span>Salão ${brl(pc("salao"))} · Delivery ${brl(pc("delivery"))} · iFood ${brl(pc("ifood"))}</span><span>${brl(sum(v,valE))}</span>`:"";
+ $("#venTot").innerHTML=vt.length?`<span>Salão ${brl(pc("salao"))} · Delivery ${brl(pc("delivery"))} · iFood ${brl(pc("ifood"))}</span><span>${brl(sum(vt,valE))}</span>`:"";
 }
+document.addEventListener("click",ev=>{const t=ev.target.closest("#v-entradas [data-vl],#v-entradas [data-vd],#v-entradas [data-vf],#vdPer [data-p],#v-entradas .vd-seg [data-m],#vdLimpaDia");if(!t)return;
+ if(t.id==="vdLimpaDia")venDia="";
+ else if(t.dataset.vl!==undefined)venLoja=venLoja===t.dataset.vl?"":t.dataset.vl;
+ else if(t.dataset.vd)venDia=venDia===t.dataset.vd?"":t.dataset.vd;
+ else if(t.dataset.vf){venForma=venForma===t.dataset.vf?"":t.dataset.vf;venModo="forma"}
+ else if(t.dataset.m){venModo=t.dataset.m;if(venModo==="canal")venForma=""}
+ else if(t.dataset.p){const H=hoje(),ini=H.slice(0,8)+"01",mAnt=vdAdd(ini,-1);const p={hoje:[H,H],ontem:[vdAdd(H,-1),vdAdd(H,-1)],"7":[vdAdd(H,-6),H],mes:[ini,H],mesant:[mAnt.slice(0,8)+"01",mAnt]}[t.dataset.p];[venDe,venAte]=p;venDia=""}
+ renderEntradas()});
 function renderIfood(){
  const v=entTodas().filter(aReceber).sort((a,b)=>(a.data||"").localeCompare(b.data||""));
  const linha=e=>`<tr><td>${esc(dBR(e.data))}${e.data&&e.data<hoje()?` <span class="chip bad">atrasado</span>`:""}</td><td>${esc(e.ini||e.fim?dBR(e.ini).slice(0,5)+" a "+dBR(e.fim).slice(0,5):"—")}</td><td class="num">${brl(e.bruto)}</td><td class="num neg">${brl(-(+e.comissao||0))}</td><td class="num neg">${brl(-(+e.taxas||0))}</td><td class="num neg">${brl(-(+e.promo||0))}</td><td class="num"><b>${brl(e.liquido)}</b></td><td>${esc(contaNome(e.conta))}</td><td><div class="acts"><button class="btn sm pri" data-rr="${esc(e.id)}">Marcar recebido</button>${acts(e,"Relatório").replace('<div class="acts">','').replace(/<\/div>$/,'')}</div></td></tr>`;
