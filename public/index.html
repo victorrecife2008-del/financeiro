@@ -109,6 +109,8 @@ aside .sec{font-size:12px;color:#7f88a6;padding:16px 12px 6px}
 
 <style>
 .view{display:none}.view.on{display:block}
+body.ro-caixa #ifBtn{display:none}
+#fcIf{margin-top:12px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px}#fcIf h4{margin:0 0 6px;font-size:14px}#fcIf .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px}
 #tFc input{width:130px;text-align:right;min-height:34px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--card)}
 #tFc td,#tFc th{vertical-align:middle}.fcOk{color:#15803d;font-weight:700;font-size:16px}#tFc .fcSubL td{padding-top:3px;padding-bottom:3px;font-size:13px;color:var(--mut,#64748b);border-top:0}#tFc .fcSubL td:first-child{padding-left:22px}#tFc .fcSubL input{width:110px;min-height:28px;font-size:13px}.fcFalta{color:#b91c1c;font-weight:600}.fcSobra{color:#b45309;font-weight:600}
 .chip{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;background:#eef2ff;color:#3730a3}.chip.ok{background:#dcfce7;color:#166534}.chip.pend{background:#fef3c7;color:#92400e}.chip.no{background:#f1f5f9;color:#475569}
@@ -257,12 +259,13 @@ details summary{cursor:pointer;padding:10px 16px;font-size:13px;color:var(--mut)
       <div class="ph"><h2>Caixas aguardando</h2><span class="small mut" id="fcPendN"></span></div>
       <div class="scroll"><table class="tb stack lab" id="tFcPend"><thead><tr><th>Loja</th><th>Dia</th><th class="num">Em caixa</th><th class="num fcEsp">Saldo</th><th>Situação</th><th></th></tr></thead><tbody></tbody></table></div>
     </div>
-    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap"><select id="fcLoja" hidden aria-label="Loja" style="min-height:34px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--card)"></select><b style="font-size:14px">Dia</b><input type="date" id="fcDia" style="min-height:34px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--card)"><span id="fcSt"></span></div>
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap"><select id="fcLoja" hidden aria-label="Loja" style="min-height:34px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--card)"></select><b style="font-size:14px">Dia</b><input type="date" id="fcDia" style="min-height:34px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--card)"><span id="fcSt"></span><label class="btn sm" id="ifBtn" for="ifArq" style="margin-left:auto" title="Relatório de transações do iFood Pago e/ou relatório de pedidos do iFood">Importar iFood</label><input type="file" id="ifArq" accept=".xlsx" multiple hidden></div>
     <div class="card">
       <div class="ph"><h2 id="fcTit">Fechamento de Frente de Caixa</h2><span class="small mut" id="fcSub"></span></div>
       <div class="pb">
         <p class="small mut" id="fcAviso" style="margin-top:0"></p>
         <div class="scroll"><table class="tb" id="tFc"><thead><tr><th>Forma pgto.</th><th class="num fcEsp">Esperado</th><th class="num">Em caixa</th><th class="num fcEsp">Saldo</th></tr></thead><tbody></tbody></table></div>
+        <div id="fcIf" hidden></div>
         <div class="f" style="margin-top:12px"><label for="fcObs">Obs. Fechamento</label><textarea id="fcObs" rows="2" placeholder="Ex.: retirada de R$ 200 para pagar fornecedor; maquininha 2 fora do ar"></textarea></div><div class="f" id="fcObsConfBox" style="margin-top:8px"><label for="fcObsConf">Obs. Conferência</label><textarea id="fcObsConf" rows="2" maxlength="500" placeholder="Anotação de quem confere"></textarea></div>
         <p class="erro" id="fcErro"></p>
         <div class="fim" style="justify-content:flex-end;gap:8px;display:flex;flex-wrap:wrap"><button type="button" class="btn" id="fcReabrir" hidden>Reabrir</button><button type="button" class="btn" id="fcImprimir" hidden>Imprimir</button><button type="button" class="btn pri" id="fcFechar" hidden>Imprimir e fechar caixa</button><button type="button" class="btn pri" id="fcEnviar">Enviar fechamento</button><button type="button" class="btn pri" id="fcAprovar" hidden>Conferir e aprovar</button></div>
@@ -478,6 +481,19 @@ fieldset{border:1px solid var(--line);border-radius:10px;padding:12px;margin:0;d
 </form>
 </dialog>
 
+<dialog id="dlgIf" style="max-width:760px;width:96vw">
+<form method="dialog" onsubmit="return false">
+  <h3>Importar iFood para a conferência de caixa</h3>
+  <div id="ifInfo"></div>
+  <p class="small mut">Ligue cada loja do iFood à unidade (as duas marcas, Pizzaria Matuta e Cidade da Pizza, podem ir para a mesma unidade). A ligação fica guardada para as próximas vezes.</p>
+  <div class="scroll"><table class="tb"><thead><tr><th>Arquivo</th><th>Loja no iFood</th><th>Unidade</th></tr></thead><tbody id="ifMap"></tbody></table></div>
+  <label class="chk"><input type="checkbox" id="ifSubst"> Substituir valores de "Em caixa" já digitados</label>
+  <p class="small mut">Entra no "Em caixa": iFood Pago → Crédito, Débito, Pix e Vale; pedidos do iFood → Pago Online (pago pelo app) e Voucher Parceiro Desconto (incentivo do iFood). Dinheiro continua sendo contado na gaveta.</p>
+  <p class="erro" id="ifErro"></p>
+  <div class="fim"><button type="button" class="btn" id="ifCancelar">Cancelar</button><button type="button" class="btn pri" id="ifOk">Aplicar no caixa</button></div>
+</form>
+</dialog>
+
 <dialog id="dlgE">
 <form id="frmE" novalidate>
   <h3 id="dlgETit">Nova entrada</h3>
@@ -643,7 +659,7 @@ const dias=(a,b)=>Math.round((new Date(a+"T12:00")-new Date(b+"T12:00"))/864e5);
 
 let ym; try{ym=localStorage.getItem("fin_mes")}catch(e){}
 if(!/^\d{4}-\d{2}$/.test(ym||""))ym=hoje().slice(0,7);
-let db=null,assets=null,sample=null,podeImg=false,extr={},comp={},said={},ent={},fech={},centros=[],pronto=false,editId=null,arqPend=null,view="painel";
+let db=null,assets=null,sample=null,podeImg=false,extr={},comp={},said={},ent={},fech={},centros=[],vinc={},pronto=false,editId=null,arqPend=null,view="painel";
 const lendo={};
 
 /* ---------- conferência de caixa (modelo "Fechamento de Frente de Caixa" da Saipos) ---------- */
@@ -661,7 +677,7 @@ const fcEspInf=(f,esp)=>r2c(FC_F.reduce((a,[k])=>a+(fcInf(f,k)?(+esp[k]||0):0),0
 const fcTot=f=>r2c(FC_F.reduce((a,[k])=>a+(+f[k]||0),0));
 const fcSaldo=v=>Math.abs(v)<0.005?`<span class="fcOk" title="Sem diferença">✓</span>`:`<span class="${v<0?"fcFalta":"fcSobra"}">${v<0?"-":"+"}${brl(Math.abs(v))}</span>`;
 const fcDif=fcSaldo;
-const fcChip=f=>!f?`<span class="chip no">Sem fechamento</span>`:f.status==="fechado"?`<span class="chip ok">Caixa fechado</span>`:f.status==="aprovado"?`<span class="chip" style="background:#dbeafe;color:#1e40af">Conferido · falta fechar</span>`:`<span class="chip pend">Aguardando conferência</span>`;
+const fcChip=f=>!f?`<span class="chip no">Sem fechamento</span>`:f.status==="rascunho"?`<span class="chip no">Rascunho · iFood importado</span>`:f.status==="fechado"?`<span class="chip ok">Caixa fechado</span>`:f.status==="aprovado"?`<span class="chip" style="background:#dbeafe;color:#1e40af">Conferido · falta fechar</span>`:`<span class="chip pend">Aguardando conferência</span>`;
 const fcV=(f,k)=>f&&f[k]!=null&&f[k]!==""?(+f[k]).toFixed(2).replace(".",","):"";
 function renderFech(){
  if(!fcDia)fcDia=hoje();
@@ -689,6 +705,11 @@ function renderFech(){
   fcEditado=false;
  }
  fcCalc();
+ {const I=f?.ifood,box=$("#fcIf");if(!I||(!I.pago&&!I.pedidos)){box.hidden=true}else{box.hidden=false;
+  const P=I.pago,Q=I.pedidos,nSai=entTodas().filter(e=>e.tipo==="venda"&&e.data===fcDia&&e.loja===fcLoja&&e.canal==="ifood").reduce((a,e)=>a+(+e.pedidos||0),0);
+  box.innerHTML=`<h4>Conferência iFood <span class="small mut">importado em ${esc(I.quando||"")}</span></h4><div class="g">`+
+  (P?`<div><b>iFood Pago</b> <span class="small mut">${esc((P.lojas||[]).join(", "))}</span><br>Crédito ${brl(P.cred)} · Débito ${brl(P.deb)} · Pix ${brl(P.pix)} · Vale ${brl(P.vale)}<br>Bruto ${brl(P.bruto)} · <span class="fcFalta">taxa ${brl(P.taxa)}</span> · líquido ${brl(P.liq)}</div>`:"")+
+  (Q?`<div><b>Pedidos iFood</b> <span class="small mut">${esc((Q.lojas||[]).join(", "))}</span><br>${Q.n} pedido(s) no iFood${nSai?` · ${nSai} na Saipos ${nSai===Q.n?'<span class="fcOk">✓</span>':`<span class="fcFalta">(diferença de ${Math.abs(nSai-Q.n)})</span>`}`:""}<br>Pago pelo app ${brl(Q.onl)} · incentivo iFood ${brl(Q.incIf)} · incentivo da loja ${brl(Q.incLj)}<br>Pago na entrega: crédito ${brl(Q.entCred)} · débito ${brl(Q.entDeb)} · vale ${brl(Q.entVale)}${Q.entPix?` · pix ${brl(Q.entPix)}`:""}${Q.entDin?` · dinheiro ${brl(Q.entDin)}`:""}<br>Comissões e taxas ${brl(Math.abs(Q.com))} · líquido do iFood ${brl(Q.liq)}</div>`:"")+`</div>`}}
  $("#fcEnviar").hidden=!!trav;$("#fcEnviar").textContent=f?"Salvar alterações":"Enviar fechamento";
  $("#fcAprovar").hidden=!(admin&&f&&!trav);$("#fcReabrir").hidden=!(admin&&trav);
  $("#fcFechar").hidden=!(admin&&f&&f.status==="aprovado");$("#fcImprimir").hidden=!(f&&trav);
@@ -1562,11 +1583,11 @@ let timer=0;
  db.collection("extratos").onSnapshot(s=>{extr={};s.docs.forEach(d=>extr[d.id]=d.data());ok();render()},e=>toast("Erro ao carregar extratos: "+e.message,true));
  db.collection("entradas").onSnapshot(s=>{ent={};window.__saiposStatus=null;s.docs.forEach(d=>{if(d.id==="_saipos_status"){window.__saiposStatus=d.data();return}ent[d.id]=d.data()});ok();render()},e=>toast("Erro ao carregar entradas: "+e.message,true));
  db.collection("saidas").onSnapshot(s=>{said={};s.docs.forEach(d=>said[d.id]=d.data());ok();render()},e=>toast("Erro ao carregar conferência: "+e.message,true));
- db.collection("cadastros").onSnapshot(s=>{centros=[];let cl=null;s.docs.forEach(d=>{if(d.id==="centros")centros=(d.data().lista||[]).filter(Boolean);if(d.id==="categorias")cl=(d.data().lista||[]).filter(Boolean)});CAT_LISTA=cl&&cl.length?cl:[...CATS_SAIPOS];renderCentros();render()},e=>{});
+ db.collection("cadastros").onSnapshot(s=>{centros=[];let cl=null;s.docs.forEach(d=>{if(d.id==="centros")centros=(d.data().lista||[]).filter(Boolean);if(d.id==="categorias")cl=(d.data().lista||[]).filter(Boolean);if(d.id==="vinculos")vinc=d.data().mapa||{}});CAT_LISTA=cl&&cl.length?cl:[...CATS_SAIPOS];renderCentros();render()},e=>{});
  db.collection("fechamentos").onSnapshot(s=>{fech={};s.docs.forEach(d=>fech[d.id]=d.data());render()},e=>{});
  db.collection("comprovantes").onSnapshot(s=>{comp={};s.docs.forEach(d=>comp[d.id]=d.data());ok();render()},e=>toast("Erro ao carregar despesas: "+e.message,true));
 })();
-window.__fin={get db(){return db},get assets(){return assets},get ent(){return ent},get ym(){return ym},setMes,toast,paginas,precisaDb,esc,brl,dBR};
+window.__fin={get fech(){return fech},get vinc(){return vinc},lojasVendas:()=>lojasVendas(),setFc:(l,d)=>{fcLoja=l;fcDia=d;fcEditado=false;renderFech()},get db(){return db},get assets(){return assets},get ent(){return ent},get ym(){return ym},setMes,toast,paginas,precisaDb,esc,brl,dBR};
 }
 </script>
 <script>
@@ -1578,6 +1599,7 @@ if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWor
 </script>
 <script src="leitor.js"></script>
 <script src="saipos.js"></script>
+<script src="ifood.js"></script>
 <script type="module" src="supabase.js"></script>
 <div id="fcPrint"></div>
 </body>

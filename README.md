@@ -123,3 +123,12 @@ Aba **Conferência de caixa** (Visão geral). Um fechamento por dia:
 As categorias de despesa são as mesmas "Categorias financeiras" da Saipos (Financeiro › Categorias financeiras), no formato **Grupo › Subcategoria** — ex.: *Despesas Administrativas › Luz*, *Impostos Gerais › Impostos Municipais*. No lançamento aparecem agrupadas. O Painel soma "Pago por categoria" pelo grupo.
 Ao ler um PDF, o app já escolhe a subcategoria pelo favorecido (Neoenergia → Luz, Compesa → Água, Copergás → Gás Natural / GLP, Claro → Internet, Saipos → Sistema Saipos, DAS → Impostos Federais, IPTU → Impostos Municipais…). Se não reconhecer, usa *Fornecedores*. A memória por fornecedor continua valendo.
 Um administrador pode ajustar a lista em **Usuários › Categorias (plano de contas)** ou voltar ao padrão da Saipos.
+
+## Conferência de caixa com as planilhas do iFood
+
+Na Conferência de caixa, botão **Importar iFood** (aceita uma ou várias planilhas .xlsx de uma vez — uma por loja ou todas juntas):
+
+- **iFood Pago › Relatório de transações** (exportado com período de **um dia**): preenche o "Em caixa" de Crédito, Débito, Pix e Vale de cada unidade e mostra bruto, taxa e líquido da maquininha.
+- **Portal do Parceiro › relatório de pedidos**: preenche Pago Online (pago pelo app) e Voucher Parceiro Desconto (incentivo do iFood); mostra quantidade de pedidos (iFood × Saipos), pago na entrega, incentivo da loja, comissões e líquido. Pedidos de madrugada contam no dia anterior, como na Saipos.
+- Cada loja do iFood (Pizzaria Matuta e Cidade da Pizza de cada bairro) é ligada a uma unidade na primeira importação; a ligação fica salva.
+- O caixa importado fica como **Rascunho** até o responsável contar o dinheiro e enviar. Caixas já conferidos ou fechados não são alterados.
