@@ -68,6 +68,27 @@ table{border-collapse:collapse;width:100%}
 .vd-loja b.t{font:600 20px/1.1 "Space Grotesk",sans-serif}.vd-loja .s{font-size:12px;color:var(--mut)}
 .vd-det{padding:0}.vd-det summary{padding:14px 16px;cursor:pointer}
 @media (max-width:700px){.vd-hero{grid-template-columns:1fr}.vd-mini{gap:6px}.vd-mini div{padding:8px 9px}.vd-mini b{font-size:15px}.vd-top .venPer{display:flex;gap:6px;align-items:center;flex-wrap:nowrap}.vd-top .venPer input{min-width:0;width:128px}.vd-hero-main b{font-size:30px}.vd-graf{height:160px}}
+
+.dre-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px;margin:4px 0 14px}
+.dre-k{padding:14px 16px;display:grid;gap:3px}.dre-k span{font-size:12.5px;color:var(--mut)}.dre-k b{font:600 22px/1.1 "Space Grotesk",sans-serif}.dre-k small{font-size:12px;color:var(--mut)}
+.dre-k.pos b{color:var(--ok)}.dre-k.neg b{color:var(--warn)}
+table.dre{width:100%;border-collapse:collapse;font-size:14px}
+table.dre th{font-size:12px;font-weight:600;color:var(--mut);text-align:right;padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+table.dre th:first-child{text-align:left;white-space:normal}
+table.dre td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--ink)}
+table.dre td:first-child{text-align:left;white-space:normal;position:sticky;left:0;background:var(--card);min-width:170px}
+table.dre td.p{color:var(--mut);font-size:12px;width:56px}
+table.dre tr.dg{cursor:pointer}table.dre tr.dg:hover td{background:var(--soft)}
+table.dre tr.dg td:first-child::before{content:"▸";display:inline-block;width:14px;color:var(--mut);transition:transform .15s}
+table.dre tr.dg.open td:first-child::before{transform:rotate(90deg)}
+table.dre tr.ds td{font-size:13px;color:var(--mut);background:color-mix(in srgb,var(--soft) 45%,var(--card))}
+table.dre tr.ds td:first-child{padding-left:34px}
+table.dre tr.dt td{font-weight:700;background:var(--soft)}
+table.dre tr.dfim td{font-size:15px;border-top:2px solid var(--ink)}
+table.dre tr.dsep td{padding:14px 12px 6px;font-size:12px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;border-bottom:0;background:none}
+.dre-wrap{overflow-x:auto;max-width:100%}
+@media (max-width:700px){table.dre .old{display:none}table.dre{font-size:13px}table.dre td,table.dre th{padding:9px 6px}table.dre td.p{width:auto;font-size:11px}table.dre th:first-child{font-size:0}table.dre th:first-child::after{content:"Linha";font-size:12px}table.dre td:first-child{min-width:0}.dre-kpis{grid-template-columns:1fr 1fr}.dre-k b{font-size:18px}}
+table.dre td.neg{color:var(--warn)}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
@@ -183,6 +204,7 @@ body:not(.admin) #fcAprovar,body:not(.admin) #fcReabrir,body:not(.admin) #fcFech
 #venKpis{grid-template-columns:repeat(auto-fit,minmax(min(100%,124px),1fr));gap:10px}#venKpis .kpi{padding:12px 14px}#venKpis .kpi b{font-size:19px}@media(max-width:700px){#venKpis{grid-template-columns:1fr 1fr}#venKpis .kpi.t{grid-column:1/-1;order:-1}}#venKpis .kpi.t{background:var(--pri,#1d4ed8);color:#fff}#venKpis .kpi.t span,#venKpis .kpi.t small{color:#dbe4ff}
 @media(max-width:700px){#v-entradas .ph{flex-wrap:wrap;gap:8px}.venPer{flex-wrap:wrap}}
 body[data-view=entradas] .top :is(#novo,label[for=auto],.mes){display:none}
+body[data-view=dre] .top :is(#novo,label[for=auto]){display:none}
 :is(body[data-view=painel],body[data-view=caixa]) .top :is(.mes,#novo,label[for=auto]){display:none}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px;margin-bottom:18px}
@@ -342,6 +364,21 @@ details summary{cursor:pointer;padding:10px 16px;font-size:13px;color:var(--mut)
     </div>
   </section>
 
+  <section class="view" id="v-dre">
+    <div class="vd-top">
+      <div class="vd-chips" id="dreLojas" role="group" aria-label="Loja"></div>
+    </div>
+    <div class="vd-top" style="margin-top:-2px">
+      <div class="vd-seg" role="group" aria-label="Regime"><button type="button" data-dr="comp">Competência</button><button type="button" data-dr="caixa">Caixa (pago)</button></div>
+      <label class="small" id="dreAdmBox" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="dreAdm"> Dividir o Administrativo entre as lojas (pelo faturamento)</label>
+    </div>
+    <div class="dre-kpis" id="dreKpis"></div>
+    <div class="card">
+      <div class="ph"><h2 id="dreTit">DRE</h2><span class="small mut">toque numa linha para abrir as subcategorias</span></div>
+      <div class="dre-wrap"><table class="dre" id="tDre"></table></div>
+    </div>
+    <p class="small mut" id="dreNota"></p>
+  </section>
   <section class="view" id="v-caixa">
     <div class="kpis" id="cxKpis"></div>
     <div class="cx3">
@@ -441,7 +478,7 @@ details summary{cursor:pointer;padding:10px 16px;font-size:13px;color:var(--mut)
 
 <style>
 /* permissões: o app esconde o que a pessoa não pode ver ou editar (o banco também bloqueia) */
-body:not(.admin) [data-v=usuarios],body:not(.admin) .sec-adm{display:none!important}
+body:not(.admin) [data-v=usuarios],body:not(.admin) [data-v=dre],body:not(.admin) .sec-adm{display:none!important}
 body.no-entradas :is([data-v=entradas],[data-v=ifood],[data-v=transferencias]),
 body.no-despesas :is([data-v=lancamentos],[data-v=apagar],[data-v=notas]),
 body.no-bancos :is([data-v=conferencia],[data-v=extratos]),
@@ -743,6 +780,7 @@ const CATS=new Proxy({},{get:()=>CAT_LISTA});
 const CAT_PADRAO="Insumos e mercadorias › Mercadorias e insumos";
 const catGrupo=c=>String(catNova(c)||"").split(" › ")[0];
 const IC={
+ dre:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
  painel:'<path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z"/>',
  lancamentos:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
  apagar:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
@@ -756,8 +794,8 @@ const IC={
  notas:'<path d="M14 3H6a2 2 0 0 0-2 2v16l3-2 3 2 3-2 3 2 3-2V8z"/><path d="M14 3v5h5M8 11h8M8 15h5"/>',
  usuarios:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>',
  mais:'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>'};
-const VIEWS=[["painel","Painel"],["caixa","Caixa"],["fechamento","Conferência de caixa"],["entradas","Vendas"],["ifood","Repasses iFood"],["transferencias","Transferências"],["lancamentos","Despesas"],["apagar","A pagar"],["notas","Notas fiscais"],["conferencia","Conferência"],["extratos","Extratos"],["usuarios","Usuários"]];
-const GRUPOS=[["Visão geral",["painel","caixa","fechamento"]],["Entradas",["entradas","ifood","transferencias"]],["Saídas",["lancamentos","apagar","notas"]],["Bancos",["conferencia","extratos"]],["Administração",["usuarios"]]];
+const VIEWS=[["painel","Painel"],["caixa","Caixa"],["fechamento","Conferência de caixa"],["dre","DRE"],["entradas","Vendas"],["ifood","Repasses iFood"],["transferencias","Transferências"],["lancamentos","Despesas"],["apagar","A pagar"],["notas","Notas fiscais"],["conferencia","Conferência"],["extratos","Extratos"],["usuarios","Usuários"]];
+const GRUPOS=[["Visão geral",["painel","dre","caixa","fechamento"]],["Entradas",["entradas","ifood","transferencias"]],["Saídas",["lancamentos","apagar","notas"]],["Bancos",["conferencia","extratos"]],["Administração",["usuarios"]]];
 const TABS=["painel","entradas","lancamentos","caixa"];
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -857,7 +895,7 @@ function renderFech(){
  $("#tFcPend tbody").innerHTML=pendL.map(([k,x])=>{const e=fcEspX(fcEsperadoL(x.data,x.loja||""),x.mov),c=fcTot(x);return `<tr><td data-label="Loja"><b>${esc(x.lojaNome||nomeLoja(x.loja)||"—")}</b></td><td data-label="Dia">${esc(dBR(x.data))}</td><td class="num" data-label="Em caixa">${brl(c)}</td><td class="num fcEsp" data-label="Saldo">${fcSaldo(r2c(c-fcEspInf(x,e)))}</td><td data-label="Situação">${fcChip(x)}</td><td><button type="button" class="btn sm" data-fcabrir="${esc(k)}">Abrir</button></td></tr>`}).join("");
  // histórico
  const lin=[];for(let i=0;i<31;i++){const d=ymd(new Date(Date.now()-i*864e5)),fx=fech[fcId(d)],e0=fcEsperado(d);if(!fx&&!e0.n)continue;const e=fcEspX(e0,fx?.mov),c=fx?fcTot(fx):0;lin.push(`<tr data-fcdia="${d}" style="cursor:pointer"><td data-label="Dia"><b>${esc(dBR(d))}</b></td><td class="num fcEsp" data-label="Esperado">${brl(e.tot)}</td><td class="num" data-label="Em caixa">${fx?brl(c):"—"}</td><td class="num fcEsp" data-label="Saldo">${fx?fcSaldo(r2c(c-fcEspInf(fx,e))):"—"}</td><td data-label="Situação">${fcChip(fx)}</td></tr>`)}
- $("#tFcHist tbody").innerHTML=lin.join("")||`<tr><td colspan="5" class="mut">Nenhum fechamento ou venda nos últimos 31 dias.</td></tr>`;
+ $("#tFcHist tbody").innerHTML=lin.join("")||`<tr><td colspan="6" class="mut">Nenhum fechamento ou venda nos últimos 31 dias.</td></tr>`;
  const pend=pendL.length,bd=document.querySelector('[data-bd="fechamento"]');if(bd){bd.textContent=admin&&pend?pend:"";}
 }
 function fcLer(){const o={};document.querySelectorAll("[data-fc]").forEach(i=>o[i.dataset.fc]=i.value.trim()===""?null:r2c(num(i.value)));return o}
@@ -978,6 +1016,7 @@ const soma=a=>a.reduce((s,c)=>s+(+c.valor||0),0);
 function render(){
  try{renderFech()}catch(e){console.error(e)}
  try{renderLojas()}catch(e){}
+ try{renderDre()}catch(e){console.error(e)}
  const cs=doMes();
  const ok=BANCOS.filter(b=>extr[ym+"_"+b.id]?.arq).length;
  const rev=cs.filter(c=>c.auto&&!c.revisado);
@@ -1425,6 +1464,83 @@ const vdF=(e,k)=>k==="cred"?crE(e):(+e[k]||0);
 const vdAdd=(iso,n)=>{const d=new Date(iso+"T12:00:00");d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)};
 const vdDias=(a,b)=>Math.round((new Date(b+"T12:00:00")-new Date(a+"T12:00:00"))/864e5)+1;
 const vdK=v=>v>=1e6?(v/1e6).toFixed(1).replace(".",",")+" mi":v>=1e3?Math.round(v/1e3)+" mil":Math.round(v)+"";
+
+// ===== DRE =====
+let dreLoja="",dreReg="comp",dreAbertos=new Set();
+const DRE_DED=["Impostos","Taxas de venda e financeiras"],DRE_CMV=["Insumos e mercadorias"],
+ DRE_OP=["Pessoal","Entregas","Ocupação e utilidades","Sistemas e aplicativos","Marketing e vendas","Manutenção e operação","Serviços profissionais","Outras despesas"],
+ DRE_FORA=["Investimentos (fora do resultado)","Movimentações (fora do resultado)"];
+const dreMesAnt=(m,n)=>{const[y,mm]=m.split("-").map(Number);const d=new Date(y,mm-1-n,1);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")};
+const dreAdmNome=()=>centrosEf().find(x=>/administrativ|central|escrit/i.test(x))||"Administrativo / Central";
+function dreDados(m){
+ const lj=lojasVendas(),admN=dreAdmNome(),ratAdm=$("#dreAdm")?.checked;
+ const idDe=n=>{const h=lj.find(([,x])=>x===n)||lj.find(([,x])=>semAc(x)===semAc(n));return h?h[0]:null};
+ const vendas=entTodas().filter(e=>(e.tipo==="venda"||e.tipo==="outra")&&(e.data||"").slice(0,7)===m);
+ const vLoja=id=>vendas.filter(e=>!id||e.loja===id);
+ const rec={salao:0,delivery:0,ifood:0,outra:0};
+ const selId=dreLoja?idDe(dreLoja):null;
+ vLoja(dreLoja?selId:null).forEach(e=>{if(dreLoja&&!selId)return;const k=e.tipo==="outra"?"outra":(e.canal||"salao");rec[k]=(rec[k]||0)+valE(e)});
+ // participação da loja no faturamento (para dividir o administrativo)
+ const fatTot=sum(vendas.filter(e=>e.tipo==="venda"),valE),fatLoja=dreLoja&&selId?sum(vendas.filter(e=>e.tipo==="venda"&&e.loja===selId),valE):0;
+ const share=fatTot?fatLoja/fatTot:0;
+ const g={};let semCat=0;
+ todos().forEach(c=>{
+  if(dreReg==="comp"){if(compDe(c)!==m)return}else{if(c.situacao==="apagar"||dataRef(c).slice(0,7)!==m)return}
+  let v;if(!dreLoja)v=+c.valor||0;else{v=0;partesCc(c).forEach(([k,x])=>{if(k===dreLoja)v+=x;else if(ratAdm&&k===admN)v+=x*share})}
+  if(!v)return;
+  let gr=catGrupo(c.cat),sub=String(catNova(c.cat)||"").split(" › ")[1]||"";
+  if(![...DRE_DED,...DRE_CMV,...DRE_OP,...DRE_FORA].includes(gr)){gr="Outras despesas";sub=sub||c.cat||c.tipo||"Sem categoria";semCat+=v}
+  const o=g[gr]||(g[gr]={t:0,s:{}});o.t+=v;const sk=sub||"(geral)";o.s[sk]=(o.s[sk]||0)+v});
+ const G=n=>g[n]?.t||0;
+ const bruta=rec.salao+rec.delivery+rec.ifood+rec.outra,ded=sum(DRE_DED,G),liq=bruta-ded,cmv=sum(DRE_CMV,G),lb=liq-cmv,op=sum(DRE_OP,G),res=lb-op,fora=sum(DRE_FORA,G);
+ return {rec,g,bruta,ded,liq,cmv,lb,op,res,fora,fim:res-fora,semCat,share};
+}
+function renderDre(){
+ if(!$("#tDre"))return;
+ const cs=centrosEf();if(dreLoja&&!cs.includes(dreLoja))dreLoja="";
+ $("#dreLojas").innerHTML=[["","Grupo (todas)"],...cs.filter(x=>!/administrativ|central|escrit/i.test(x)).map(x=>[x,x])].map(([v,n])=>`<button type="button" data-dl="${esc(v)}" class="${v===dreLoja?"on":""}">${esc(n)}</button>`).join("");
+ document.querySelectorAll("[data-dr]").forEach(b=>b.classList.toggle("on",b.dataset.dr===dreReg));
+ $("#dreAdmBox").hidden=!dreLoja;
+ const meses=[dreMesAnt(ym,2),dreMesAnt(ym,1),ym],D=meses.map(dreDados),A=D[2];
+ const pct=(x,b)=>b?(x/b*100).toFixed(1).replace(".",",")+"%":"—";
+ const cls=x=>x<0?"neg":"";
+ const curto=m=>nomeMes(m).replace(/ de /," ").replace(/^(\w{3})\w*/,"$1");
+ const tit=(dreLoja||"Grupo")+" · "+nomeMes(ym)+(dreReg==="comp"?" · competência":" · caixa");
+ $("#dreTit").textContent="DRE · "+(dreLoja||"todas as lojas");
+ const mg=x=>A.bruta?x/A.bruta*100:0;
+ $("#dreKpis").innerHTML=[["Faturamento",A.bruta,""],["CMV (insumos)",A.cmv,pct(A.cmv,A.bruta)+" do faturamento"],["Lucro bruto",A.lb,"margem "+pct(A.lb,A.bruta)],["Resultado operacional",A.res,"margem "+pct(A.res,A.bruta),A.res>=0?"pos":"neg"]]
+  .map(([l,v,sub,c])=>`<div class="card dre-k ${c||""}"><span>${l} · ${esc(curto(ym))}</span><b>${brl(v)}</b><small>${esc(sub)}</small></div>`).join("");
+ const head=`<tr><th>${esc(tit)}</th>${meses.map((m,i)=>`<th${i<2?' class="old"':""}>${esc(curto(m))}</th>${i===2?"<th>% fat.</th>":""}`).join("")}</tr>`;
+ const linha=(rot,f,o={})=>{const vals=D.map(f);return `<tr class="${o.c||""}${o.g&&dreAbertos.has(o.g)?" open":""}"${o.g?` data-dg="${esc(o.g)}"`:""}><td>${rot}</td>${vals.map((v,i)=>`<td class="${i<2?"old ":""}${o.sinal?cls(v):""}">${o.neg&&v?brl(-v):brl(v)}</td>${i===2?`<td class="p">${pct(v,A.bruta)}</td>`:""}`).join("")}</tr>`};
+ const grupo=(n,rot)=>{let h=linha(esc(rot||n),d=>d.g[n]?.t||0,{c:"dg",g:n,neg:1});
+  if(dreAbertos.has(n)){const subs=[...new Set(D.flatMap(d=>Object.keys(d.g[n]?.s||{})))].sort((a,b)=>(A.g[n]?.s[b]||0)-(A.g[n]?.s[a]||0));
+   h+=subs.map(sk=>linha(esc(sk),d=>d.g[n]?.s[sk]||0,{c:"ds",neg:1})).join("")||`<tr class="ds"><td colspan="6">Nada lançado.</td></tr>`}return h};
+ let b=head;
+ b+=linha("Receita bruta de vendas",d=>d.bruta,{c:"dt"});
+ b+=linha("Salão / balcão",d=>d.rec.salao,{c:"ds"})+linha("Delivery próprio",d=>d.rec.delivery,{c:"ds"})+linha("iFood",d=>d.rec.ifood,{c:"ds"});
+ if(D.some(d=>d.rec.outra))b+=linha("Outras receitas",d=>d.rec.outra,{c:"ds"});
+ b+=DRE_DED.map(n=>grupo(n,"(−) "+n)).join("");
+ b+=linha("(=) Receita líquida",d=>d.liq,{c:"dt",sinal:1});
+ b+=grupo("Insumos e mercadorias","(−) CMV · Insumos e mercadorias");
+ b+=linha("(=) Lucro bruto",d=>d.lb,{c:"dt",sinal:1});
+ b+=`<tr class="dsep"><td colspan="6">Despesas operacionais</td></tr>`;
+ b+=DRE_OP.map(n=>grupo(n,"(−) "+n)).join("");
+ b+=linha("(=) Resultado operacional",d=>d.res,{c:"dt dfim",sinal:1});
+ b+=`<tr class="dsep"><td colspan="6">Fora do resultado</td></tr>`;
+ b+=grupo("Investimentos (fora do resultado)","(−) Investimentos")+grupo("Movimentações (fora do resultado)","(−) Retiradas, empréstimos e outros");
+ b+=linha("(=) Sobra depois de investimentos e retiradas",d=>d.fim,{c:"dt",sinal:1});
+ $("#tDre").innerHTML=b;
+ const notas=[];
+ if(dreReg==="comp")notas.push("Competência: despesas pelo mês a que se referem, pagas ou a pagar.");else notas.push("Caixa: só despesas pagas, pela data do pagamento.");
+ notas.push("Receita = vendas da Saipos do mês (o voucher do parceiro pago pelo iFood fica de fora).");
+ if(dreLoja)notas.push($("#dreAdm").checked?`Inclui ${pct(A.share,1).replace("%","")}% do Administrativo, pela participação no faturamento.`:"Sem o Administrativo / Central; marque a opção acima para dividir.");
+ if(A.semCat)notas.push(`${brl(A.semCat)} em despesas sem categoria do plano entraram em Outras despesas.`);
+ $("#dreNota").textContent=notas.join(" ");
+}
+document.addEventListener("click",ev=>{const t=ev.target.closest("#v-dre [data-dl],#v-dre [data-dr],#v-dre [data-dg]");if(!t)return;
+ if(t.dataset.dl!==undefined)dreLoja=t.dataset.dl;else if(t.dataset.dr)dreReg=t.dataset.dr;else{const n=t.dataset.dg;dreAbertos.has(n)?dreAbertos.delete(n):dreAbertos.add(n)}
+ renderDre()});
+document.getElementById("dreAdm")?.addEventListener("change",()=>renderDre());
 function renderEntradas(){
  const fimMes=ym+"-"+String(new Date(+ym.slice(0,4),+ym.slice(5,7),0).getDate()).padStart(2,"0");
  if(venYm!==ym){venYm=ym;venDe=ym+"-01";venAte=fimMes;venDia=""}
@@ -1763,7 +1879,7 @@ function renderNotas(cs){
  // por fornecedor
  const fo={};pg.forEach(c=>{const k=docLimpo(c.favDoc)||"—"+(c.fav||"Sem identificação");const o=fo[k]||(fo[k]={doc:c.favDoc,nome:c.fav||c.desc||"Sem identificação",tot:0,com:0,cr:0,n:0});o.tot+=+c.valor||0;o.n++;if(nfSt(c)==="com")o.com+=+c.valor||0;if(credito(c))o.cr+=+c.valor||0});
  const fl=Object.values(fo).sort((a,b)=>b.tot-a.tot);
- $("#tForn tbody").innerHTML=fl.map(o=>`<tr><td><div class="ds">${esc(o.nome)}</div><div class="sub">${o.doc?esc(tipoDoc(o.doc)+" "+fmtDoc(o.doc)):'<span class="neg">sem CNPJ/CPF</span>'}</div></td><td class="num">${o.n}</td><td class="num">${brl(o.tot)}</td><td class="num">${o.tot?Math.round(o.com/o.tot*100):0}%</td><td class="num">${o.cr?brl(o.cr):"—"}</td></tr>`).join("")||`<tr><td colspan="5" class="vazio">Sem pagamentos no mês.</td></tr>`;
+ $("#tForn tbody").innerHTML=fl.map(o=>`<tr><td><div class="ds">${esc(o.nome)}</div><div class="sub">${o.doc?esc(tipoDoc(o.doc)+" "+fmtDoc(o.doc)):'<span class="neg">sem CNPJ/CPF</span>'}</div></td><td class="num">${o.n}</td><td class="num">${brl(o.tot)}</td><td class="num">${o.tot?Math.round(o.com/o.tot*100):0}%</td><td class="num">${o.cr?brl(o.cr):"—"}</td></tr>`).join("")||`<tr><td colspan="6" class="vazio">Sem pagamentos no mês.</td></tr>`;
  return pe.length;
 }
 $("#nfF").addEventListener("change",render);
