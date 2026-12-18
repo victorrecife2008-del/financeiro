@@ -138,3 +138,9 @@ Na Conferência de caixa, botão **Importar iFood** (aceita uma ou várias plani
 - **Anexos do caixa**: fita da maquininha, foto da gaveta, comprovante de retirada etc. O responsável anexa enquanto o caixa está aberto; depois de conferido/fechado, só administrador.
 - **Ficha de conferência (PDF)**: gerada sozinha ao tocar em **Imprimir e fechar caixa** e anexada ao caixa — loja, dia, Esperado/Em caixa/Saldo por forma, movimentação do dinheiro, observações, conferência iFood, lista de anexos, quem enviou/conferiu/fechou e campos de assinatura. O administrador pode gerar de novo. O PDF é feito no próprio app (`public/ficha.js`), sem serviço externo.
 - Caixa fechado: só administrador altera, reabre ou apaga (regra no banco).
+
+## Centros de custo × Saipos
+
+A Saipos não tem centro de custo: o financeiro dela separa só por **loja** (escolhida no topo) e por **conta** (ex.: Cofre). No app:
+- Enquanto a lista de centros estiver vazia, os centros de custo são **as lojas da Saipos**. Em Usuários › Centros de custo, "Usar as lojas da Saipos" preenche a lista com as lojas + "Administrativo / Central" para você ajustar.
+- **Rateio entre centros**: uma despesa de várias lojas (contador, sistema, marketing) pode ser dividida em % — "Dividir igual" ou percentuais livres, somando 100%. O Painel distribui o valor pelos centros; a memória por fornecedor repete o rateio.

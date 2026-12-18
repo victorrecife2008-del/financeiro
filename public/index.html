@@ -419,10 +419,10 @@ body.ro-bancos :is(#bancos button,#bancos textarea,#conf [data-ign],#conf [data-
     <div class="card" id="cardCentros" style="margin-top:14px">
       <div class="ph"><h2>Centros de custo</h2><span class="small mut" id="ccN"></span></div>
       <div class="pb">
-        <p class="small mut" style="margin-top:0">Um por linha. Cole a lista inteira ou edite aqui. Aparecem no lançamento de despesas e no Painel.</p>
+        <p class="small mut" style="margin-top:0">Um por linha. Enquanto a lista estiver vazia, o app usa as lojas da Saipos. Despesas de várias lojas (contador, sistema, marketing) podem ser rateadas em % no lançamento.</p>
         <textarea id="ccLista" rows="6" placeholder="Ex.:&#10;Zona Norte&#10;Caxangá&#10;Administrativo" style="width:100%;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--card);font:inherit"></textarea>
         <p class="erro" id="ccErro"></p>
-        <div style="display:flex;justify-content:flex-end"><button type="button" class="btn pri" id="ccSalvar">Salvar centros de custo</button></div>
+        <div style="display:flex;justify-content:flex-end"><button type="button" class="btn" id="ccLojas" style="margin-right:8px">Usar as lojas da Saipos</button><button type="button" class="btn pri" id="ccSalvar">Salvar centros de custo</button></div>
       </div>
     </div>
     <div class="card" id="cardCats" style="margin-top:14px">
@@ -603,6 +603,10 @@ fieldset{border:1px solid var(--line);border-radius:10px;padding:12px;margin:0;d
   <div class="dois">
     <div class="f"><label for="cComp">Competência</label><input type="month" id="cComp"></div>
     <div class="f"><label for="cCc">Centro de custo</label><select id="cCc"></select></div>
+  </div>
+  <div id="boxRat" hidden style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:-2px 0 10px">
+    <div class="small" style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>Rateio entre centros de custo</b><span><button type="button" class="btn sm" id="ratIgual">Dividir igual</button> <span id="ratSoma" class="mut"></span></span></div>
+    <div id="ratLin" class="small" style="display:grid;grid-template-columns:1fr auto auto;gap:4px 8px;align-items:center;margin-top:6px"></div>
   </div>
   <p class="small mut" id="cMemo" style="margin:-4px 0 8px" hidden></p>
   <fieldset id="boxNf">
@@ -916,10 +920,10 @@ function render(){
  $("#catMes").textContent=nomeMes(ym);
  $("#cats").innerHTML=ord.length?ord.slice(0,8).map(([k,v])=>`<div><span class="gr">${esc(k)}<div class="bar"><i style="width:${Math.max(2,v/mx*100).toFixed(1)}%"></i></div></span><span class="v">${brl(v)}</span></div>`).join(""):`<div class="vazio">Sem despesas pagas neste mês.</div>`;
  // centros de custo (pela competência, pagas e a pagar)
- {const bc={};Object.values(comp).filter(c=>compDe(c)===ym).forEach(c=>{const k=c.cc||"Sem centro de custo";bc[k]=(bc[k]||0)+(+c.valor||0)});
+ {const bc={};Object.values(comp).filter(c=>compDe(c)===ym).forEach(c=>partesCc(c).forEach(([k,v])=>{bc[k]=(bc[k]||0)+v}));
   const oc=Object.entries(bc).sort((a,b)=>b[1]-a[1]),mc=oc[0]?.[1]||1;
   $("#ccMes").textContent="competência "+nomeMes(ym);
-  $("#ccs").innerHTML=oc.length?oc.map(([k,v])=>`<div><span class="gr">${esc(k)}<div class="bar"><i style="width:${Math.max(2,v/mc*100).toFixed(1)}%"></i></div></span><span class="v">${brl(v)}</span></div>`).join("")+(centros.length?"":`<div class="small mut">Cadastre os centros de custo em Usuários › Centros de custo.</div>`):`<div class="vazio">Sem despesas com competência neste mês.</div>`;}
+  $("#ccs").innerHTML=oc.length?oc.map(([k,v])=>`<div><span class="gr">${esc(k)}<div class="bar"><i style="width:${Math.max(2,v/mc*100).toFixed(1)}%"></i></div></span><span class="v">${brl(v)}</span></div>`).join("")+(centros.length?"":`<div class="small mut">Usando as lojas como centros de custo. Para mudar, veja Usuários › Centros de custo.</div>`):`<div class="vazio">Sem despesas com competência neste mês.</div>`;}
  // badges
  const nfp=renderNotas(cs);
  const bd={notas:nfp||"",lancamentos:rev.length||"",apagar:venc.length||"",conferencia:cf.falta||"",extratos:(BANCOS.length-ok)||""};
@@ -941,7 +945,7 @@ function renderLanc(cs){
   return `<tr><td>${esc(dBR(dataRef(c)))}</td>
    <td><div class="ds">${esc(c.desc||c.fav||"Sem descrição")}</div><div class="sub">${esc(sub)}</div>
     <div class="chips">${c.auto&&!c.revisado?`<span class="chip b">Lançado sozinho</span>`:""}${p.map(x=>`<span class="chip w">${esc(x)}</span>`).join("")}</div></td>
-   <td>${esc(String(c.cat||"").split(" › ").pop())}<div class="sub">${esc([catGrupo(c.cat)!==String(c.cat||"").split(" › ").pop()?catGrupo(c.cat):"",c.tipo].filter(Boolean).join(" · "))}${compDe(c)?" · comp. "+esc(compDe(c).split("-").reverse().join("/")):""}</div>${c.cc?`<div class="sub"><b>${esc(c.cc)}</b></div>`:""}</td>
+   <td>${esc(String(c.cat||"").split(" › ").pop())}<div class="sub">${esc([catGrupo(c.cat)!==String(c.cat||"").split(" › ").pop()?catGrupo(c.cat):"",c.tipo].filter(Boolean).join(" · "))}${compDe(c)?" · comp. "+esc(compDe(c).split("-").reverse().join("/")):""}</div>${c.cc?`<div class="sub"><b>${esc(c.cc===RATEIO&&c.rateio?.length?"Rateio: "+c.rateio.map(x=>x.cc+" "+String(x.pct).replace(".",",")+"%").join(" · "):c.cc)}</b></div>`:""}</td>
    <td>${conta}</td>
    <td>${chipVenc(c)}<div class="chips">${chipNf(c)}</div></td>
    <td class="num">${brl(c.valor)}</td>
@@ -1021,7 +1025,7 @@ function montar(r,arq,nome){
   conta:pessoal?"":bid,contaP:pessoal?[r.banco_pagador_nome,r.pagador_nome].filter(Boolean).join(" – ").slice(0,120):"",origem:"",origObs:"",obs:"",
   arq,arqNome:nome,auto:true,revisado:false,criado:new Date().toLocaleString("pt-BR")};
  doc.comp=/^\d{4}-\d{2}$/.test(r.competencia||"")?r.competencia:(mesDe(emissao)||mesDe(doc.data)||mesDe(doc.venc));
- {const m=memoria(doc.favDoc,doc.fav);if(m){if(m.tipo)doc.tipo=m.tipo;if(m.cat)doc.cat=m.cat;doc.cc=m.cc||"";doc.memo=true}else doc.cc="";}
+ {const m=memoria(doc.favDoc,doc.fav);if(m){if(m.tipo)doc.tipo=m.tipo;if(m.cat)doc.cat=m.cat;doc.cc=m.cc||"";doc.rateio=m.rateio||null;doc.memo=true}else doc.cc="";}
  const k=x=>String(x||"").toLowerCase().replace(/\W/g,"");
  doc.dup=Object.values(comp).some(c=>+c.valor===doc.valor&&dataRef(c)===dataRef(doc)&&k(c.fav)===k(doc.fav));
  return doc;
@@ -1092,6 +1096,7 @@ async function salvarCats(l){$("#catErro").textContent="";try{await db.doc("cada
 document.getElementById("catSalvar")?.addEventListener("click",()=>salvarCats([...new Set($("#catLista").value.split("\n").map(x=>x.trim().replace(/\s*[>›]\s*/g," › ")).filter(Boolean))]));
 document.getElementById("catPadrao")?.addEventListener("click",()=>{$("#catLista").value=CATS_SAIPOS.join("\n");salvarCats([...CATS_SAIPOS])});
 function renderCentros(){renderCats();const t=$("#ccLista");if(t&&document.activeElement!==t)t.value=centros.join("\n");const n=$("#ccN");if(n)n.textContent=centros.length?centros.length+" cadastrado(s)":"nenhum cadastrado"}
+document.getElementById("ccLojas")?.addEventListener("click",()=>{const l=[...new Set([...lojasVendas().map(x=>x[1]),"Administrativo / Central",...$("#ccLista").value.split("\n").map(x=>x.trim()).filter(Boolean)])];$("#ccLista").value=l.join("\n");toast("Lojas da Saipos colocadas na lista. Confira os nomes e toque em Salvar.")});
 document.getElementById("ccSalvar")?.addEventListener("click",async()=>{
  const l=[...new Set($("#ccLista").value.split(/\n|;/).map(x=>x.trim()).filter(Boolean))].slice(0,200);$("#ccErro").textContent="";
  try{await db.doc("cadastros/centros").set({lista:l,atualizado:new Date().toLocaleString("pt-BR")});toast(l.length+" centro(s) de custo salvo(s).")}
@@ -1106,13 +1111,23 @@ function memoria(favDoc,fav,exceto){
  const L=Object.entries(comp).filter(([id,c])=>id!==exceto&&((d&&c.favDoc===d)||(!d&&f&&kFav(c.fav)===f)||(d&&!c.favDoc&&f&&kFav(c.fav)===f))&&(c.revisado||!c.auto));
  if(!L.length)return null;
  L.sort((a,b)=>String(b[1].editado||b[1].criado||"").localeCompare(String(a[1].editado||a[1].criado||""))||(dataRef(b[1])||"").localeCompare(dataRef(a[1])||""));
- const c=L[0][1];return{tipo:c.tipo,cat:c.cat,cc:c.cc||"",n:L.length};
+ const c=L[0][1];return{tipo:c.tipo,cat:c.cat,cc:c.cc||"",rateio:c.rateio||null,n:L.length};
 }
-function optsCc(sel){const l=[...centros];if(sel&&!l.includes(sel))l.push(sel);$("#cCc").innerHTML=`<option value="">— sem centro de custo —</option>`+l.map(x=>`<option${x===sel?" selected":""}>${esc(x)}</option>`).join("")}
+const centrosEf=()=>centros.length?centros:lojasVendas().map(x=>x[1]);
+const RATEIO="Rateio entre centros";
+function ratRender(r){const l=centrosEf(),m=Object.fromEntries((r||[]).map(x=>[x.cc,x.pct]));
+ $("#ratLin").innerHTML=l.map(c=>`<label style="display:contents"><span>${esc(c)}</span><input type="checkbox" data-ratc="${esc(c)}" ${m[c]!=null?"checked":""}><span><input data-ratp="${esc(c)}" inputmode="decimal" value="${m[c]!=null?String(m[c]).replace(".",","):""}" style="width:64px;text-align:right;min-height:30px;border:1px solid var(--line);border-radius:6px;padding:0 6px"> %</span></label>`).join("");ratSoma()}
+function ratLer(){return[...document.querySelectorAll("[data-ratc]")].filter(c=>c.checked).map(c=>({cc:c.dataset.ratc,pct:Math.round(num(document.querySelector(`[data-ratp="${CSS.escape(c.dataset.ratc)}"]`).value)*100)/100}))}
+function ratSoma(){const t=ratLer().reduce((a,x)=>a+x.pct,0);$("#ratSoma").textContent="soma "+t.toLocaleString("pt-BR",{maximumFractionDigits:2})+"%";$("#ratSoma").style.color=Math.abs(t-100)<0.01?"#15803d":"#b91c1c"}
+function ratIgual(){const ch=[...document.querySelectorAll("[data-ratc]")].filter(c=>c.checked);const sel=ch.length?ch:[...document.querySelectorAll("[data-ratc]")];sel.forEach(c=>c.checked=true);const n=sel.length;sel.forEach((c,i)=>{const v=i===n-1?Math.round((100-Math.floor(10000/n)/100*(n-1))*100)/100:Math.floor(10000/n)/100;document.querySelector(`[data-ratp="${CSS.escape(c.dataset.ratc)}"]`).value=String(v).replace(".",",")});ratSoma()}
+const togRat=()=>{$("#boxRat").hidden=$("#cCc").value!==RATEIO};
+// parte de cada centro numa despesa (rateio em %)
+const partesCc=c=>c.cc===RATEIO&&Array.isArray(c.rateio)&&c.rateio.length?c.rateio.map(x=>[x.cc,(+c.valor||0)*(+x.pct||0)/100]):[[c.cc||"Sem centro de custo",+c.valor||0]];
+function optsCc(sel){const l=[...centrosEf()];if(sel&&!l.includes(sel))l.push(sel);$("#cCc").innerHTML=`<option value="">— sem centro de custo —</option><option value="${RATEIO}"${sel===RATEIO?" selected":""}>${RATEIO} (dividir em %)</option>`+l.filter(x=>x!==RATEIO).map(x=>`<option${x===sel?" selected":""}>${esc(x)}</option>`).join("")}
 function aplicarMemo(){
  if(editId)return;const m=memoria(docLimpo($("#cDoc").value),$("#cFav").value);
  if(!m){$("#cMemo").hidden=true;return}
- if(m.tipo){$("#cTipo").value=m.tipo;setCats(m.cat)}if(m.cat)$("#cCat").value=m.cat;if(m.cc){optsCc(m.cc)}
+ if(m.tipo){$("#cTipo").value=m.tipo;setCats(m.cat)}if(m.cat)$("#cCat").value=m.cat;if(m.cc){optsCc(m.cc);ratRender(m.rateio);togRat()}
  $("#cMemo").hidden=false;$("#cMemo").textContent=`Categoria${m.cc?" e centro de custo":""} iguais ao último lançamento deste fornecedor.`;
 }
 function abrir(id,base){
@@ -1127,7 +1142,7 @@ function abrir(id,base){
  $("#cNf").value=nfSt(c);$("#cNfTipo").value=c.nfTipo||"NF-e";$("#cNfNum").value=c.nfNum||"";$("#cNfData").value=c.nfData||"";$("#cNfValor").value=c.nfValor?String(c.nfValor).replace(".",","):"";$("#cNfChave").value=c.nfChave||"";$("#cNfMot").value=c.nfMotivo||SEM_MOT[0];$("#cNfArq").value="";
  $("#cNfSt").textContent=c.nfArq?"Nota anexada: "+(c.nfArqNome||"arquivo")+" (escolha outro para trocar)":"Ao escolher o arquivo, o app preenche os campos.";togNf();
  $("#cTipo").value=c.tipo||"Despesa";setCats(c.cat);if(c.cat)$("#cCat").value=c.cat;
- $("#cComp").value=c.comp||compDe(c)||"";optsCc(c.cc||"");$("#cMemo").hidden=!(c.memo&&!id);if(c.memo&&!id)$("#cMemo").textContent="Categoria e centro de custo vieram do último lançamento deste fornecedor. Confira.";
+ $("#cComp").value=c.comp||compDe(c)||"";optsCc(c.cc||"");ratRender(c.rateio);togRat();$("#cMemo").hidden=!(c.memo&&!id);if(c.memo&&!id)$("#cMemo").textContent="Categoria e centro de custo vieram do último lançamento deste fornecedor. Confira.";
  $("#cPes").checked=!!c.pessoal;togPes();togSit();
  $("#cConta").value=c.conta||"itau";$("#cContaP").value=c.contaP||"";$("#cOrig").value=c.origem||"";$("#cOrigObs").value=c.origObs||"";
  $("#cObs").value=c.obs||"";$("#cArq").value="";
@@ -1138,6 +1153,10 @@ function abrir(id,base){
  $("#dlg").showModal();
 }
 $("#novo").addEventListener("click",()=>abrir());
+$("#cCc").addEventListener("change",()=>{togRat();if($("#cCc").value===RATEIO&&!ratLer().length)ratIgual()});
+$("#ratIgual").addEventListener("click",ratIgual);
+document.addEventListener("input",e=>{if(e.target.matches("[data-ratp]")){const c=document.querySelector(`[data-ratc="${CSS.escape(e.target.dataset.ratp)}"]`);if(c&&e.target.value.trim())c.checked=true;ratSoma()}});
+document.addEventListener("change",e=>{if(e.target.matches("[data-ratc]"))ratSoma()});
 ["#cDoc","#cFav"].forEach(s=>$(s).addEventListener("change",aplicarMemo));
 ["#cEmi","#cData"].forEach(s=>$(s).addEventListener("change",()=>{if(!$("#cComp").dataset.mexeu)$("#cComp").value=mesDe($("#cEmi").value)||mesDe($("#cData").value)||$("#cComp").value}));
 $("#cComp").addEventListener("input",()=>$("#cComp").dataset.mexeu="1");
@@ -1154,9 +1173,11 @@ $("#frm").addEventListener("submit",async ev=>{
  if(pes&&!$("#cContaP").value.trim())return err("Identifique a conta pessoal.");
  const dc=docLimpo($("#cDoc").value);if(dc&&!docOk(dc))return err("CNPJ ou CPF inválido. Confira os números.");
  const nfs=$("#cNf").value;if(nfs==="com"&&!$("#cNfNum").value.trim()&&!$("#cNfArq").files[0]&&!(editId&&comp[editId]?.nfArq))return err("Informe o número da nota ou anexe o arquivo.");
+ const rat=$("#cCc").value===RATEIO?ratLer():null;
+ if(rat){if(rat.length<2)return err("No rateio, marque ao menos dois centros de custo.");const t=rat.reduce((a,x)=>a+x.pct,0);if(Math.abs(t-100)>0.01)return err("O rateio precisa somar 100% (está em "+t.toLocaleString("pt-BR")+"%).")}
  const old=editId?comp[editId]:(arqPend||{});
  const doc={...old,forma:$("#cForma").value,situacao:sit,data:sit==="pago"?$("#cData").value:"",emissao:$("#cEmi").value,venc:$("#cVenc").value,
-  valor,fav:$("#cFav").value.trim(),desc:$("#cDesc").value.trim(),tipo:$("#cTipo").value,cat:$("#cCat").value,comp:$("#cComp").value||mesDe($("#cEmi").value)||mesDe(sit==="pago"?$("#cData").value:$("#cVenc").value),cc:$("#cCc").value,editado:new Date().toISOString(),memo:false,pessoal:pes,
+  valor,fav:$("#cFav").value.trim(),desc:$("#cDesc").value.trim(),tipo:$("#cTipo").value,cat:$("#cCat").value,comp:$("#cComp").value||mesDe($("#cEmi").value)||mesDe(sit==="pago"?$("#cData").value:$("#cVenc").value),cc:$("#cCc").value,rateio:rat,editado:new Date().toISOString(),memo:false,pessoal:pes,
   conta:pes?"":$("#cConta").value,contaP:pes?$("#cContaP").value.trim():"",origem:pes?$("#cOrig").value:"",origObs:pes?$("#cOrigObs").value.trim():"",
   obs:$("#cObs").value.trim(),arq:old.arq||"",arqNome:old.arqNome||"",auto:!!old.auto,revisado:true,dup:false,criado:old.criado||new Date().toLocaleString("pt-BR"),
   favDoc:dc,nfStatus:nfs,nfTipo:nfs==="com"?$("#cNfTipo").value:"",nfNum:nfs==="com"?$("#cNfNum").value.trim():"",nfData:nfs==="com"?$("#cNfData").value:"",nfValor:nfs==="com"?num($("#cNfValor").value):0,nfChave:nfs==="com"?$("#cNfChave").value.replace(/\D/g,""):"",nfMotivo:nfs==="sem"?$("#cNfMot").value:"",nfArq:nfs==="com"?old.nfArq||"":"",nfArqNome:nfs==="com"?old.nfArqNome||"":""};
@@ -1639,7 +1660,7 @@ $("#mesInput").addEventListener("change",e=>{if(e.target.value)setMes(e.target.v
 $("#copiar").addEventListener("click",async()=>{
  const base=location.origin,cl=x=>String(x??"").replace(/[\t\n]/g," ");
  const L=[["Data","Situação","Documento","Favorecido","CNPJ/CPF","Descrição","Tipo","Categoria","Competência","Centro de custo","Valor","Emissão","Vencimento","Conta","Conta pessoal","Origem","Detalhe origem","Arquivo","Nota fiscal","Tipo NF","Número NF","Emissão NF","Valor NF","Chave","Motivo sem nota","Pode gerar crédito","Arquivo NF"].join("\t")];
- doMes().forEach(c=>L.push([dBR(c.data),c.situacao==="apagar"?"A pagar":"Pago",FORMAS[c.forma]||"",c.fav,c.favDoc,c.desc,c.tipo,c.cat,compDe(c).split("-").reverse().join("/"),c.cc||"",String(c.valor).replace(".",","),dBR(c.emissao),dBR(c.venc),c.pessoal?"Pessoal":contaNome(c.conta),c.contaP,c.origem,c.origObs,c.arq?base+url(c.arq):"FALTA",NF_ST[nfSt(c)],c.nfTipo,c.nfNum,dBR(c.nfData),fmtN(c.nfValor),c.nfChave,c.nfMotivo,credito(c)?"Sim":"Não",c.nfArq?base+url(c.nfArq):""].map(cl).join("\t")));
+ doMes().forEach(c=>L.push([dBR(c.data),c.situacao==="apagar"?"A pagar":"Pago",FORMAS[c.forma]||"",c.fav,c.favDoc,c.desc,c.tipo,c.cat,compDe(c).split("-").reverse().join("/"),c.cc===RATEIO&&c.rateio?.length?c.rateio.map(x=>x.cc+" "+String(x.pct).replace(".",",")+"%").join("; "):c.cc||"",String(c.valor).replace(".",","),dBR(c.emissao),dBR(c.venc),c.pessoal?"Pessoal":contaNome(c.conta),c.contaP,c.origem,c.origObs,c.arq?base+url(c.arq):"FALTA",NF_ST[nfSt(c)],c.nfTipo,c.nfNum,dBR(c.nfData),fmtN(c.nfValor),c.nfChave,c.nfMotivo,credito(c)?"Sim":"Não",c.nfArq?base+url(c.nfArq):""].map(cl).join("\t")));
  L.push("","Entradas "+nomeMes(ym),["Data","Origem","Canal","Dinheiro","Crédito","Débito","Voucher","PIX","Online","Bruto iFood","Comissão","Taxas","Promoções","Líquido/Valor","Conta(s)","Arquivo"].join("\t"));
  entMes().forEach(e=>L.push([dBR(e.data),(e.tipo==="ifood"?(e.rec==="receber"?"Repasse iFood a receber":"Repasse iFood recebido"):{venda:"Venda",transf:"Transferência",outra:"Outra entrada"}[e.tipo]),e.tipo==="venda"?CANAIS[e.canal]:e.tipo==="ifood"?"iFood":e.tipo==="transf"?contaNome(e.origem)+" → "+contaNome(e.destino):e.desc,fmtN(e.din),fmtN(e.tipo==="venda"?crE(e):""),fmtN(e.deb),fmtN(e.vale),fmtN(e.pix),fmtN(e.onl),fmtN(e.bruto),fmtN(e.comissao),fmtN(e.taxas),fmtN(e.promo),fmtN(valE(e)),e.tipo==="venda"?"":contaNome(e.conta||e.destino),e.arq?base+url(e.arq):""].map(cl).join("\t")));
  L.push("","Extratos "+nomeMes(ym));
