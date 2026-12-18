@@ -179,6 +179,8 @@
     const dOrig = docDe(orig);
     r.pagador_nome = nomeDe(orig);
     r.pagador_tipo = dOrig.doc ? (dOrig.pf ? "PF" : "PJ") : (dOrig.pf ? "PF" : "");
+    r.pagador_doc = dOrig.doc || "";
+    r.cnpjs = [...new Set([...t.matchAll(/\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}/g)].map(m => m[0].replace(/\D/g, "")))];
     const [bid, bnome] = bancoDe(orig || "");
     r.banco_pagador = bid; r.banco_pagador_nome = bnome;
     if (!r.banco_pagador) { const [b2, n2] = bancoDe(t.slice(0, 300)); r.banco_pagador = b2; r.banco_pagador_nome = n2; }

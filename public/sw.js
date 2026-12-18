@@ -1,6 +1,6 @@
 // Service worker: deixa o app instalável e abre mesmo com internet fraca.
 // Arquivos do próprio app: busca na rede primeiro e guarda cópia; sem rede, usa a cópia.
-const CACHE = "financeiro-v6";
+const CACHE = "financeiro-v7";
 const BASE = ["./", "index.html", "supabase.js", "supabase-config.js", "leitor.js", "saipos.js", "ifood.js", "ficha.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png"];
 
 self.addEventListener("install", e => {
