@@ -75,6 +75,16 @@
     const m = n.match(/(?:instituicao|banco)\s*:?\s*([a-z][^\n]{2,40})/);
     return m ? ["outro", s.slice(n.indexOf(m[1]), n.indexOf(m[1]) + m[1].length).trim()] : ["", ""];
   }
+  // competência: "referência 11/2026", "ref.: nov/2026", "competência 11/2026", "mês de referência: novembro/2026"
+  function competencia(t) {
+    const MES = { jan: 1, fev: 2, mar: 3, abr: 4, mai: 5, jun: 6, jul: 7, ago: 8, set: 9, out: 10, nov: 11, dez: 12 };
+    const n = sem(t || "");
+    const m = n.match(/(?:referencia|ref\.?|competencia|mes de referencia|periodo)\s*:?\s*(\d{1,2}|jan\w*|fev\w*|mar\w*|abr\w*|mai\w*|jun\w*|jul\w*|ago\w*|set\w*|out\w*|nov\w*|dez\w*)\s*[\/\-. ]\s*(\d{4}|\d{2})\b/);
+    if (!m) return "";
+    const mes = /^\d/.test(m[1]) ? +m[1] : MES[m[1].slice(0, 3)];
+    let ano = +m[2]; if (ano < 100) ano += 2000;
+    return mes >= 1 && mes <= 12 && ano > 2000 && ano < 2100 ? `${ano}-${String(mes).padStart(2, "0")}` : "";
+  }
   function categoria(n) {
     if (/energia|neoenergia|celpe|coelba|enel|equatorial|cosern|agua|compesa|saneamento|internet|claro|vivo|\btim\b|\boi\b|telefon/.test(n)) return "Energia / água / internet";
     if (/aluguel|imobiliaria|locacao/.test(n)) return "Aluguel";
@@ -141,6 +151,7 @@
     const FN = { pix: "PIX", ted: "Transferência", boleto: "Boleto", cartao: "Cartão", recibo: "Recibo", outro: "Pagamento" };
     r.descricao = (FN[r.forma] || "Pagamento") + (r.favorecido ? (r.forma === "boleto" ? " – " : " para ") + r.favorecido : "");
     r.categoria = categoria(n);
+    r.competencia = competencia(t);
     return r;
   }
 

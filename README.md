@@ -110,3 +110,10 @@ Aba **Conferência de caixa** (Visão geral). Um fechamento por dia:
 - Os valores **esperados** vêm das vendas da Saipos do dia (API ou planilha), por forma: dinheiro, crédito, débito, voucher e PIX. O que foi pago no app do iFood não entra, porque não passa pelo caixa.
 - O **responsável do turno** (área *Caixa e conferência* com **Editar**) informa o que contou e envia. Se ele não tiver acesso a Vendas, faz a conferência "às cegas": não vê os valores da Saipos.
 - O **administrador** vê a diferença de cada forma (falta/sobra), aprova ou reabre. Fechamento aprovado fica travado; só administrador aprova, altera ou apaga (regra no banco: `supabase/fechamentos.sql`).
+
+## Competência, centro de custo e memória por fornecedor
+
+- **Competência** (mês/ano) em cada despesa. Ao ler um PDF, o app procura "referência 11/2026", "competência", "mês de referência" etc.; se não houver, usa o mês da emissão (ou do pagamento/vencimento). Dá para trocar no lançamento.
+- **Centro de custo**: lista cadastrada por um administrador em **Usuários › Centros de custo** (um por linha). Regra no banco: `supabase/cadastros.sql`.
+- **Memória por fornecedor**: ao lançar (por PDF ou à mão), se o mesmo CNPJ/CPF — ou o mesmo nome — já tiver uma despesa revisada, o app repete tipo, categoria e centro de custo da última vez e avisa no formulário.
+- **Painel › Por centro de custo**: soma das despesas pela competência do mês. A exportação traz as colunas Competência e Centro de custo.
