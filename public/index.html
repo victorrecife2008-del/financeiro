@@ -595,7 +595,7 @@ const BANCOS=[
  {id:"pagbank",nome:"PagBank",nota:""}];
 const FORMAS={pix:"PIX",ted:"Transferência / TED",boleto:"Boleto",cartao:"Cartão",recibo:"Recibo / nota",outro:"Outro"};
 const TIPOS=["Despesa","Compra","Investimento"];
-const CATS={Despesa:["Fornecedor / insumos","Entregadores","Terceirizados","Aluguel","Energia / água / internet","Folha / pessoal","Impostos e taxas","Serviços","Tarifas bancárias","Outras"],
+const CATS={Despesa:["Fornecedor / insumos","Água","Luz / energia","Gás","Internet / telefone","Aluguel","Condomínio","IPTU","Entregadores","Terceirizados","Folha / pessoal","Impostos e taxas","Manutenção","Serviços","Tarifas bancárias","Outras"],
  Compra:["Mercadorias","Material de consumo","Outras"],
  Investimento:["Equipamentos","Obras","Instalações","Móveis","Outros"]};
 const IC={
@@ -954,8 +954,8 @@ opts($("#fTipo"),TIPOS.map(t=>[t,t]),"Todos os tipos");
 opts($("#cTipo"),TIPOS.map(t=>[t,t]));
 opts($("#cForma"),Object.entries(FORMAS));
 opts($("#cConta"),[...BANCOS.map(b=>[b.id,b.nome]),["outra","Outra conta da empresa"]]);
-const setCats=()=>opts($("#cCat"),CATS[$("#cTipo").value].map(c=>[c,c]));
-$("#cTipo").addEventListener("change",setCats);
+const setCats=(atual)=>{const l=[...CATS[$("#cTipo").value]];if(typeof atual==="string"&&atual&&!l.includes(atual))l.push(atual);opts($("#cCat"),l.map(c=>[c,c]))};
+$("#cTipo").addEventListener("change",()=>setCats());
 opts($("#cNfTipo"),[["NF-e","NF-e (produto)"],["NFS-e","NFS-e (serviço)"],["NFC-e","NFC-e (cupom)"],["Cupom / outro","Cupom / outro"]]);
 opts($("#cNfMot"),["Entregador autônomo","Terceirizado sem nota","Aluguel de pessoa física","Fornecedor não emitiu","Despesa sem documento fiscal (tarifa, imposto)","Outro"].map(x=>[x,x]));
 function togNf(){const s=$("#cNf").value;$("#boxNfCom").hidden=s!=="com";$("#boxNfSem").hidden=s!=="sem"}
@@ -993,7 +993,7 @@ function optsCc(sel){const l=[...centros];if(sel&&!l.includes(sel))l.push(sel);$
 function aplicarMemo(){
  if(editId)return;const m=memoria(docLimpo($("#cDoc").value),$("#cFav").value);
  if(!m){$("#cMemo").hidden=true;return}
- if(m.tipo){$("#cTipo").value=m.tipo;setCats()}if(m.cat)$("#cCat").value=m.cat;if(m.cc){optsCc(m.cc)}
+ if(m.tipo){$("#cTipo").value=m.tipo;setCats(m.cat)}if(m.cat)$("#cCat").value=m.cat;if(m.cc){optsCc(m.cc)}
  $("#cMemo").hidden=false;$("#cMemo").textContent=`Categoria${m.cc?" e centro de custo":""} iguais ao último lançamento deste fornecedor.`;
 }
 function abrir(id,base){
@@ -1007,7 +1007,7 @@ function abrir(id,base){
  $("#cFav").value=c.fav||"";$("#cDesc").value=c.desc||"";$("#cDoc").value=c.favDoc?fmtDoc(c.favDoc):"";docSt();
  $("#cNf").value=nfSt(c);$("#cNfTipo").value=c.nfTipo||"NF-e";$("#cNfNum").value=c.nfNum||"";$("#cNfData").value=c.nfData||"";$("#cNfValor").value=c.nfValor?String(c.nfValor).replace(".",","):"";$("#cNfChave").value=c.nfChave||"";$("#cNfMot").value=c.nfMotivo||SEM_MOT[0];$("#cNfArq").value="";
  $("#cNfSt").textContent=c.nfArq?"Nota anexada: "+(c.nfArqNome||"arquivo")+" (escolha outro para trocar)":"Ao escolher o arquivo, o app preenche os campos.";togNf();
- $("#cTipo").value=c.tipo||"Despesa";setCats();if(c.cat)$("#cCat").value=c.cat;
+ $("#cTipo").value=c.tipo||"Despesa";setCats(c.cat);if(c.cat)$("#cCat").value=c.cat;
  $("#cComp").value=c.comp||compDe(c)||"";optsCc(c.cc||"");$("#cMemo").hidden=!(c.memo&&!id);if(c.memo&&!id)$("#cMemo").textContent="Categoria e centro de custo vieram do último lançamento deste fornecedor. Confira.";
  $("#cPes").checked=!!c.pessoal;togPes();togSit();
  $("#cConta").value=c.conta||"itau";$("#cContaP").value=c.contaP||"";$("#cOrig").value=c.origem||"";$("#cOrigObs").value=c.origObs||"";

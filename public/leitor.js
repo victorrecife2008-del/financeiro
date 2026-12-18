@@ -86,12 +86,18 @@
     return mes >= 1 && mes <= 12 && ano > 2000 && ano < 2100 ? `${ano}-${String(mes).padStart(2, "0")}` : "";
   }
   function categoria(n) {
-    if (/energia|neoenergia|celpe|coelba|enel|equatorial|cosern|agua|compesa|saneamento|internet|claro|vivo|\btim\b|\boi\b|telefon/.test(n)) return "Energia / água / internet";
+    if (/compesa|saneamento|\bagua\b|abastecimento de agua|esgoto|casal\b|embasa|cagece|caern|sabesp/.test(n)) return "Água";
+    if (/neoenergia|celpe|coelba|cosern|enel|equatorial|cemig|energisa|energia eletrica|conta de luz|\bkwh\b/.test(n)) return "Luz / energia";
+    if (/copergas|\bgas\b|glp|ultragaz|liquigas|supergasbras|nacional gas|botijao/.test(n)) return "Gás";
+    if (/internet|claro|vivo|\btim\b|\boi\b|telefon|fibra|banda larga|net servicos|brisanet/.test(n)) return "Internet / telefone";
+    if (/condominio/.test(n)) return "Condomínio";
+    if (/\biptu\b/.test(n)) return "IPTU";
     if (/aluguel|imobiliaria|locacao/.test(n)) return "Aluguel";
     if (/\bdas\b|darf|simples nacional|receita federal|\bgps\b|fgts|icms|\biss\b|prefeitura|tribut|imposto|sefaz|gnre/.test(n)) return "Impostos e taxas";
     if (/tarifa|pacote de servicos|cesta de servicos|anuidade/.test(n)) return "Tarifas bancárias";
     if (/entrega|entregador|motoboy|lalamove|loggi|flash/.test(n)) return "Entregadores";
     if (/folha|salario|pro-labore|ferias|rescisao|13o/.test(n)) return "Folha / pessoal";
+    if (/manutencao|conserto|reparo|refrigeracao|eletricista|encanador|assistencia tecnica/.test(n)) return "Manutenção";
     if (/contabil|consultoria|honorario|servico/.test(n)) return "Serviços";
     return "Fornecedor / insumos";
   }
