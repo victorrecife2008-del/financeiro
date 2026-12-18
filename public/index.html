@@ -2,12 +2,16 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Financeiro">
 <title>Financeiro</title>
 <meta name="theme-color" content="#0b1022">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-180.png">
 <script src="supabase-config.js"></script>
 <script>window.claude={use:n=>(window.__firebaseApi||new Promise(r=>{const t=setInterval(()=>{if(window.__firebaseApi){clearInterval(t);r(window.__firebaseApi)}},50)})).then(a=>a[n]||null)};</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -89,6 +93,14 @@ table.dre tr.dsep td{padding:14px 12px 6px;font-size:12px;font-weight:600;color:
 .dre-wrap{overflow-x:auto;max-width:100%}
 @media (max-width:700px){table.dre .old{display:none}table.dre{font-size:13px}table.dre td,table.dre th{padding:9px 6px}table.dre td.p{width:auto;font-size:11px}table.dre th:first-child{font-size:0}table.dre th:first-child::after{content:"Linha";font-size:12px}table.dre td:first-child{min-width:0}.dre-kpis{grid-template-columns:1fr 1fr}.dre-k b{font-size:18px}}
 table.dre td.neg{color:var(--warn)}
+
+.dlgInst{max-width:420px;width:calc(100% - 24px);border:0;border-radius:18px;padding:20px;background:var(--card);color:var(--ink)}
+.dlgInst::backdrop{background:#0008}
+.dlgInst h3{margin:0 0 12px}.dlgInst h4{margin:14px 0 6px;font-size:15px}
+.dlgInst ol{margin:0 0 12px;padding-left:20px;display:grid;gap:6px;font-size:14px}
+.dlgInst .btn{width:100%;justify-content:center;margin-top:6px}
+.dlgInst #instAnd+#instIos{border-top:1px solid var(--line);margin-top:14px}
+body.app [data-instalar]{display:none!important}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
@@ -603,6 +615,29 @@ fieldset{border:1px solid var(--line);border-radius:10px;padding:12px;margin:0;d
 <input type="file" id="auto" accept="application/pdf,image/*" multiple style="position:fixed;left:-9999px;width:1px;height:1px;opacity:0" tabindex="-1" aria-hidden="true">
 <div id="toast" role="status"><span id="toastTx"></span><button id="toastX">Fechar</button></div>
 
+<dialog id="dlgInst" class="dlgInst" aria-labelledby="instTit">
+  <h3 id="instTit">Instalar o Financeiro</h3>
+  <div id="instAnd">
+    <h4>📱 Android</h4>
+    <ol>
+      <li>Toque em <b>Baixar o app (APK)</b>.</li>
+      <li>Abra o arquivo <b>Financeiro.apk</b> baixado. Se o celular pedir, permita instalar apps desta fonte.</li>
+      <li>O ícone <b>Financeiro</b> aparece na tela inicial.</li>
+    </ol>
+    <a class="btn pri" href="https://github.com/victorrecife2008-del/financeiro/releases/download/apk/Financeiro.apk" rel="noopener">Baixar o app (APK)</a>
+    <button type="button" class="btn" data-instalar-pwa hidden>Instalar direto pelo Chrome</button>
+  </div>
+  <div id="instIos">
+    <h4>🍎 iPhone / iPad</h4>
+    <ol>
+      <li>Abra este endereço no <b>Safari</b>.</li>
+      <li>Toque em <b>Compartilhar</b> <span aria-hidden="true">(□↑)</span>.</li>
+      <li>Escolha <b>Adicionar à Tela de Início</b> e toque em <b>Adicionar</b>.</li>
+    </ol>
+    <p class="small mut">Ele abre em tela cheia, como um app, e se atualiza sozinho.</p>
+  </div>
+  <div class="fim"><button type="button" class="btn" id="instFechar">Fechar</button></div>
+</dialog>
 <dialog id="dlgSenha">
 <form id="frmSenha" novalidate>
   <h3>Trocar minha senha</h3>
@@ -1981,9 +2016,15 @@ window.__fin={get fech(){return fech},get vinc(){return vinc},lojasVendas:()=>lo
 </script>
 <script>
 let pedidoInst=null;
-addEventListener("beforeinstallprompt",e=>{e.preventDefault();pedidoInst=e;document.querySelectorAll("[data-instalar]").forEach(b=>b.hidden=false)});
-addEventListener("appinstalled",()=>document.querySelectorAll("[data-instalar]").forEach(b=>b.hidden=true));
-document.addEventListener("click",async e=>{if(!e.target.closest("[data-instalar]")||!pedidoInst)return;pedidoInst.prompt();await pedidoInst.userChoice;pedidoInst=null;document.querySelectorAll("[data-instalar]").forEach(b=>b.hidden=true)});
+const ehApp=matchMedia("(display-mode: standalone)").matches||navigator.standalone||document.referrer.startsWith("android-app://");
+if(ehApp)document.body.classList.add("app");else document.querySelectorAll("[data-instalar]").forEach(b=>b.hidden=false);
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();pedidoInst=e;document.querySelectorAll("[data-instalar-pwa]").forEach(b=>b.hidden=false)});
+addEventListener("appinstalled",()=>{document.body.classList.add("app");try{$("#dlgInst").close()}catch(e){}});
+document.addEventListener("click",async e=>{
+ if(e.target.closest("[data-instalar]")){const ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1),and=/android/i.test(navigator.userAgent);
+  $("#instAnd").hidden=ios;$("#instIos").hidden=and;$("#dlgInst").showModal();return}
+ if(e.target.closest("[data-instalar-pwa]")&&pedidoInst){pedidoInst.prompt();await pedidoInst.userChoice;pedidoInst=null;document.querySelectorAll("[data-instalar-pwa]").forEach(b=>b.hidden=true)}});
+document.getElementById("instFechar").addEventListener("click",()=>$("#dlgInst").close());
 if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
 </script>
 <script src="leitor.js"></script>
