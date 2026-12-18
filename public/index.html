@@ -109,6 +109,10 @@ aside .sec{font-size:12px;color:#7f88a6;padding:16px 12px 6px}
 
 <style>
 .view{display:none}.view.on{display:block}
+.fcDlg{width:min(980px,96vw);max-height:92vh;padding:0;border:0;border-radius:14px;background:transparent;overflow:auto}.fcDlg::backdrop{background:rgba(15,23,42,.55)}
+.fcDlg #fcCard{margin:0}.fcX{display:none;margin-left:auto}.fcDlg .fcX{display:inline-flex}
+#v-fechamento.multi #fcCardHome{display:none}
+@media(max-width:600px){.fcDlg{width:100vw;max-height:94vh}.fcDlg #fcSub{display:none}.fcDlg #fcTit{font-size:15px}#tFc .fcSubL td:first-child{padding-left:6px;font-size:11px;white-space:nowrap}#tFc .fcSubL input{width:78px}#tFc td:last-child{white-space:nowrap;font-size:12px}#tFc td:first-child{max-width:96px}}
 .fcDiaHead{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:2px 0 10px}.fcDiaHead h2{margin:0;font-size:17px}
 .fcGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:10px;margin-bottom:16px}
 .fcCx{background:var(--card,#fff);border:1px solid var(--line,#e5e7eb);border-top:4px solid #94a3b8;border-radius:12px;padding:12px 14px;cursor:pointer;display:flex;flex-direction:column;gap:8px;transition:box-shadow .15s,transform .15s}
@@ -274,8 +278,8 @@ details summary{cursor:pointer;padding:10px 16px;font-size:13px;color:var(--mut)
       <div class="fcDiaHead"><h2 id="fcDiaTit">Caixas do dia</h2><span id="fcDiaRes" class="small mut"></span></div>
       <div class="fcGrid" id="fcGrid"></div>
     </div>
-    <div class="card">
-      <div class="ph"><h2 id="fcTit">Fechamento de Frente de Caixa</h2><span class="small mut" id="fcSub"></span></div>
+    <div id="fcCardHome"><div class="card" id="fcCard">
+      <div class="ph"><h2 id="fcTit">Fechamento de Frente de Caixa</h2><span class="small mut" id="fcSub"></span><button type="button" class="btn sm fcX" id="fcFecharDlg" aria-label="Fechar">✕</button></div>
       <div class="pb">
         <p class="small mut" id="fcAviso" style="margin-top:0"></p>
         <div class="scroll"><table class="tb" id="tFc"><thead><tr><th>Forma pgto.</th><th class="num fcEsp">Esperado</th><th class="num">Em caixa</th><th class="num fcEsp">Saldo</th></tr></thead><tbody></tbody></table></div>
@@ -284,6 +288,7 @@ details summary{cursor:pointer;padding:10px 16px;font-size:13px;color:var(--mut)
         <p class="erro" id="fcErro"></p>
         <div class="fim" style="justify-content:flex-end;gap:8px;display:flex;flex-wrap:wrap"><button type="button" class="btn" id="fcReabrir" hidden>Reabrir</button><button type="button" class="btn" id="fcImprimir" hidden>Imprimir</button><button type="button" class="btn pri" id="fcFechar" hidden>Imprimir e fechar caixa</button><button type="button" class="btn pri" id="fcEnviar">Enviar fechamento</button><button type="button" class="btn pri" id="fcAprovar" hidden>Conferir e aprovar</button></div>
       </div>
+    </div>
     </div>
     <div class="card" style="margin-top:14px">
       <div class="ph"><h2>Últimos fechamentos</h2><span class="small mut">31 dias</span></div>
@@ -495,6 +500,8 @@ fieldset{border:1px solid var(--line);border-radius:10px;padding:12px;margin:0;d
 </form>
 </dialog>
 
+<dialog id="dlgFc" class="fcDlg" aria-labelledby="fcTit"></dialog>
+
 <dialog id="dlgIf" style="max-width:760px;width:96vw">
 <form method="dialog" onsubmit="return false">
   <h3>Importar iFood para a conferência de caixa</h3>
@@ -702,7 +709,7 @@ function renderFech(){
  const trav=f&&(f.status==="aprovado"||f.status==="fechado"),dis=trav||!podeEd?"disabled":"";
  const nomeL=(lj.find(x=>x[0]===fcLoja)||[,""])[1];
  $("#fcDia").value=fcDia;$("#fcSt").innerHTML=fcChip(f);
- $("#fcTit").textContent="Fechamento de Frente de Caixa"+(nomeL?" · "+nomeL:"");
+ $("#fcTit").textContent="Fechamento de Frente de Caixa"+(nomeL?" · "+nomeL:"")+" · "+dBR(fcDia);
  $("#fcSub").textContent=f?`Fechamento enviado por ${f.por||"—"} em ${f.quando||"—"}${f.aprovadoPor?` · conferido por ${f.aprovadoPor} em ${f.aprovadoEm}`:""}${f.fechadoPor?` · fechado em ${f.fechadoEm}`:""}`:"";
  $("#fcAviso").textContent=!verVendas?"Informe o que está em caixa. O valor esperado aparece para quem confere.":esp.n?"Esperado = vendas do dia na Saipos. No dinheiro também entram abertura, retiradas, reforços e transferências.":"Ainda não há vendas da Saipos neste dia. Atualize ou importe na aba Vendas para comparar.";
  const ativo=document.activeElement&&document.activeElement.closest&&document.activeElement.closest("#tFc,#fcObs,#fcObsConf");
@@ -730,7 +737,7 @@ function renderFech(){
  $("#fcFechar").hidden=!(admin&&f&&f.status==="aprovado");$("#fcImprimir").hidden=!(f&&trav);
  $("#fcObsConfBox").hidden=!(admin||f?.obsConf);
  // painel do dia: todas as lojas lado a lado
- {const L=lj.length?lj:[];$("#fcDiaBox").hidden=L.length<2;
+ {const L=lj.length?lj:[];$("#fcDiaBox").hidden=L.length<2;document.getElementById("v-fechamento").classList.toggle("multi",L.length>1);
   if(L.length>1){let tE=0,tC=0,tS=0,nOk=0;
    const ab={din:"Dinheiro",cred:"Crédito",deb:"Débito",sem:"Não cadastr.",onl:"Online",pix:"Pix",vale:"Vale",vpar:"Voucher parc."};
    $("#fcGrid").innerHTML=L.map(([lid,ln])=>{const fx=fech["caixa-"+lid+"-"+fcDia],e=fcEspX(fcEsperadoL(fcDia,lid),fx?.mov),c=fx?fcTot(fx):0,sd=fx?r2c(c-fcEspInf(fx,e)):null;
@@ -763,9 +770,14 @@ function fcCalc(){
  FC_F.forEach(([k])=>{const td=document.querySelector(`[data-dif="${k}"]`);if(td)td.innerHTML=c[k]==null?"—":fcSaldo(r2c(c[k]-e[k]))});
  const tc=fcTot(c);$("#fcTotE").textContent=brl(e.tot);$("#fcTotC").textContent=brl(tc);$("#fcTotD").innerHTML=Object.values(c).some(v=>v!=null)?fcSaldo(r2c(tc-fcEspInf(c,e))):"—"}
 document.addEventListener("input",e=>{if(e.target.matches("[data-fc],[data-fx],#fcObs,#fcObsConf")){fcEditado=true;fcCalc()}});
-document.addEventListener("click",e=>{const b=e.target.closest("[data-fcabrir]");if(b){const x=fech[b.dataset.fcabrir];if(x){fcLoja=x.loja||"";fcDia=x.data;fcEditado=false;renderFech();document.getElementById("fcDia").scrollIntoView({behavior:"smooth",block:"start"})}}});
-document.addEventListener("click",e=>{const tr=e.target.closest("[data-fcdia]");if(tr){fcDia=tr.dataset.fcdia;fcEditado=false;renderFech();scrollTo({top:0,behavior:"smooth"})}});
-document.addEventListener("click",e=>{const c=e.target.closest("[data-fcloja]");if(c){fcLoja=c.dataset.fcloja;fcEditado=false;renderFech();document.getElementById("tFc")?.closest(".card")?.scrollIntoView({behavior:"smooth",block:"start"})}});
+document.addEventListener("click",e=>{const b=e.target.closest("[data-fcabrir]");if(b){const x=fech[b.dataset.fcabrir];if(x){fcLoja=x.loja||"";fcDia=x.data;fcEditado=false;renderFech();if(document.getElementById("v-fechamento").classList.contains("multi"))abrirFc();else document.getElementById("fcCard").scrollIntoView({behavior:"smooth",block:"start"})}}});
+document.addEventListener("click",e=>{const tr=e.target.closest("[data-fcdia]");if(tr){fcDia=tr.dataset.fcdia;fcEditado=false;renderFech();if(document.getElementById("v-fechamento").classList.contains("multi"))abrirFc();else scrollTo({top:0,behavior:"smooth"})}});
+function abrirFc(){const d=document.getElementById("dlgFc"),c=document.getElementById("fcCard");if(!d||!c)return;if(c.parentNode!==d)d.appendChild(c);if(!d.open)d.showModal();d.scrollTop=0}
+function fecharFc(){const d=document.getElementById("dlgFc");if(d?.open)d.close()}
+document.getElementById("dlgFc")?.addEventListener("close",()=>{document.getElementById("fcCardHome")?.appendChild(document.getElementById("fcCard"))});
+document.getElementById("dlgFc")?.addEventListener("click",e=>{if(e.target.id==="dlgFc")fecharFc()});
+document.getElementById("fcFecharDlg")?.addEventListener("click",fecharFc);
+document.addEventListener("click",e=>{const c=e.target.closest("[data-fcloja]");if(c){fcLoja=c.dataset.fcloja;fcEditado=false;renderFech();abrirFc()}});
 document.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches?.("[data-fcloja]")){e.preventDefault();e.target.click()}});
 document.getElementById("fcLoja")?.addEventListener("change",e=>{fcLoja=e.target.value;fcEditado=false;renderFech()});
 document.getElementById("fcDia")?.addEventListener("change",e=>{fcDia=e.target.value||hoje();fcEditado=false;renderFech()});
