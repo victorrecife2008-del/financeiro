@@ -85,21 +85,42 @@
     let ano = +m[2]; if (ano < 100) ano += 2000;
     return mes >= 1 && mes <= 12 && ano > 2000 && ano < 2100 ? `${ano}-${String(mes).padStart(2, "0")}` : "";
   }
+  // nomes iguais às "Categorias financeiras" da Saipos (Grupo › Subcategoria)
   function categoria(n) {
-    if (/compesa|saneamento|\bagua\b|abastecimento de agua|esgoto|casal\b|embasa|cagece|caern|sabesp/.test(n)) return "Água";
-    if (/neoenergia|celpe|coelba|cosern|enel|equatorial|cemig|energisa|energia eletrica|conta de luz|\bkwh\b/.test(n)) return "Luz / energia";
-    if (/copergas|\bgas\b|glp|ultragaz|liquigas|supergasbras|nacional gas|botijao/.test(n)) return "Gás";
-    if (/internet|claro|vivo|\btim\b|\boi\b|telefon|fibra|banda larga|net servicos|brisanet/.test(n)) return "Internet / telefone";
-    if (/condominio/.test(n)) return "Condomínio";
-    if (/\biptu\b/.test(n)) return "IPTU";
-    if (/aluguel|imobiliaria|locacao/.test(n)) return "Aluguel";
-    if (/\bdas\b|darf|simples nacional|receita federal|\bgps\b|fgts|icms|\biss\b|prefeitura|tribut|imposto|sefaz|gnre/.test(n)) return "Impostos e taxas";
-    if (/tarifa|pacote de servicos|cesta de servicos|anuidade/.test(n)) return "Tarifas bancárias";
-    if (/entrega|entregador|motoboy|lalamove|loggi|flash/.test(n)) return "Entregadores";
-    if (/folha|salario|pro-labore|ferias|rescisao|13o/.test(n)) return "Folha / pessoal";
-    if (/manutencao|conserto|reparo|refrigeracao|eletricista|encanador|assistencia tecnica/.test(n)) return "Manutenção";
-    if (/contabil|consultoria|honorario|servico/.test(n)) return "Serviços";
-    return "Fornecedor / insumos";
+    const A = "Despesas Administrativas › ", P = "Despesas com o Pessoal › ", I = "Impostos Gerais › ", G = "Despesas Gerais e Operacionais › ";
+    if (/compesa|saneamento|\bagua\b|abastecimento de agua|esgoto|embasa|cagece|caern|sabesp/.test(n)) return A + "Água";
+    if (/neoenergia|celpe|coelba|cosern|enel|equatorial|cemig|energisa|energia eletrica|conta de luz|\bkwh\b/.test(n)) return A + "Luz";
+    if (/copergas|\bgas\b|glp|ultragaz|liquigas|supergasbras|botijao/.test(n)) return "Outras Despesas Gerais › Gás Natural / GLP";
+    if (/telefon|celular|linha movel/.test(n)) return A + "Telefone";
+    if (/internet|claro|vivo|\btim\b|\boi\b|fibra|banda larga|brisanet/.test(n)) return A + "Internet";
+    if (/saipos/.test(n)) return A + "Sistema Saipos";
+    if (/anota\.?ai/.test(n)) return A + "Mensalidade Anotai";
+    if (/emitte/.test(n)) return A + "SISTEMA FISCA EMITTE";
+    if (/ponto ?mais/.test(n)) return A + "APP Ponto Mais";
+    if (/contabil|contador|honorario/.test(n)) return A + "Contador";
+    if (/plano de saude|hapvida|unimed|amil|bradesco saude/.test(n)) return A + "Plano de Saúde";
+    if (/seguro|seguradora|porto seguro/.test(n)) return A + "SEGURO EMPRESARIAL";
+    if (/vigilancia|monitoramento|alarme|seguranca/.test(n)) return A + "Segurança";
+    if (/aluguel|imobiliaria|locacao|condominio/.test(n)) return A + "Alugueis";
+    if (/\biptu\b|\biss\b|prefeitura|taxa de licenca/.test(n)) return I + "Impostos Municipais";
+    if (/icms|sefaz|gnre|\bdae\b/.test(n)) return I + "Impostos Estaduais";
+    if (/\bdas\b|darf|simples nacional|receita federal|pis|cofins|irpj|csll/.test(n)) return I + "Impostos Federais";
+    if (/fgts/.test(n)) return P + "FGTS";
+    if (/\binss\b|\bgps\b/.test(n)) return P + "INSS";
+    if (/ferias/.test(n)) return P + "Ferias";
+    if (/rescisao/.test(n)) return P + "Rescisão";
+    if (/vale transporte/.test(n)) return P + "Vale Transporte";
+    if (/folha|salario/.test(n)) return P + "Salario de Funcionários";
+    if (/tarifa|pacote de servicos|cesta de servicos|anuidade/.test(n)) return "Despesas Financeiras › Despesas Bancarias";
+    if (/ifood/.test(n)) return "TAXA IFOOD";
+    if (/motoboy|entregador|lalamove|loggi/.test(n)) return "Motoboy";
+    if (/dedetiz|controle de pragas/.test(n)) return G + "Dedetização";
+    if (/manutencao|conserto|reparo|refrigeracao|eletricista|encanador|assistencia tecnica/.test(n)) return G + "Manutenção";
+    if (/marketing|publicidade|agencia|anuncio|impulsionamento/.test(n)) return "Despesas Comerciais / Vendas › Marketing";
+    if (/ceasa/.test(n)) return "Compra de Mercadorias e Insumos › CEASA";
+    if (/embalage|descartave/.test(n)) return "Descartaveis";
+    if (/limpeza/.test(n)) return "Matérias de Limpeza";
+    return "Fornecedores";
   }
 
   // ---- boleto: valor e vencimento saem da própria linha digitável ----

@@ -117,3 +117,9 @@ Aba **Conferência de caixa** (Visão geral). Um fechamento por dia:
 - **Centro de custo**: lista cadastrada por um administrador em **Usuários › Centros de custo** (um por linha). Regra no banco: `supabase/cadastros.sql`.
 - **Memória por fornecedor**: ao lançar (por PDF ou à mão), se o mesmo CNPJ/CPF — ou o mesmo nome — já tiver uma despesa revisada, o app repete tipo, categoria e centro de custo da última vez e avisa no formulário.
 - **Painel › Por centro de custo**: soma das despesas pela competência do mês. A exportação traz as colunas Competência e Centro de custo.
+
+## Categorias = plano de contas da Saipos
+
+As categorias de despesa são as mesmas "Categorias financeiras" da Saipos (Financeiro › Categorias financeiras), no formato **Grupo › Subcategoria** — ex.: *Despesas Administrativas › Luz*, *Impostos Gerais › Impostos Municipais*. No lançamento aparecem agrupadas. O Painel soma "Pago por categoria" pelo grupo.
+Ao ler um PDF, o app já escolhe a subcategoria pelo favorecido (Neoenergia → Luz, Compesa → Água, Copergás → Gás Natural / GLP, Claro → Internet, Saipos → Sistema Saipos, DAS → Impostos Federais, IPTU → Impostos Municipais…). Se não reconhecer, usa *Fornecedores*. A memória por fornecedor continua valendo.
+Um administrador pode ajustar a lista em **Usuários › Categorias (plano de contas)** ou voltar ao padrão da Saipos.
