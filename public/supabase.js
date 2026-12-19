@@ -87,11 +87,12 @@ window.__baixar = async id => {
 document.addEventListener("click", async e => {
   const a = e.target.closest('a[href^="#arq:"]'); if (!a) return;
   e.preventDefault(); e.stopPropagation();
-  const caminho = decodeURIComponent(a.getAttribute("href").slice(5));
+  const pag = +(a.dataset.pag || 0), caminho = decodeURIComponent(a.getAttribute("href").slice(5));
   const janela = window.open("", "_blank");
   const { data, error } = await sb.storage.from("arquivos").createSignedUrl(caminho, 600);
   if (error || !data) { if (janela) janela.close(); alertar("Não foi possível abrir o arquivo."); return; }
-  if (janela) janela.location.href = data.signedUrl; else location.href = data.signedUrl;
+  const alvo = data.signedUrl + (pag ? "#page=" + pag : "");
+  if (janela) janela.location.href = alvo; else location.href = alvo;
 }, true);
 function alertar(t) { const el = $("#toastTx"); if (el) { el.textContent = t; $("#toast").style.display = "flex"; } }
 

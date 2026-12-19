@@ -859,6 +859,9 @@ body{-webkit-tap-highlight-color:transparent}
 .rp-abas{margin-bottom:12px}.rp-abas button{padding:8px 14px;font-size:14px}
 .cf-ok,.rp-k .cf-ok{color:var(--ok)!important;font-weight:700}.cf-x,.rp-k .cf-x{color:var(--warn)!important;font-weight:700}
 #tCf th,#tCf td,#tCfDiv th,#tCfDiv td{white-space:nowrap}
+
+.fila .lote{display:block!important;background:var(--soft);border-radius:10px;padding:10px 12px;font-size:13.5px;margin-bottom:6px}
+.fila .lote .ok{color:var(--ok);font-weight:600}.fila .lote .er{color:var(--warn);font-weight:600}
 </style>
 
 <dialog id="dlg">
@@ -1242,7 +1245,7 @@ function renderLanc(cs){
    <td>${conta}</td>
    <td>${chipVenc(c)}<div class="chips">${chipNf(c)}</div></td>
    <td class="num">${brl(c.valor)}</td>
-   <td><div class="acts">${c.arq?`<a class="btn sm" href="${url(c.arq)}" target="_blank" rel="noopener">Arquivo</a>`:""}${c.auto&&!c.revisado?`<button class="btn sm pri" data-ok="${esc(c.id)}">Confirmar</button>`:""}${c.situacao==="apagar"?`<button class="btn sm" data-pg="${esc(c.id)}">Marcar pago</button>`:""}<button class="btn sm" data-ed="${esc(c.id)}">Editar</button><button class="btn sm" data-del="${esc(c.id)}">Excluir</button></div></td></tr>`}).join("");
+   <td><div class="acts">${c.arq?`<a class="btn sm" href="${url(c.arq)}"${c.arqPag?` data-pag="${+c.arqPag}"`:""} target="_blank" rel="noopener">Arquivo${c.arqPag?" (pág. "+(+c.arqPag)+")":""}</a>`:""}${c.auto&&!c.revisado?`<button class="btn sm pri" data-ok="${esc(c.id)}">Confirmar</button>`:""}${c.situacao==="apagar"?`<button class="btn sm" data-pg="${esc(c.id)}">Marcar pago</button>`:""}<button class="btn sm" data-ed="${esc(c.id)}">Editar</button><button class="btn sm" data-del="${esc(c.id)}">Excluir</button></div></td></tr>`}).join("");
  $("#lVazio").innerHTML=v.length?"":`<div class="vazio">${cs.length?"Nada com esses filtros.":"Nenhuma despesa em "+esc(nomeMes(ym))+". Envie um comprovante ou lance à mão."}</div>`;
  $("#total").innerHTML=v.length?`<span>${v.length} lançamento(s)</span><span>${brl(soma(v))}</span>`:"";
 }
@@ -1324,32 +1327,65 @@ function montar(r,arq,nome){
  doc.dup=Object.values(comp).some(c=>+c.valor===doc.valor&&dataRef(c)===dataRef(doc)&&k(c.fav)===k(doc.fav));
  return doc;
 }
+// Envio em lote: vários arquivos de uma vez e PDFs com vários comprovantes (um por página).
+// Nada para o lote: o que não der para ler vira uma despesa "para revisar" com o arquivo anexado.
+const PARECE_COMPROV=/(comprovante|pix|transfer|ted\b|doc\b|boleto|pagamento|pago|autentica|valor)/i;
+async function dividirPdf(f){
+ try{const {pdf,out}=await paginas(f,60);
+  if(pdf.numPages<2)return null;
+  const boas=out.map((t,i)=>({t,i})).filter(({t})=>t.replace(/\s/g,"").length>=60&&/R\$\s*\d|\d+,\d{2}/.test(t)&&PARECE_COMPROV.test(t));
+  // só divide quando quase todas as páginas parecem comprovantes independentes
+  if(boas.length<2||boas.length<out.length*0.7)return null;
+  return boas.map(({t,i})=>({pag:i+1,texto:t.slice(0,12000),total:pdf.numPages}));
+ }catch(e){return null}
+}
 async function processar(files){
  if(precisaDb())return;
  if(!assets){toast("Só editores do app podem enviar arquivos.");return}
  if(view!=="painel")location.hash="painel";
- let ultimo=null;
+ const fila=$("#fila"),res={ok:0,rev:0,dup:0,erro:0,n:0};let ultimo=null;
+ const cab=document.createElement("div");cab.className="lote";fila.prepend(cab);
+ const atualizarCab=(fim)=>{cab.innerHTML=`<b>${fim?"Lote concluído":"Lendo lote…"}</b> ${res.ok+res.rev+res.erro} de ${res.n||files.length} · <span class="ok">${res.ok} lançada(s)</span>${res.dup?` · ${res.dup} possível(is) duplicada(s)`:""}${res.rev?` · <span class="er">${res.rev} para preencher</span>`:""}${res.erro?` · <span class="er">${res.erro} não enviado(s)</span>`:""}${fim&&(res.ok||res.rev)?` · <a href="#lancamentos" data-lote-rev>Revisar</a>`:""}`};
+ atualizarCab(false);
+ // 1) envia cada arquivo e descobre se é um PDF com vários comprovantes
+ const itens=[];
  for(const f of files){
-  const row=document.createElement("div");row.innerHTML=`<span class="nm"></span><span class="st">Enviando…</span>`;row.querySelector(".nm").textContent=f.name;
-  $("#fila").prepend(row);const st=row.querySelector(".st");
-  let up;
-  try{up=await assets.upload(f)}catch(e){st.textContent="Erro ao enviar: "+(e.message||e.code||e);st.className="st er";continue}
-  if(!sample){st.textContent="Arquivo salvo. Leitura automática indisponível: preencha à mão.";st.className="st er";abrir(null,{arq:up.id,arqNome:f.name});break}
+  const row=document.createElement("div");row.innerHTML=`<span class="nm"></span><span class="st">Enviando…</span>`;row.querySelector(".nm").textContent=f.name;cab.after(row);const st=row.querySelector(".st");
+  let up;try{up=await assets.upload(f)}catch(e){st.textContent="Erro ao enviar: "+(e.message||e.code||e);st.className="st er";res.erro++;res.n++;atualizarCab(false);continue}
+  const pdf=f.type==="application/pdf"||/\.pdf$/i.test(f.name),partes=pdf&&sample?await dividirPdf(f):null;
+  if(partes){st.textContent=`PDF com ${partes.length} comprovantes (um por página)`;partes.forEach(pt=>itens.push({f,up,st:null,nome:`${f.name} · pág. ${pt.pag}`,pag:pt.pag,texto:pt.texto,row}))}
+  else itens.push({f,up,st,nome:f.name});
+  res.n=itens.length+res.erro;atualizarCab(false);
+ }
+ // 2) lê os comprovantes (3 de cada vez)
+ const ler=async it=>{
+  let st=it.st;if(!st){const r=document.createElement("div");r.innerHTML=`<span class="nm"></span><span class="st">Lendo…</span>`;r.querySelector(".nm").textContent=it.nome;it.row.after(r);st=r.querySelector(".st")}
+  if(!sample){await salvarRevisar(it,st,"leitura automática indisponível");return}
   st.textContent="Lendo o documento…";
   try{
-   const r=await extrair(f);if(!r||typeof r!=="object")throw new Error("resposta vazia");
-   const doc=montar(r,up.id,f.name);
+   const r=it.texto!=null?await sample.json(PROMPT+"\n\nTexto do documento:\n<<<\n"+it.texto+"\n>>>",{modelTier:"quick"}):await extrair(it.f);
+   if(!r||typeof r!=="object"||!(parseFloat(String(r.valor).replace(",","."))>0))throw new Error("sem valor");
+   const doc=montar(r,it.up.id,it.nome);if(it.pag)doc.arqPag=it.pag;
    await db.doc("comprovantes/"+novoId()).set(doc);
-   ultimo=dataRef(doc).slice(0,7);
-   st.textContent=`✓ ${brl(doc.valor)} · ${doc.fav||doc.desc} · ${doc.situacao==="apagar"?"a pagar até "+dBR(doc.venc):"pago em "+dBR(doc.data)}${doc.dup?" · possível duplicado":""}`;st.className="st ok";
+   ultimo=dataRef(doc).slice(0,7);res.ok++;if(doc.dup)res.dup++;
+   st.textContent=`✓ ${brl(doc.valor)} · ${doc.fav||doc.desc} · ${doc.situacao==="apagar"?"a pagar até "+dBR(doc.venc):"pago em "+dBR(doc.data)}${doc.cc?" · "+doc.cc:""}${doc.dup?" · possível duplicado":""}`;st.className="st ok";
   }catch(e){
    const code=e&&e.code;if(code==="not_granted"||code==="sampling_disabled")sample=null;
-   st.textContent=(code==="rate_limited"?"Muitas leituras seguidas, tente daqui a pouco. ":"Não consegui ler. ")+"Arquivo salvo — preencha à mão.";st.className="st er";
-   abrir(null,{arq:up.id,arqNome:f.name});break;
+   await salvarRevisar(it,st,code==="rate_limited"?"muitas leituras seguidas":"não consegui ler");
   }
- }
+  atualizarCab(false);
+ };
+ const salvarRevisar=async(it,st,motivo)=>{
+  try{await db.doc("comprovantes/"+novoId()).set({forma:"outro",situacao:"pago",data:"",emissao:"",venc:"",valor:0,fav:"",favDoc:"",desc:"Preencher: "+it.nome,tipo:"Despesa",cat:CAT_PADRAO,pessoal:false,conta:"outra",contaP:"",origem:"",origObs:"",obs:"",arq:it.up.id,arqNome:it.nome,arqPag:it.pag||null,auto:true,revisado:false,lerManual:true,criado:new Date().toLocaleString("pt-BR")});
+   res.rev++;st.textContent=`Arquivo salvo (${motivo}). Ficou em Despesas › Para revisar, para preencher à mão.`;st.className="st er"}
+  catch(e){res.erro++;st.textContent="Não foi possível salvar: "+(e.message||e);st.className="st er"}
+ };
+ let k=0;await Promise.all(Array.from({length:Math.min(3,itens.length)},async()=>{while(k<itens.length)await ler(itens[k++])}));
+ atualizarCab(true);
+ toast(`Lote: ${res.ok} despesa(s) lançada(s)${res.rev?`, ${res.rev} para preencher à mão`:""}${res.dup?`, ${res.dup} possível(is) duplicada(s)`:""}. Confira em Despesas › Para revisar.`);
  if(ultimo&&ultimo!==ym)setMes(ultimo);
 }
+document.addEventListener("click",e=>{if(e.target.closest("[data-lote-rev]")){setTimeout(()=>{const f=$("#fPend");if(f){f.value="rev";f.dispatchEvent(new Event("change"))}},50)}});
 const autoIn=$("#auto"),drop=$("#drop");
 autoIn.addEventListener("change",()=>{const fs=[...autoIn.files];autoIn.value="";if(fs.length)processar(fs)});
 drop.addEventListener("dragover",e=>{e.preventDefault();drop.classList.add("on")});
@@ -2274,7 +2310,7 @@ let timer=0;
  db.collection("fechamentos").onSnapshot(s=>{fech={};s.docs.forEach(d=>fech[d.id]=d.data());render()},e=>{});
  db.collection("comprovantes").onSnapshot(s=>{comp={};s.docs.forEach(d=>comp[d.id]=d.data());ok();render()},e=>toast("Erro ao carregar despesas: "+e.message,true));
 })();
-window.__fin={get fcEditado(){return fcEditado},get fech(){return fech},get vinc(){return vinc},lojasVendas:()=>lojasVendas(),setFc:(l,d)=>{fcLoja=l;fcDia=d;fcEditado=false;renderFech()},get db(){return db},get assets(){return assets},get ent(){return ent},get ym(){return ym},setMes,toast,paginas,precisaDb,esc,brl,dBR};
+window.__fin={get comp(){return comp},get fcEditado(){return fcEditado},get fech(){return fech},get vinc(){return vinc},lojasVendas:()=>lojasVendas(),setFc:(l,d)=>{fcLoja=l;fcDia=d;fcEditado=false;renderFech()},get db(){return db},get assets(){return assets},get ent(){return ent},get ym(){return ym},setMes,toast,paginas,precisaDb,esc,brl,dBR};
 }
 </script>
 <script>
