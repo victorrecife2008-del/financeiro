@@ -309,6 +309,7 @@ body[data-view=ifood] .top :is(.mes,#novo,label[for=auto]){display:none}
         <select id="fTipo" aria-label="Tipo"></select>
         <select id="fPend" aria-label="Situação"><option value="">Todas as situações</option><option value="rev">Para revisar</option><option value="pend">Com pendência</option><option value="ap">A pagar</option><option value="pg">Pagas</option><option value="pes">Conta pessoal</option><option value="nf">Nota pendente</option></select>
       </div>
+      <div style="display:flex;justify-content:flex-end;padding:0 12px 8px"><button type="button" class="btn sm" data-zipdocs title="Baixa todos os comprovantes, boletos e notas das despesas do mês num .zip">⬇ Documentos do mês (.zip)</button></div>
       <div class="scroll"><table class="tb stack" id="tLanc"><thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th>Conta</th><th>Situação</th><th class="num">Valor</th><th></th></tr></thead><tbody></tbody></table></div>
       <div id="lVazio"></div>
       <div class="tfoot" id="total"></div>
@@ -604,6 +605,7 @@ body.ro-bancos :is(#bancos button,#bancos textarea,#conf [data-ign],#conf [data-
   <section class="view" id="v-extratos">
     <div class="bancos" id="bancos"></div>
     <div class="card exp"><p>Para o contador: copia as despesas do mês (data, favorecido, valor, vencimento, conta, origem e link do arquivo) e os extratos, para colar numa planilha.</p><button class="btn" id="copiar">Copiar lista do mês</button></div>
+    <div class="card exp"><p>Cópia de segurança: baixa num arquivo .zip todos os documentos das despesas do mês (comprovantes, boletos, notas e espelhos), com o nome de cada um pela data e favorecido.</p><button class="btn" id="zipDocs">Baixar documentos do mês (.zip)</button></div>
   </section>
   </main>
 </div>
@@ -862,6 +864,9 @@ body{-webkit-tap-highlight-color:transparent}
 
 .fila .lote{display:block!important;background:var(--soft);border-radius:10px;padding:10px 12px;font-size:13.5px;margin-bottom:6px}
 .fila .lote .ok{color:var(--ok);font-weight:600}.fila .lote .er{color:var(--warn);font-weight:600}
+
+.docsLista{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.docsLista a,.docChip{display:inline-flex;align-items:center;gap:4px;font-size:12px;padding:4px 8px;border-radius:8px;background:var(--soft);color:var(--lnk);text-decoration:none;font-weight:600;white-space:nowrap}
 </style>
 
 <dialog id="dlg">
@@ -916,6 +921,9 @@ body{-webkit-tap-highlight-color:transparent}
   </fieldset>
   <datalist id="dlContas"></datalist>
   <div class="f"><label for="cArq">Comprovante (PDF ou foto)</label><input type="file" id="cArq" accept="application/pdf,image/*"><span class="small mut" id="cArqAtual"></span></div>
+  <div class="f"><label for="cDocs">Guardar também: boleto, nota fiscal, espelho (pode escolher vários)</label>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><select id="cDocsTipo" aria-label="Tipo do documento" style="min-height:40px;border:1px solid var(--line);border-radius:10px;padding:0 8px;background:var(--card)"><option>Boleto</option><option>Nota fiscal / espelho</option><option>Contrato / orçamento</option><option>Outro</option></select><input type="file" id="cDocs" multiple accept="application/pdf,image/*,.xml,text/xml" style="flex:1;min-width:0"></div>
+    <div id="cDocsLista" class="docsLista"></div></div>
   <div class="f"><label for="cObs">Observação</label><textarea id="cObs" rows="2"></textarea></div>
   <p class="erro" id="cErro"></p>
   <div class="fim"><button type="button" class="btn" id="cancelar">Cancelar</button><button class="btn pri" type="submit" id="salvar">Salvar</button></div>
@@ -970,6 +978,13 @@ const dBR=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||"")?s.split("-").reverse().join("/"):
 const okData=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||"")?s:"";
 const nomeMes=ym=>{const[y,m]=ym.split("-").map(Number);const s=new Date(y,m-1,1).toLocaleDateString("pt-BR",{month:"long",year:"numeric"});return s[0].toUpperCase()+s.slice(1)};
 const contaNome=id=>([...BANCOS,{id:"caixa",nome:"Caixa (dinheiro)"}].find(b=>b.id===id)||{nome:id==="outra"?"Outra conta da empresa":(id||"—")}).nome;
+// ----- documentos da despesa: nenhum arquivo é substituído; o anterior fica guardado em "docs" -----
+const tipoArq=c=>c.arqTipo||(c.situacao==="apagar"?"Boleto":"Comprovante");
+function docsDe(c){const L=[];const add=(id,nome,tipo,pag)=>{if(id&&!L.some(x=>x.id===id&&(x.pag||0)===(pag||0)))L.push({id,nome:nome||"arquivo",tipo,pag})};
+ add(c.arq,c.arqNome,tipoArq(c),c.arqPag);add(c.nfArq,c.nfArqNome,"Nota fiscal");(c.docs||[]).forEach(d=>add(d.id,d.nome,d.tipo,d.pag));return L}
+function guardarAnterior(old,doc,campo){const id=old[campo];if(!id||doc[campo]===id)return;const tipo=campo==="nfArq"?"Nota fiscal (anterior)":(tipoArq(old)==="Boleto"?"Boleto":"Comprovante anterior");
+ doc.docs=[...(doc.docs||old.docs||[])];if(!doc.docs.some(d=>d.id===id))doc.docs.push({id,nome:old[campo==="nfArq"?"nfArqNome":"arqNome"]||"arquivo",tipo,pag:campo==="arq"?old.arqPag||null:null,quando:new Date().toLocaleString("pt-BR")})}
+const chipsDocs=c=>docsDe(c).map(d=>`<a class="btn sm" href="${url(d.id)}"${d.pag?` data-pag="${+d.pag}"`:""} target="_blank" rel="noopener" title="${esc(d.nome)}">${esc(d.tipo)}${d.pag?" (pág. "+(+d.pag)+")":""}</a>`).join("");
 const url=id=>!id?"":/^https:\/\//.test(id)?id:/^sb:/.test(id)?"#arq:"+encodeURIComponent(id.slice(3)):"/_blob/"+encodeURIComponent(id);
 const novoId=()=>crypto.randomUUID?crypto.randomUUID():Date.now()+"_"+Math.random().toString(36).slice(2);
 const dataRef=c=>c.data||(c.situacao==="apagar"?c.venc:"")||c.emissao||"";
@@ -1245,7 +1260,7 @@ function renderLanc(cs){
    <td>${conta}</td>
    <td>${chipVenc(c)}<div class="chips">${chipNf(c)}</div></td>
    <td class="num">${brl(c.valor)}</td>
-   <td><div class="acts">${c.arq?`<a class="btn sm" href="${url(c.arq)}"${c.arqPag?` data-pag="${+c.arqPag}"`:""} target="_blank" rel="noopener">Arquivo${c.arqPag?" (pág. "+(+c.arqPag)+")":""}</a>`:""}${c.auto&&!c.revisado?`<button class="btn sm pri" data-ok="${esc(c.id)}">Confirmar</button>`:""}${c.situacao==="apagar"?`<button class="btn sm" data-pg="${esc(c.id)}">Marcar pago</button>`:""}<button class="btn sm" data-ed="${esc(c.id)}">Editar</button><button class="btn sm" data-del="${esc(c.id)}">Excluir</button></div></td></tr>`}).join("");
+   <td><div class="acts">${chipsDocs(c)}${c.auto&&!c.revisado?`<button class="btn sm pri" data-ok="${esc(c.id)}">Confirmar</button>`:""}${c.situacao==="apagar"?`<button class="btn sm" data-pg="${esc(c.id)}">Marcar pago</button>`:""}<button class="btn sm" data-ed="${esc(c.id)}">Editar</button><button class="btn sm" data-del="${esc(c.id)}">Excluir</button></div></td></tr>`}).join("");
  $("#lVazio").innerHTML=v.length?"":`<div class="vazio">${cs.length?"Nada com esses filtros.":"Nenhuma despesa em "+esc(nomeMes(ym))+". Envie um comprovante ou lance à mão."}</div>`;
  $("#total").innerHTML=v.length?`<span>${v.length} lançamento(s)</span><span>${brl(soma(v))}</span>`:"";
 }
@@ -1253,7 +1268,7 @@ function renderLanc(cs){
 function renderAp(ap){
  ap=ap.slice().sort((a,b)=>(a.venc||"").localeCompare(b.venc||""));
  $("#tAp tbody").innerHTML=ap.map(c=>`<tr><td>${esc(dBR(c.venc))}</td><td><div class="ds">${esc(c.fav||c.desc||"Boleto")}</div><div class="sub">${esc(c.desc&&c.desc!==c.fav?c.desc:"")}</div></td><td>${esc(dBR(c.emissao))}</td><td>${chipVenc(c)}</td><td class="num">${brl(c.valor)}</td>
-  <td><div class="acts">${c.arq?`<a class="btn sm" href="${url(c.arq)}" target="_blank" rel="noopener">Boleto</a>`:""}<button class="btn sm pri" data-pg="${esc(c.id)}">Marcar pago</button><button class="btn sm" data-ed="${esc(c.id)}">Editar</button></div></td></tr>`).join("");
+  <td><div class="acts">${chipsDocs(c)}<button class="btn sm pri" data-pg="${esc(c.id)}">Marcar pago</button><button class="btn sm" data-ed="${esc(c.id)}">Editar</button></div></td></tr>`).join("");
  $("#apVazio").innerHTML=ap.length?"":`<div class="vazio">Nenhum boleto a pagar. Boletos enviados sem comprovante de pagamento aparecem aqui.</div>`;
  $("#apTot").innerHTML=ap.length?`<span>${ap.length} conta(s)</span><span>${brl(soma(ap))}</span>`:"";
 }
@@ -1487,7 +1502,8 @@ function abrir(id,base){
  $("#cPes").checked=!!c.pessoal;togPes();togSit();
  $("#cConta").value=c.conta||"itau";$("#cContaP").value=c.contaP||"";$("#cOrig").value=c.origem||"";$("#cOrigObs").value=c.origObs||"";
  $("#cObs").value=c.obs||"";$("#cArq").value="";
- $("#cArqAtual").textContent=c.arq?"Arquivo: "+(c.arqNome||"anexado")+" (escolha outro para trocar)":(assets?"":"Só editores do app podem anexar arquivos.");
+ $("#cArqAtual").textContent=c.arq?tipoArq(c)+": "+(c.arqNome||"anexado")+" (se escolher outro, este continua guardado)":(assets?"":"Só editores do app podem anexar arquivos.");
+ $("#cDocs").value="";{const L=docsDe(c);$("#cDocsLista").innerHTML=L.length?`<span class="small mut" style="width:100%">Documentos guardados (${L.length}):</span>`+L.map(d=>`<a href="${url(d.id)}"${d.pag?` data-pag="${+d.pag}"`:""} target="_blank" rel="noopener" title="${esc(d.nome)}">📎 ${esc(d.tipo)}</a>`).join(""):""}
  $("#cErro").textContent="";
  $("#dlContas").innerHTML=[...new Set(Object.values(comp).map(x=>x.contaP).filter(Boolean))].map(x=>`<option value="${esc(x)}">`).join("");
  $("#cComp").dataset.mexeu=c.comp?"1":"";
@@ -1526,8 +1542,9 @@ $("#frm").addEventListener("submit",async ev=>{
  const btn=$("#salvar");btn.disabled=true;btn.textContent="Salvando…";
  try{
   const f=$("#cArq").files[0];
-  if(f){if(!assets)throw new Error("sem permissão para anexar arquivos");const r=await assets.upload(f);doc.arq=r.id;doc.arqNome=f.name}
-  const fn=$("#cNfArq").files[0];if(fn&&nfs==="com"){if(!assets)throw new Error("sem permissão para anexar arquivos");const r=await assets.upload(fn);doc.nfArq=r.id;doc.nfArqNome=fn.name}
+  if(f){if(!assets)throw new Error("sem permissão para anexar arquivos");const r=await assets.upload(f);doc.arq=r.id;guardarAnterior(old,doc,"arq");doc.arqNome=f.name;doc.arqPag=null;doc.arqTipo=sit==="apagar"?"Boleto":"Comprovante"}
+  const fn=$("#cNfArq").files[0];if(fn&&nfs==="com"){if(!assets)throw new Error("sem permissão para anexar arquivos");const r=await assets.upload(fn);doc.nfArq=r.id;guardarAnterior(old,doc,"nfArq");doc.nfArqNome=fn.name}
+  const fds=[...$("#cDocs").files];if(fds.length){if(!assets)throw new Error("sem permissão para anexar arquivos");doc.docs=[...(doc.docs||[])];for(const x of fds){const r=await assets.upload(x);doc.docs.push({id:r.id,nome:x.name,tipo:$("#cDocsTipo").value,quando:new Date().toLocaleString("pt-BR")})}}
   await db.doc("comprovantes/"+(editId||novoId())).set(doc);
   $("#dlg").close();toast(editId?"Despesa atualizada.":"Despesa lançada.");
   const m=dataRef(doc).slice(0,7);if(m&&m!==ym)setMes(m);
@@ -2281,6 +2298,28 @@ $("#prev").addEventListener("click",()=>mover(-1));
 $("#next").addEventListener("click",()=>mover(1));
 $("#mesInput").addEventListener("change",e=>{if(e.target.value)setMes(e.target.value)});
 
+$("#zipDocs").addEventListener("click",async()=>{
+ const b=$("#zipDocs");if(b.disabled)return;
+ const L=doMes().flatMap(c=>docsDe(c).map(d=>({c,d})));
+ if(!L.length){toast("Nenhum documento anexado nas despesas de "+nomeMes(ym)+".");return}
+ b.disabled=true;const txt=b.textContent;const lim=x=>String(x||"").normalize("NFC").replace(/[\\/:*?"<>|#&'%]+/g," ").replace(/\s+/g," ").trim().slice(0,60);
+ const arquivos=[],usados=new Set(),falhas=[],linhas=[["Arquivo","Data","Favorecido","Valor","Tipo do documento","Situação"]];
+ try{
+  for(let i=0;i<L.length;i++){const {c,d}=L[i];b.textContent=`Baixando ${i+1} de ${L.length}…`;
+   try{let blob;if(window.__baixar&&/^sb:/.test(d.id))blob=await window.__baixar(d.id);else{const r=await fetch(url(d.id));if(!r.ok)throw new Error(r.status);blob=await r.blob()}
+    const ext=(String(d.nome).match(/\.[a-z0-9]{2,4}$/i)||[blob.type==="application/pdf"?".pdf":/image\//.test(blob.type)?"."+blob.type.split("/")[1]:""])[0].toLowerCase();
+    let nome=`${dataRef(c)||"sem data"} ${lim(c.fav||c.desc)} - ${lim(d.tipo)}${d.pag?" pag "+d.pag:""}`,n=nome,k=2;while(usados.has(n.toLowerCase()))n=nome+" ("+(k++)+")";usados.add(n.toLowerCase());
+    arquivos.push({nome:n+ext,dados:blob});linhas.push([n+ext,dBR(dataRef(c)),c.fav||c.desc||"",String((+c.valor||0).toFixed(2)).replace(".",","),d.tipo,c.situacao==="apagar"?"A pagar":"Pago"])}
+   catch(e){falhas.push(`${c.fav||c.desc} (${d.tipo})`)}
+  }
+  linhas.push([]);if(falhas.length)linhas.push(["Não baixados: "+falhas.join("; ")]);
+  arquivos.push({nome:"00 lista dos documentos.csv",dados:"\ufeff"+linhas.map(l=>l.map(x=>`"${String(x??"").replace(/"/g,'""')}"`).join(";")).join("\r\n")});
+  const zip=await window.__zip(arquivos),a=document.createElement("a");a.href=URL.createObjectURL(zip);a.download=`Documentos despesas ${ym}.zip`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);
+  toast(`${arquivos.length-1} documento(s) baixado(s) no .zip${falhas.length?`; ${falhas.length} não puderam ser baixados`:""}.`);
+ }catch(e){toast("Não foi possível montar o .zip: "+(e.message||e))}
+ finally{b.disabled=false;b.textContent=txt}
+});
+document.addEventListener("click",e=>{if(e.target.closest("[data-zipdocs]"))$("#zipDocs").click()});
 $("#copiar").addEventListener("click",async()=>{
  const base=location.origin,cl=x=>String(x??"").replace(/[\t\n]/g," ");
  const L=[["Data","Situação","Documento","Favorecido","CNPJ/CPF","Descrição","Tipo","Categoria","Categoria na Saipos","Competência","Centro de custo","Valor","Emissão","Vencimento","Conta","Conta pessoal","Origem","Detalhe origem","Arquivo","Nota fiscal","Tipo NF","Número NF","Emissão NF","Valor NF","Chave","Motivo sem nota","Pode gerar crédito","Arquivo NF"].join("\t")];
@@ -2362,6 +2401,7 @@ setInterval(()=>{if(verNova&&verNova!==verAberta&&!ocupado()&&document.visibilit
 <script src="leitor.js"></script>
 <script src="saipos.js"></script>
 <script src="ifood.js"></script>
+<script src="zip.js"></script>
 <script src="ficha.js"></script>
 <script type="module" src="supabase.js"></script>
 <div id="fcPrint"></div>
