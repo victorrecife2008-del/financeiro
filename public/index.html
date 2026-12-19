@@ -219,6 +219,7 @@ body:not(.admin) #fcAprovar,body:not(.admin) #fcReabrir,body:not(.admin) #fcFech
 @media(max-width:700px){#v-entradas .ph{flex-wrap:wrap;gap:8px}.venPer{flex-wrap:wrap}}
 body[data-view=entradas] .top :is(#novo,label[for=auto],.mes){display:none}
 body[data-view=dre] .top :is(#novo,label[for=auto]){display:none}
+body[data-view=ifood] .top :is(.mes,#novo,label[for=auto]){display:none}
 :is(body[data-view=painel],body[data-view=caixa]) .top :is(.mes,#novo,label[for=auto]){display:none}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px;margin-bottom:18px}
@@ -453,12 +454,17 @@ details summary{cursor:pointer;padding:10px 16px;font-size:13px;color:var(--mut)
   </section>
 
   <section class="view" id="v-ifood">
+    <div class="vd-chips" id="rpLojas" role="group" aria-label="Loja do iFood" style="margin-bottom:10px"></div>
+    <div class="rp-kpis" id="rpKpis"></div>
     <div class="card">
-      <div class="ph"><h2>Repasses do iFood a receber</h2><button class="btn sm pri" data-nova="ifood">+ Novo repasse</button></div>
-      <div class="scroll"><table class="tb stack lab" id="tIf"><thead><tr><th>Previsto para</th><th>Período</th><th class="num">Bruto</th><th class="num">Comissão</th><th class="num">Taxas</th><th class="num">Promoções</th><th class="num">A receber</th><th>Conta</th><th></th></tr></thead><tbody></tbody></table></div>
-      <div id="ifVazio"></div><div class="tfoot" id="ifTot"></div>
-      <details id="ifRecBox"><summary id="ifRecTit"></summary><div class="pb rows" id="ifRec"></div></details>
+      <div class="ph"><h2>Semanas de venda</h2><span class="small mut">barra inteira = vendido no iFood · verde = recebido · azul = a receber · vermelho = ficou com o iFood</span></div>
+      <div class="pb"><div class="rp-graf" id="rpGraf"></div></div>
     </div>
+    <div class="ph" style="padding:6px 2px 10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="font-size:17px;margin:0;flex:1">Repasses</h2>
+      <div class="vd-seg" role="group" aria-label="Mostrar"><button type="button" data-rpf="todos">Todos</button><button type="button" data-rpf="receber">A receber</button><button type="button" data-rpf="recebido">Recebidos</button></div>
+      <button class="btn sm pri" data-nova="ifood">+ Novo repasse</button></div>
+    <div id="rpLista" class="rp-lista"></div>
+    <p class="small mut">O iFood fecha as vendas de segunda a domingo e paga na quarta-feira seguinte na conta iFood Pago (feriado: próximo dia útil). Os repasses entram sozinhos quando você importa a planilha de pedidos em Conferência de caixa › Importar iFood, e são baixados ao importar o OFX do iFood Pago em Extratos.</p>
   </section>
 
   <section class="view" id="v-transferencias">
@@ -498,7 +504,7 @@ body.no-despesas :is([data-v=lancamentos],[data-v=apagar],[data-v=notas]),
 body.no-bancos :is([data-v=conferencia],[data-v=extratos]),
 body.no-caixa [data-v=caixa]{display:none!important}
 body.ro-despesas :is(#novo,.top label[for=auto],#drop,#nfDrop,#tLanc button,#tAp button,#tNf button,#conf [data-lan],#conf [data-all],#conf [data-env],#conf [data-vin]){display:none!important}
-body.ro-entradas :is([data-nova],#impBtn,#syncBtn,#tVen button,#tIf button,#tTr button,#ifRec button,#conf [data-tr]){display:none!important}
+body.ro-entradas :is([data-nova],#impBtn,#syncBtn,#tVen button,#rpLista .rp-acts button,#tTr button,#conf [data-tr]){display:none!important}
 body.ro-bancos :is(#bancos button,#bancos textarea,#conf [data-ign],#conf [data-vol]){display:none!important}
 .perm{display:grid;gap:8px}
 .perm .pl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
@@ -794,6 +800,35 @@ body{-webkit-tap-highlight-color:transparent}
 .lgConta .x{width:40px;align-self:stretch;color:var(--mut)}
 .lgSenha{position:relative;display:flex}.lgSenha input{flex:1;padding-right:84px!important}
 .lgSenha button{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--lnk);font-weight:600;font-size:13px;cursor:pointer;padding:6px 8px}
+
+.rp-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px;margin-bottom:14px}
+.rp-k{padding:14px 16px;display:grid;gap:3px}.rp-k span{font-size:12.5px;color:var(--mut)}.rp-k b{font:600 22px/1.15 "Space Grotesk",sans-serif}.rp-k small{font-size:12px;color:var(--mut)}
+.rp-k.dest{background:linear-gradient(135deg,#1240e0,#0b1022);color:#fff;border:0}.rp-k.dest span,.rp-k.dest small{color:#c9d4ff}
+.rp-graf{display:flex;align-items:flex-end;gap:6px;height:170px;overflow-x:auto}
+.rp-col{flex:1 0 34px;max-width:70px;height:100%;display:flex;flex-direction:column;justify-content:flex-end;border:0;background:none;padding:0;cursor:pointer}
+.rp-bar{display:flex;flex-direction:column-reverse;border-radius:6px 6px 2px 2px;overflow:hidden;min-height:2px}
+.rp-col small{font-size:10.5px;color:var(--mut);margin-top:4px;text-align:center;line-height:1.2}
+.rp-col.on small{color:var(--ink);font-weight:700}.rp-graf.sel .rp-col:not(.on) .rp-bar{opacity:.35}
+.rp-lista{display:grid;gap:12px;margin-bottom:14px}
+.rp{border:1px solid var(--line);border-radius:14px;background:var(--card);overflow:hidden}
+.rp.alvo{box-shadow:0 0 0 2px var(--blue)}
+.rp-h{display:flex;gap:12px;align-items:flex-start;padding:14px 16px 10px;flex-wrap:wrap}
+.rp-h .q{display:grid;gap:2px;min-width:0;flex:1}
+.rp-h .q b{font:600 20px/1.1 "Space Grotesk",sans-serif}
+.rp-h .q span{font-size:13px;color:var(--mut)}
+.rp-st{font-size:12px;font-weight:700;padding:4px 9px;border-radius:99px;white-space:nowrap}
+.rp-st.ok{background:var(--okb);color:var(--ok)}.rp-st.rec{background:var(--soft);color:var(--lnk)}.rp-st.at{background:#fde7dc;color:var(--warn)}.rp-st.pa{background:#fff3cd;color:#8a5a00}
+.rp-w{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 14px;padding:4px 16px 12px;font-size:14px}
+.rp-w .r{text-align:right;font-variant-numeric:tabular-nums}.rp-w .m{color:var(--mut)}.rp-w .neg{color:var(--warn)}
+.rp-w .t{font-weight:700;border-top:1px solid var(--line);padding-top:6px}
+.rp-chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 16px 12px}
+.rp-chips span{font-size:12px;background:var(--soft);border-radius:8px;padding:4px 8px;color:var(--ink)}
+.rp-chips span.alerta{background:#fde7dc;color:var(--warn)}
+.rp details{border-top:1px solid var(--line)}.rp summary{padding:10px 16px;cursor:pointer;font-size:13px;font-weight:600;color:var(--lnk)}
+.rp table{width:100%;border-collapse:collapse;font-size:12.5px}.rp th,.rp td{padding:6px 8px;text-align:right;border-top:1px solid var(--line);white-space:nowrap}.rp th:first-child,.rp td:first-child{text-align:left}
+.rp th{color:var(--mut);font-weight:600}
+.rp-acts{display:flex;gap:6px;flex-wrap:wrap;padding:10px 16px 14px;border-top:1px solid var(--line)}
+@media(max-width:700px){.rp-k b{font-size:18px}.rp .scroll{overflow-x:auto}}
 </style>
 
 <dialog id="dlg">
@@ -1748,19 +1783,73 @@ document.addEventListener("click",ev=>{const t=ev.target.closest("#v-entradas [d
  else if(t.dataset.m){venModo=t.dataset.m;if(venModo==="canal")venForma=""}
  else if(t.dataset.p){const H=hoje(),ini=H.slice(0,8)+"01",mAnt=vdAdd(ini,-1);const p={hoje:[H,H],ontem:[vdAdd(H,-1),vdAdd(H,-1)],"7":[vdAdd(H,-6),H],mes:[ini,H],mesant:[mAnt.slice(0,8)+"01",mAnt]}[t.dataset.p];[venDe,venAte]=p;venDia=""}
  renderEntradas()});
+let rpLoja="",rpFiltro="todos",rpSemana="";
+const rpPct=(x,b)=>b?(x/b*100).toFixed(1).replace(".",",")+"%":"—";
+const rpSem=["dom","seg","ter","qua","qui","sex","sáb"];
+const rpDia=iso=>iso?rpSem[new Date(iso+"T12:00:00").getDay()]+" "+dBR(iso).slice(0,5):"—";
+const rpChave=e=>e.idLojaIfood||e.nomeIfood||"manual";
+function rpSoma(e){const D=Object.values(e.dias||{}),S=k=>D.reduce((a,d)=>a+(+d[k]||0),0);
+ return {n:S("n")||+e.pedidos||0,nApp:S("nApp"),nEnt:S("nEnt"),liqEnt:S("liqEnt"),promo:S("promoLoja")||+e.promoLoja||0,incIf:S("incIf")||+e.incIf||0,cancN:S("cancN"),cancV:S("cancV"),tot:S("tot"),dias:Object.keys(e.dias||{}).length}}
 function renderIfood(){
- const v=entTodas().filter(aReceber).sort((a,b)=>(a.data||"").localeCompare(b.data||""));
- const linha=e=>`<tr><td>${esc(dBR(e.data))}${e.data&&e.data<hoje()?` <span class="chip bad">atrasado</span>`:""}</td><td>${esc(e.ini||e.fim?dBR(e.ini).slice(0,5)+" a "+dBR(e.fim).slice(0,5):"—")}${e.nomeIfood?`<div class="sub"><b>${esc(e.nomeIfood)}</b>${e.lojaNome?" · "+esc(e.lojaNome):""}</div>`:""}${e.obs?`<div class="sub">${esc(e.obs)}</div>`:""}${e.pedidos?`<div class="sub">${e.pedidos} pedidos${e.promoLoja?` · promoções da loja ${brl(e.promoLoja)} (já descontadas no pedido)`:""}${e.incIf?` · incentivo do iFood ${brl(e.incIf)}`:""}</div>`:""}</td><td class="num">${brl(e.bruto)}</td><td class="num neg">${brl(-(+e.comissao||0))}</td><td class="num neg">${brl(-(+e.taxas||0))}</td><td class="num neg">${brl(-(+e.promo||0))}</td><td class="num"><b>${brl(e.liquido)}</b></td><td>${esc(contaNome(e.conta))}</td><td><div class="acts"><button class="btn sm pri" data-rr="${esc(e.id)}">Marcar recebido</button>${acts(e,"Relatório").replace('<div class="acts">','').replace(/<\/div>$/,'')}</div></td></tr>`;
- $("#tIf tbody").innerHTML=v.map(linha).join("")+
-  (v.length>1?`<tr class="tr-tot"><td>Total</td><td></td><td class="num">${brl(sum(v,e=>e.bruto))}</td><td class="num neg">${brl(-sum(v,e=>e.comissao))}</td><td class="num neg">${brl(-sum(v,e=>e.taxas))}</td><td class="num neg">${brl(-sum(v,e=>e.promo))}</td><td class="num"><b>${brl(sum(v,e=>e.liquido))}</b></td><td></td><td></td></tr>`:"");
- $("#ifVazio").innerHTML=v.length?"":`<div class="vazio">Nada a receber do iFood. Lance cada repasse previsto (ou envie o relatório) e marque como recebido quando o dinheiro cair.</div>`;
- const b=sum(v,e=>e.bruto),r=sum(v,retIf);
- $("#ifTot").innerHTML=v.length?`<span>${v.length} repasse(s) a receber · retido pelo iFood ${brl(r)}${b?" ("+(r/b*100).toFixed(1).replace(".",",")+"% do bruto)":""}</span><span>A receber ${brl(sum(v,e=>e.liquido))}</span>`:"";
- const rc=entMes(["ifood"]).filter(e=>!aReceber(e));
- $("#ifRecBox").hidden=!rc.length;
- $("#ifRecTit").textContent=`Recebidos em ${nomeMes(ym)} (${rc.length}) · ${brl(sum(rc,e=>e.liquido))}`;
- $("#ifRec").innerHTML=rc.map(e=>`<div><span class="gr"><b>${esc(dBR(e.data))}</b> <span class="small mut">${esc(e.ini||e.fim?"período "+dBR(e.ini).slice(0,5)+" a "+dBR(e.fim).slice(0,5):"")}</span></span><span class="v">${brl(e.liquido)}</span>${acts(e,"Relatório")}</div>`).join("");
+ const todos=entTodas().filter(e=>e.tipo==="ifood");
+ // lojas do iFood
+ const lj={};todos.forEach(e=>{const k=rpChave(e);if(!lj[k])lj[k]=(e.nomeIfood||"Lançados à mão")+(e.lojaNome&&e.lojaNome!==e.nomeIfood?" · "+e.lojaNome:"")});
+ if(rpLoja&&!lj[rpLoja])rpLoja="";
+ $("#rpLojas").hidden=Object.keys(lj).length<2;
+ $("#rpLojas").innerHTML=[["","Todas as lojas"],...Object.entries(lj).sort((a,b)=>a[1].localeCompare(b[1]))].map(([k,n])=>`<button type="button" data-rpl="${esc(k)}" class="${k===rpLoja?"on":""}">${esc(n)}</button>`).join("");
+ const L=todos.filter(e=>!rpLoja||rpChave(e)===rpLoja);
+ const pend=L.filter(aReceber).sort((a,b)=>(a.data||"").localeCompare(b.data||""));
+ const rec=L.filter(e=>!aReceber(e)).sort((a,b)=>(b.dataRec||b.data||"").localeCompare(a.dataRec||a.data||""));
+ const H=hoje();
+ // KPIs
+ const prox=pend.filter(e=>e.data>=H),pd=prox[0]?.data,valProx=sum(prox.filter(e=>e.data===pd),e=>e.liquido);
+ const atras=pend.filter(e=>e.data<H);
+ const dias=pd?Math.round((new Date(pd+"T12:00:00")-new Date(H+"T12:00:00"))/864e5):null;
+ const d30=vdAdd(H,-30),rec30=rec.filter(e=>(e.dataRec||e.data)>=d30);
+ const ult=[...L].filter(e=>e.ini).sort((a,b)=>b.ini.localeCompare(a.ini)),sem4=new Set([...new Set(ult.map(e=>e.ini))].slice(0,4)),U=ult.filter(e=>sem4.has(e.ini));
+ const b4=sum(U,e=>e.bruto),c4=sum(U,e=>(+e.comissao||0)+(+e.taxas||0));
+ $("#rpKpis").innerHTML=[
+  ["dest","Próximo repasse",pd?brl(valProx):"—",pd?`${rpDia(pd)} · ${dias===0?"hoje":dias===1?"amanhã":"em "+dias+" dias"}`:"nenhum previsto"],
+  ["","A receber do iFood",brl(sum(pend,e=>e.liquido)),`${pend.length} repasse(s)${atras.length?` · <strong style="color:var(--warn)">${atras.length} atrasado(s)</strong>`:""}`],
+  ["","Recebido em 30 dias",brl(sum(rec30,e=>+e.valorRec||+e.liquido||0)),`${rec30.length} repasse(s)`],
+  ["","Ficou com o iFood",rpPct(c4,b4),b4?`comissão + taxa de serviço · últimas ${sem4.size} semana(s) · ${brl(c4)}`:"sem semanas importadas"]
+ ].map(([c,l,v,sub])=>`<div class="card rp-k ${c}"><span>${l}</span><b>${v}</b><small>${sub}</small></div>`).join("");
+ // gráfico semanal
+ const ws={};L.filter(e=>e.ini).forEach(e=>{const w=ws[e.ini]||(ws[e.ini]={rec:0,pen:0,ret:0});const r=(+e.comissao||0)+(+e.taxas||0);if(aReceber(e))w.pen+=+e.liquido||0;else w.rec+=+e.liquido||0;w.ret+=r});
+ const wk=Object.keys(ws).sort().slice(-10),mx=Math.max(1,...wk.map(k=>ws[k].rec+ws[k].pen+ws[k].ret));
+ if(rpSemana&&!ws[rpSemana])rpSemana="";
+ $("#rpGraf").classList.toggle("sel",!!rpSemana);
+ $("#rpGraf").innerHTML=wk.length?wk.map(k=>{const w=ws[k],t=w.rec+w.pen+w.ret,tip=`Semana ${dBR(k)} a ${dBR(vdAdd(k,6))}\nVendido: ${brl(t)}\nRecebido: ${brl(w.rec)}\nA receber: ${brl(w.pen)}\nFicou com o iFood: ${brl(w.ret)} (${rpPct(w.ret,t)})`;
+  return `<button type="button" class="rp-col${k===rpSemana?" on":""}" data-rpw="${k}" title="${esc(tip)}" aria-label="${esc(tip)}"><div class="rp-bar" style="height:${Math.max(2,t/mx*100)}%">${w.rec?`<i style="flex:${w.rec};background:#10a36b"></i>`:""}${w.pen?`<i style="flex:${w.pen};background:#1f5cff"></i>`:""}${w.ret?`<i style="flex:${w.ret};background:#ea1d2c"></i>`:""}</div><small>${dBR(k).slice(0,5)}<br>${vdK(t)}</small></button>`}).join(""):`<div class="vazio" style="width:100%">Importe a planilha de pedidos do iFood para ver as semanas.</div>`;
+ // lista
+ document.querySelectorAll("[data-rpf]").forEach(b=>b.classList.toggle("on",b.dataset.rpf===rpFiltro));
+ let lista=rpFiltro==="receber"?pend:rpFiltro==="recebido"?rec.slice(0,30):[...pend,...rec.slice(0,12)];
+ if(rpSemana)lista=L.filter(e=>e.ini===rpSemana);
+ const card=e=>{const x=rpSoma(e),bruto=+e.bruto||0,com=+e.comissao||0,tx=+e.taxas||0,pr=+e.promo||0,liq=+e.liquido||0,recb=!aReceber(e),atr=!recb&&e.data<H;
+  const st=recb?`<span class="rp-st ok">Recebido ${esc(dBR(e.dataRec||e.data).slice(0,5))}</span>`:atr?`<span class="rp-st at">Atrasado</span>`:x.dias&&x.dias<7?`<span class="rp-st pa">Parcial · ${x.dias}/7 dias</span>`:`<span class="rp-st rec">A receber</span>`;
+  const chips=[x.n?`${x.n} pedidos`:"",x.n&&bruto?`ticket ${brl((x.tot||bruto)/x.n)}`:"",x.nApp||x.nEnt?`${x.nApp} pagos no app · ${x.nEnt} na entrega`:"",x.promo?`promoções da loja ${brl(x.promo)}`:"",x.incIf?`incentivo do iFood ${brl(x.incIf)}`:"",
+   x.cancN?`<span class="alerta">${x.cancN} cancelado(s) · ${brl(x.cancV)}</span>`:"",e.difRec?`<span class="${Math.abs(e.difRec)>=1?"alerta":""}">diferença no extrato ${brl(e.difRec)}</span>`:"",recb&&e.dataPrev&&e.dataRec&&e.dataRec>e.dataPrev?`<span class="alerta">caiu ${Math.round((new Date(e.dataRec)-new Date(e.dataPrev))/864e5)} dia(s) depois do previsto</span>`:""].filter(Boolean);
+  const dd=Object.entries(e.dias||{}).sort(([a],[b])=>a.localeCompare(b));
+  return `<div class="rp${e.ini===rpSemana?" alvo":""}" id="rp-${esc(e.id)}">
+   <div class="rp-h"><div class="q"><b>${brl(recb&&e.valorRec?e.valorRec:liq)}</b><span>${recb?"recebido":"previsto"} ${esc(rpDia(recb?(e.dataRec||e.data):e.data))} · vendas de ${esc(e.ini?dBR(e.ini).slice(0,5)+" a "+dBR(e.fim).slice(0,5):"—")}</span>${e.nomeIfood?`<span><b style="font:inherit;color:var(--ink)">${esc(e.nomeIfood)}</b>${e.lojaNome?" · "+esc(e.lojaNome):""}</span>`:""}</div>${st}</div>
+   <div class="rp-w">
+    <span>Vendido no iFood</span><span class="r">${brl(bruto)}</span>
+    <span class="m">− Comissão (${rpPct(com,bruto)})</span><span class="r neg">${brl(-com)}</span>
+    ${tx?`<span class="m">− Taxa de serviço</span><span class="r neg">${brl(-tx)}</span>`:""}
+    ${pr?`<span class="m">− Promoções</span><span class="r neg">${brl(-pr)}</span>`:""}
+    ${x.nEnt&&x.liqEnt<0?`<span class="m">  dos quais: comissão de pedidos pagos na entrega</span><span class="r m">${brl(x.liqEnt)}</span>`:""}
+    <span class="t">= Repasse</span><span class="r t">${brl(liq)}</span>
+   </div>
+   ${chips.length?`<div class="rp-chips">${chips.map(c=>c.startsWith("<span")?c:`<span>${c}</span>`).join("")}</div>`:""}
+   ${e.obs&&!/^Parcial/.test(e.obs)?`<div class="rp-chips"><span>${esc(e.obs)}</span></div>`:""}
+   ${dd.length?`<details><summary>Ver dia a dia (${dd.length})</summary><div class="scroll"><table><thead><tr><th>Dia</th><th>Pedidos</th><th>Pago pelo cliente</th><th>Comissão</th><th>Taxa serv.</th><th>Líquido</th></tr></thead><tbody>${dd.map(([d,v])=>`<tr><td>${esc(rpDia(d))}</td><td>${v.n||0}${v.cancN?` <span style="color:var(--warn)">(+${v.cancN} canc.)</span>`:""}</td><td>${brl(v.tot)}</td><td>${brl(-(+v.com||0))}</td><td>${brl(-(+v.serv||0))}</td><td><b>${brl(v.liq)}</b></td></tr>`).join("")}</tbody></table></div></details>`:""}
+   <div class="rp-acts">${recb?"":`<button class="btn sm pri" data-rr="${esc(e.id)}">Marcar recebido</button>`}${acts(e,"Relatório").replace('<div class="acts">','').replace(/<\/div>$/,'')}</div>
+  </div>`};
+ $("#rpLista").innerHTML=lista.length?(rpSemana?`<button type="button" class="btn sm" data-rpw="${rpSemana}">← todas as semanas</button>`:"")+lista.map(card).join(""):`<div class="card vazio">${rpFiltro==="recebido"?"Nenhum repasse recebido ainda.":"Nada a receber do iFood."} Importe a planilha de pedidos em Conferência de caixa › Importar iFood, ou lance à mão em + Novo repasse.</div>`;
 }
+document.addEventListener("click",ev=>{const t=ev.target.closest("#v-ifood [data-rpl],#v-ifood [data-rpf],#v-ifood [data-rpw]");if(!t)return;
+ if(t.dataset.rpl!==undefined)rpLoja=t.dataset.rpl;else if(t.dataset.rpf){rpFiltro=t.dataset.rpf;rpSemana=""}else rpSemana=rpSemana===t.dataset.rpw?"":t.dataset.rpw;
+ renderIfood()});
 function renderTransf(){
  const v=entMes(["transf"]);
  $("#tTr tbody").innerHTML=v.map(e=>`<tr><td>${esc(dBR(e.data))}</td><td><div class="ds">${esc(contaNome(e.origem))} <span class="mut">→</span> ${esc(contaNome(e.destino))}</div>${e.obs?`<div class="sub">${esc(e.obs)}</div>`:""}</td><td class="num">${brl(e.valor)}</td><td>${acts(e,"Comprovante")}</td></tr>`).join("");

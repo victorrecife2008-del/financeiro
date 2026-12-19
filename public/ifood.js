@@ -42,7 +42,7 @@ function lerPedidos(linhas) {
   const g = {};
   for (const l of linhas.slice(hi + 1)) {
     if (!l || !l.length) continue;
-    if (C.st >= 0 && !/conclu/i.test(String(l[C.st] || ""))) continue;
+    const concl = C.st < 0 || /conclu/i.test(String(l[C.st] || ""));
     const m = String(l[C.data] || "").match(/(\d{2})\/(\d{2})\/(\d{4})\s+(\d{1,2})/);
     if (!m) continue;
     let d = new Date(Date.UTC(+m[3], +m[2] - 1, +m[1]));
@@ -52,6 +52,8 @@ function lerPedidos(linhas) {
     const k = id + "|" + data;
     const o = g[k] || (g[k] = { fonte: "ifood", chave: "ifood:" + (id || sem(nome)), nome, idLoja: id, data, n: 0, tot: 0, onl: 0, incIf: 0, incLj: 0, itens: 0, ent: 0, serv: 0, com: 0, liq: 0, entCred: 0, entDeb: 0, entVale: 0, entPix: 0, entDin: 0, entOut: 0 });
     const tot = num(l[C.tot]), fp = sem(l[C.fp]);
+    if (!concl) { o.cancN = (o.cancN || 0) + 1; o.cancV = (o.cancV || 0) + (num(l[C.itens]) || tot); o.cancLiq = (o.cancLiq || 0) + num(l[C.liq]); continue; }
+    if (/via app/.test(fp)) { o.nApp = (o.nApp || 0) + 1; o.liqApp = (o.liqApp || 0) + num(l[C.liq]); } else { o.nEnt = (o.nEnt || 0) + 1; o.liqEnt = (o.liqEnt || 0) + num(l[C.liq]); }
     o.n++; o.tot += tot; o.incIf += num(l[C.incIf]); o.incLj += num(l[C.incLj]) + (C.incRd >= 0 ? num(l[C.incRd]) : 0);
     o.itens += num(l[C.itens]); o.ent += num(l[C.ent]); o.serv += num(l[C.serv]); o.com += num(l[C.com]); o.liq += num(l[C.liq]);
     if (/via app/.test(fp)) o.onl += tot;
@@ -62,7 +64,7 @@ function lerPedidos(linhas) {
     else if (/dinheiro/.test(fp)) o.entDin += tot;
     else o.entOut += tot;
   }
-  return Object.values(g).map(o => { for (const k in o) if (typeof o[k] === "number" && k !== "n") o[k] = r2(o[k]); return o; });
+  return Object.values(g).filter(o => o.n || o.cancN).map(o => { for (const k in o) if (typeof o[k] === "number" && k !== "n") o[k] = r2(o[k]); return o; });
 }
 
 /* ---------- ligação loja do iFood → unidade ---------- */
@@ -89,7 +91,8 @@ async function lancarRepasses(mapa, lojas) {
     const k = cod + "|" + w.ini;
     const o = g[k] || (g[k] = { cod, nome: q.nome, unid: mapa[q.chave] || "", ...w, dias: {} });
     // na planilha: valor líquido = total pago + incentivo do iFood − taxas e comissões − taxa de serviço
-    o.dias[q.data] = { n: q.n, tot: q.tot, onl: q.onl, liq: q.liq, com: r2(Math.abs(q.com)), serv: q.serv, incIf: q.incIf, promoLoja: q.incLj };
+    o.dias[q.data] = { n: q.n, tot: q.tot, onl: q.onl, liq: q.liq, com: r2(Math.abs(q.com)), serv: q.serv, incIf: q.incIf, promoLoja: q.incLj, itens: q.itens, ent: q.ent,
+      nApp: q.nApp || 0, nEnt: q.nEnt || 0, liqApp: r2(q.liqApp || 0), liqEnt: r2(q.liqEnt || 0), cancN: q.cancN || 0, cancV: r2(q.cancV || 0), cancLiq: r2(q.cancLiq || 0) };
   }
   let n = 0, pulados = 0;
   for (const o of Object.values(g)) {
