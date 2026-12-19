@@ -9,6 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Financeiro">
 <title>Financeiro</title>
 <meta name="theme-color" content="#0b1022">
+<meta name="color-scheme" content="light">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-180.png">
@@ -17,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f4f6fb,#080b14);--card:light-dark(#fff,#10152a);--ink:light-dark(#0e1220,#e8ebf5);--mut:light-dark(#5d6478,#98a0b6);--line:light-dark(#e3e7f1,#222a44);--soft:light-dark(#eef2ff,#161d38);--side:#0b1022;--blue:#1240e0;--lnk:light-dark(#1240e0,#8fa8ff);--ok:light-dark(#0d7a3c,#4fd38a);--okb:light-dark(#e3f6ea,#10301f);--warn:light-dark(#b4410b,#ff9a5c);--warnb:light-dark(#fff0e6,#3a2210);--due:light-dark(#7a5a00,#ffd66b);--dueb:light-dark(#fff7d9,#352c0c);--bad:light-dark(#c01d2e,#ff7b86);--badb:light-dark(#ffe9eb,#3a1118)}
+:root{color-scheme:light;--bg:light-dark(#f4f6fb,#080b14);--card:light-dark(#fff,#10152a);--ink:light-dark(#0e1220,#e8ebf5);--mut:light-dark(#5d6478,#98a0b6);--line:light-dark(#e3e7f1,#222a44);--soft:light-dark(#eef2ff,#161d38);--side:#0b1022;--blue:#1240e0;--lnk:light-dark(#1240e0,#8fa8ff);--ok:light-dark(#0d7a3c,#4fd38a);--okb:light-dark(#e3f6ea,#10301f);--warn:light-dark(#b4410b,#ff9a5c);--warnb:light-dark(#fff0e6,#3a2210);--due:light-dark(#7a5a00,#ffd66b);--dueb:light-dark(#fff7d9,#352c0c);--bad:light-dark(#c01d2e,#ff7b86);--badb:light-dark(#ffe9eb,#3a1118)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
@@ -170,14 +171,15 @@ aside .sec{font-size:12px;color:#7f88a6;padding:16px 12px 6px}
   <p id="loginMsg" class="mut"></p>
 </div></div>
 <div class="app">
-<aside>
+<div class="menuFundo" id="menuFundo"></div>
+<aside id="side">
   <div class="logo"><i>R$</i>Financeiro</div>
   <nav id="nav"></nav>
   <div class="side-ft"><div class="user" data-usuario></div><div data-versao style="font-size:11px;margin:-4px 0 8px;opacity:.8"></div><button class="btn sm" data-atualizar style="width:100%;margin-bottom:8px;background:transparent;color:#c9d0e6;border-color:#2a3358">Procurar atualização</button><button class="btn sm" data-senha style="width:100%;margin-bottom:8px;background:transparent;color:#c9d0e6;border-color:#2a3358">Trocar minha senha</button><button class="btn sm" data-sair style="width:100%;margin-bottom:8px;background:transparent;color:#c9d0e6;border-color:#2a3358">Sair</button><button class="btn sm pri" data-instalar hidden style="width:100%">Instalar app</button></div>
 </aside>
 <div>
   <div class="top">
-    <h1 id="titulo">Painel</h1>
+    <button type="button" class="menuBtn" id="menuBtn" aria-label="Abrir menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><h1 id="titulo">Painel</h1>
     <div class="mes"><button id="prev" aria-label="Mês anterior">‹</button><input type="month" id="mesInput" aria-label="Mês"><button id="next" aria-label="Próximo mês">›</button></div>
     <button class="btn" id="novo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg><span class="lbl">Despesa manual</span><span class="lbl-m">Despesa</span></button>
     <label class="btn pri" for="auto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>Enviar comprovante</label>
@@ -765,6 +767,21 @@ body{-webkit-tap-highlight-color:transparent}
 .updBar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));z-index:50;display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);box-shadow:0 10px 30px #0004;border-radius:14px;padding:10px 12px;font-size:14px;width:max-content;max-width:calc(100% - 24px)}
 .updBar[hidden]{display:none}.updBar span{flex:1}
 @media(max-width:900px){.updBar{bottom:calc(70px + env(safe-area-inset-bottom))}}
+
+/* ===== celular igual ao computador: menu lateral escuro (gaveta) ===== */
+.menuBtn{display:none}
+@media(max-width:900px){
+ .tabs,#mais{display:none!important}
+ .content{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+ .menuBtn{display:grid;place-items:center;width:40px;height:40px;margin-left:-6px;border:0;border-radius:10px;background:none;color:var(--ink);cursor:pointer;flex:none}
+ .menuBtn svg{width:24px;height:24px}
+ aside{display:flex!important;position:fixed;inset:0 auto 0 0;z-index:40;width:min(290px,84vw);height:100dvh;padding:calc(18px + env(safe-area-inset-top)) 12px calc(14px + env(safe-area-inset-bottom));transform:translateX(-105%);transition:transform .22s ease;box-shadow:8px 0 30px rgba(0,0,0,.35)}
+ body.menuOn aside{transform:none}
+ .menuFundo{position:fixed;inset:0;z-index:39;background:rgba(5,10,30,.5);opacity:0;pointer-events:none;transition:opacity .22s}
+ body.menuOn .menuFundo{opacity:1;pointer-events:auto}
+ body.menuOn{overflow:hidden}
+ .updBar{bottom:calc(16px + env(safe-area-inset-bottom))}
+}
 </style>
 
 <dialog id="dlg">
@@ -2057,6 +2074,16 @@ document.addEventListener("click",async e=>{
   $("#instAnd").hidden=ios;$("#instIos").hidden=and;$("#dlgInst").showModal();return}
  if(e.target.closest("[data-instalar-pwa]")&&pedidoInst){pedidoInst.prompt();await pedidoInst.userChoice;pedidoInst=null;document.querySelectorAll("[data-instalar-pwa]").forEach(b=>b.hidden=true)}});
 document.getElementById("instFechar").addEventListener("click",()=>$("#dlgInst").close());
+
+// menu lateral no celular
+{const abrir=on=>{document.body.classList.toggle("menuOn",on);document.getElementById("menuBtn").setAttribute("aria-expanded",on)};
+ document.getElementById("menuBtn").addEventListener("click",()=>abrir(!document.body.classList.contains("menuOn")));
+ document.getElementById("menuFundo").addEventListener("click",()=>abrir(false));
+ document.getElementById("side").addEventListener("click",e=>{if(e.target.closest("a,[data-senha],[data-sair],[data-instalar]"))abrir(false)});
+ addEventListener("hashchange",()=>abrir(false));
+ addEventListener("keydown",e=>{if(e.key==="Escape")abrir(false)});
+ let x0=null;document.getElementById("side").addEventListener("touchstart",e=>{x0=e.touches[0].clientX},{passive:true});
+ document.getElementById("side").addEventListener("touchend",e=>{if(x0!==null&&x0-e.changedTouches[0].clientX>60)abrir(false);x0=null},{passive:true});}
 // ===== atualização automática =====
 const _q=x=>document.querySelector(x),_toast=(t,f)=>{try{window.__fin.toast(t,f)}catch(e){}};
 let swReg=null,verAberta="",verNova="",verQuando="";
