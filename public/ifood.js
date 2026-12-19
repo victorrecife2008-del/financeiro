@@ -99,11 +99,12 @@ async function lancarRepasses(mapa, lojas) {
     const id = "ifood-rep-" + o.cod + "-" + o.ini, old = (F.ent || {})[id];
     if (old && old.rec && old.rec !== "receber") { pulados++; continue; }
     const dias = { ...(old?.dias || {}), ...o.dias }, S = k => r2(Object.values(dias).reduce((a, d) => a + (+d[k] || 0), 0));
-    const liquido = S("liq"), comissao = S("com"), taxas = S("serv"), promoLoja = S("promoLoja"), incIf = S("incIf");
+    const liqPed = S("liq"), comissao = S("com"), taxas = S("serv"), promoLoja = S("promoLoja"), incIf = S("incIf");
+    const desc = r2((+old?.anuncios || 0) + (+old?.entregaSD || 0) + (+old?.mensal || 0) + (+old?.ajustes || 0)), liquido = r2(liqPed - desc);
     const nd = Object.keys(dias).length;
     await F.db.doc("entradas/" + id).set({
       ...(old || {}), tipo: "ifood", rec: "receber", data: diaUtil(o.quarta), quartaBase: o.quarta, ini: o.ini, fim: o.fim, conta: "ifood",
-      bruto: r2(liquido + comissao + taxas), comissao, taxas, promo: 0, promoLoja, incIf, liquido, pedidos: Object.values(dias).reduce((a, d) => a + (+d.n || 0), 0),
+      bruto: r2(liqPed + comissao + taxas), comissao, taxas, promo: 0, promoLoja, incIf, liqPed, liquido, pedidos: Object.values(dias).reduce((a, d) => a + (+d.n || 0), 0),
       loja: o.unid, lojaNome: (lojas.find(x => x[0] === o.unid) || [, ""])[1], nomeIfood: o.nome, idLojaIfood: o.cod, dias, diasNaPlanilha: nd,
       origem: "planilha de pedidos", obs: nd < 7 ? `Parcial: ${nd} de 7 dias da semana importados.` : "", atualizado: new Date().toLocaleString("pt-BR")
     });

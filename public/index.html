@@ -683,6 +683,22 @@ fieldset{border:1px solid var(--line);border-radius:10px;padding:12px;margin:0;d
 </form>
 </dialog>
 
+<dialog id="dlgDesc">
+<form id="frmDesc" novalidate>
+  <h3>Descontos do iFood neste repasse</h3>
+  <p class="small mut" style="margin:0" id="descInfo"></p>
+  <div class="dois">
+    <div class="f"><label for="dAn">Anúncios (iFood Ads)</label><input id="dAn" inputmode="decimal" placeholder="0,00"></div>
+    <div class="f"><label for="dSd">Entregas sob demanda</label><input id="dSd" inputmode="decimal" placeholder="0,00"></div>
+    <div class="f"><label for="dMe">Mensalidade</label><input id="dMe" inputmode="decimal" placeholder="0,00"></div>
+    <div class="f"><label for="dAj">Outros (cancelamentos, ajustes)</label><input id="dAj" inputmode="decimal" placeholder="0,00"></div>
+  </div>
+  <p class="small" id="descRes" style="margin:0"></p>
+  <button type="button" class="btn sm" id="descDif" hidden></button>
+  <p class="erro" id="descErro"></p>
+  <div class="fim"><button type="button" class="btn" id="descCanc">Cancelar</button><button class="btn pri" type="submit">Salvar</button></div>
+</form>
+</dialog>
 <dialog id="dlgE">
 <form id="frmE" novalidate>
   <h3 id="dlgETit">Nova entrada</h3>
@@ -1546,8 +1562,10 @@ async function baixarRepasses(banco,cred){
  const usados=new Set();let n=0;
  for(const e of pend){
   const alvo=+e.liquido||0;if(!alvo)continue;
-  const ok=cred.map((c,i)=>({c,i})).filter(({c,i})=>!usados.has(i)&&Math.abs(c.v-alvo)<=Math.max(1,alvo*0.005)&&c.d>=vdAddD(e.data,-2)&&c.d<=vdAddD(e.data,7))
-   .sort((a,b)=>Math.abs(a.c.v-alvo)-Math.abs(b.c.v-alvo))[0];
+  // valor igual, ou menor (anúncios, entregas sob demanda e mensalidade saem do repasse e não estão na planilha)
+  const perto=c=>Math.abs(c.v-alvo)<=Math.max(1,alvo*0.005),menor=c=>c.v<alvo&&c.v>=alvo*0.6&&/ifood|repasse/i.test(c.t||"");
+  const cand=cred.map((c,i)=>({c,i})).filter(({c,i})=>!usados.has(i)&&c.d>=vdAddD(e.data,-2)&&c.d<=vdAddD(e.data,7));
+  const ok=cand.filter(({c})=>perto(c)).sort((a,b)=>Math.abs(a.c.v-alvo)-Math.abs(b.c.v-alvo))[0]||cand.filter(({c})=>menor(c)).sort((a,b)=>Math.abs(a.c.d.localeCompare(e.data))-Math.abs(b.c.d.localeCompare(e.data))||b.c.v-a.c.v)[0];
   if(!ok)continue;usados.add(ok.i);
   await db.doc("entradas/"+e.id).set({...ent[e.id],rec:"recebido",dataRec:ok.c.d,dataPrev:e.data,data:ok.c.d,valorRec:ok.c.v,difRec:Math.round((ok.c.v-alvo)*100)/100,baixa:"extrato: "+(ok.c.t||"crédito")});n++;
  }
@@ -1644,7 +1662,11 @@ function dreDados(m){
  let ifRet=0;const addG=(gr,sk,v)=>{if(!v)return;const o=g[gr]||(g[gr]={t:0,s:{}});o.t+=v;o.s[sk]=(o.s[sk]||0)+v};
  entTodas().filter(e=>e.tipo==="ifood"&&e.dias&&(!dreLoja||(selId&&e.loja===selId))).forEach(e=>Object.entries(e.dias).forEach(([d,x])=>{if(d.slice(0,7)!==m)return;
   addG("Taxas de venda e financeiras","Comissão iFood (repasses)",+x.com||0);ifRet+=(+x.com||0)}));
- const ifManual=Object.entries(g["Taxas de venda e financeiras"]?.s||{}).filter(([k])=>/ifood/i.test(k)&&!/repasses/i.test(k)).reduce((a,[,v])=>a+v,0);
+ // descontos do repasse fora da planilha: pelo mês da semana de venda (quinta-feira da semana)
+ entTodas().filter(e=>e.tipo==="ifood"&&(e.ini?vdAdd(e.ini,3):e.data||"").slice(0,7)===m&&(!dreLoja||(selId&&e.loja===selId))).forEach(e=>{
+  addG("Marketing e vendas","Anúncios iFood",+e.anuncios||0);addG("Entregas","Entregas sob demanda iFood",+e.entregaSD||0);
+  addG("Taxas de venda e financeiras","Mensalidade iFood",+e.mensal||0);addG("Taxas de venda e financeiras","Outros descontos iFood",(+e.ajustes||0)+rpNaoId(e));ifRet+=rpExtra(e)});
+ const ifManual=Object.entries(g["Taxas de venda e financeiras"]?.s||{}).filter(([k])=>/ifood/i.test(k)&&!/repasses|^Mensalidade iFood$|^Outros descontos iFood$/i.test(k)).reduce((a,[,v])=>a+v,0);
  const G=n=>g[n]?.t||0;
  const bruta=rec.salao+rec.delivery+rec.ifood+rec.outra,ded=sum(DRE_DED,G),liq=bruta-ded,cmv=sum(DRE_CMV,G),lb=liq-cmv,op=sum(DRE_OP,G),res=lb-op,fora=sum(DRE_FORA,G);
  return {rec,g,bruta,ded,liq,cmv,lb,op,res,fora,fim:res-fora,semCat,share,ifRet,ifManual};
@@ -1688,7 +1710,7 @@ function renderDre(){
  if(dreReg==="comp")notas.push("Competência: despesas pelo mês a que se referem, pagas ou a pagar.");else notas.push("Caixa: só despesas pagas, pela data do pagamento.");
  notas.push("Receita = vendas da Saipos do mês (o voucher do parceiro pago pelo iFood fica de fora).");
  if(dreLoja)notas.push($("#dreAdm").checked?`Inclui ${pct(A.share,1).replace("%","")}% do Administrativo, pela participação no faturamento.`:"Sem o Administrativo / Central; marque a opção acima para dividir.");
- if(A.ifRet)notas.push(`A comissão do iFood (${brl(A.ifRet)}) vem dos repasses da planilha de pedidos.`);
+ if(A.ifRet)notas.push(`Os custos do iFood (${brl(A.ifRet)}: comissão, anúncios, entregas sob demanda, mensalidade e diferenças) vêm dos repasses.`);
  if(A.ifRet&&A.ifManual)notas.push(`Atenção: também há ${brl(A.ifManual)} lançados como despesa com "iFood" em Taxas de venda; pode estar contado duas vezes.`);
  if(A.semCat)notas.push(`${brl(A.semCat)} em despesas sem categoria do plano entraram em Outras despesas.`);
  $("#dreNota").textContent=notas.join(" ");
@@ -1790,6 +1812,10 @@ const rpDia=iso=>iso?rpSem[new Date(iso+"T12:00:00").getDay()]+" "+dBR(iso).slic
 const rpChave=e=>e.idLojaIfood||e.nomeIfood||"manual";
 function rpSoma(e){const D=Object.values(e.dias||{}),S=k=>D.reduce((a,d)=>a+(+d[k]||0),0);
  return {n:S("n")||+e.pedidos||0,nApp:S("nApp"),nEnt:S("nEnt"),liqEnt:S("liqEnt"),promo:S("promoLoja")||+e.promoLoja||0,incIf:S("incIf")||+e.incIf||0,cancN:S("cancN"),cancV:S("cancV"),tot:S("tot"),dias:Object.keys(e.dias||{}).length}}
+// descontos do iFood fora da planilha de pedidos (+ diferença não identificada no extrato)
+const rpDesc=e=>(+e.anuncios||0)+(+e.entregaSD||0)+(+e.mensal||0)+(+e.ajustes||0);
+const rpNaoId=e=>!aReceber(e)&&e.valorRec?Math.max(0,(+e.liquido||0)-(+e.valorRec||0)):0;
+const rpExtra=e=>rpDesc(e)+rpNaoId(e);
 function renderIfood(){
  const todos=entTodas().filter(e=>e.tipo==="ifood");
  // lojas do iFood
@@ -1807,15 +1833,15 @@ function renderIfood(){
  const dias=pd?Math.round((new Date(pd+"T12:00:00")-new Date(H+"T12:00:00"))/864e5):null;
  const d30=vdAdd(H,-30),rec30=rec.filter(e=>(e.dataRec||e.data)>=d30);
  const ult=[...L].filter(e=>e.ini).sort((a,b)=>b.ini.localeCompare(a.ini)),sem4=new Set([...new Set(ult.map(e=>e.ini))].slice(0,4)),U=ult.filter(e=>sem4.has(e.ini));
- const b4=sum(U,e=>e.bruto),c4=sum(U,e=>(+e.comissao||0)+(+e.taxas||0));
+ const b4=sum(U,e=>e.bruto),c4=sum(U,e=>(+e.comissao||0)+(+e.taxas||0)+rpExtra(e));
  $("#rpKpis").innerHTML=[
   ["dest","Próximo repasse",pd?brl(valProx):"—",pd?`${rpDia(pd)} · ${dias===0?"hoje":dias===1?"amanhã":"em "+dias+" dias"}`:"nenhum previsto"],
   ["","A receber do iFood",brl(sum(pend,e=>e.liquido)),`${pend.length} repasse(s)${atras.length?` · <strong style="color:var(--warn)">${atras.length} atrasado(s)</strong>`:""}`],
   ["","Recebido em 30 dias",brl(sum(rec30,e=>+e.valorRec||+e.liquido||0)),`${rec30.length} repasse(s)`],
-  ["","Ficou com o iFood",rpPct(c4,b4),b4?`comissão + taxa de serviço · últimas ${sem4.size} semana(s) · ${brl(c4)}`:"sem semanas importadas"]
+  ["","Ficou com o iFood",rpPct(c4,b4),b4?`comissão, taxas, anúncios e entregas · últimas ${sem4.size} semana(s) · ${brl(c4)}`:"sem semanas importadas"]
  ].map(([c,l,v,sub])=>`<div class="card rp-k ${c}"><span>${l}</span><b>${v}</b><small>${sub}</small></div>`).join("");
  // gráfico semanal
- const ws={};L.filter(e=>e.ini).forEach(e=>{const w=ws[e.ini]||(ws[e.ini]={rec:0,pen:0,ret:0});const r=(+e.comissao||0)+(+e.taxas||0);if(aReceber(e))w.pen+=+e.liquido||0;else w.rec+=+e.liquido||0;w.ret+=r});
+ const ws={};L.filter(e=>e.ini).forEach(e=>{const w=ws[e.ini]||(ws[e.ini]={rec:0,pen:0,ret:0});const r=(+e.comissao||0)+(+e.taxas||0)+rpExtra(e);if(aReceber(e))w.pen+=+e.liquido||0;else w.rec+=+e.valorRec||+e.liquido||0;w.ret+=r});
  const wk=Object.keys(ws).sort().slice(-10),mx=Math.max(1,...wk.map(k=>ws[k].rec+ws[k].pen+ws[k].ret));
  if(rpSemana&&!ws[rpSemana])rpSemana="";
  $("#rpGraf").classList.toggle("sel",!!rpSemana);
@@ -1828,25 +1854,45 @@ function renderIfood(){
  const card=e=>{const x=rpSoma(e),bruto=+e.bruto||0,com=+e.comissao||0,tx=+e.taxas||0,pr=+e.promo||0,liq=+e.liquido||0,recb=!aReceber(e),atr=!recb&&e.data<H;
   const st=recb?`<span class="rp-st ok">Recebido ${esc(dBR(e.dataRec||e.data).slice(0,5))}</span>`:atr?`<span class="rp-st at">Atrasado</span>`:x.dias&&x.dias<7?`<span class="rp-st pa">Parcial · ${x.dias}/7 dias</span>`:`<span class="rp-st rec">A receber</span>`;
   const chips=[x.n?`${x.n} pedidos`:"",x.n&&bruto?`ticket ${brl((x.tot||bruto)/x.n)}`:"",x.nApp||x.nEnt?`${x.nApp} pagos no app · ${x.nEnt} na entrega`:"",x.promo?`promoções da loja ${brl(x.promo)}`:"",x.incIf?`incentivo do iFood ${brl(x.incIf)}`:"",
-   x.cancN?`<span class="alerta">${x.cancN} cancelado(s) · ${brl(x.cancV)}</span>`:"",e.difRec?`<span class="${Math.abs(e.difRec)>=1?"alerta":""}">diferença no extrato ${brl(e.difRec)}</span>`:"",recb&&e.dataPrev&&e.dataRec&&e.dataRec>e.dataPrev?`<span class="alerta">caiu ${Math.round((new Date(e.dataRec)-new Date(e.dataPrev))/864e5)} dia(s) depois do previsto</span>`:""].filter(Boolean);
+   x.cancN?`<span class="alerta">${x.cancN} cancelado(s) · ${brl(x.cancV)}</span>`:"",recb&&e.dataPrev&&e.dataRec&&e.dataRec>e.dataPrev?`<span class="alerta">caiu ${Math.round((new Date(e.dataRec)-new Date(e.dataPrev))/864e5)} dia(s) depois do previsto</span>`:""].filter(Boolean);
   const dd=Object.entries(e.dias||{}).sort(([a],[b])=>a.localeCompare(b));
   return `<div class="rp${e.ini===rpSemana?" alvo":""}" id="rp-${esc(e.id)}">
    <div class="rp-h"><div class="q"><b>${brl(recb&&e.valorRec?e.valorRec:liq)}</b><span>${recb?"recebido":"previsto"} ${esc(rpDia(recb?(e.dataRec||e.data):e.data))} · vendas de ${esc(e.ini?dBR(e.ini).slice(0,5)+" a "+dBR(e.fim).slice(0,5):"—")}</span>${e.nomeIfood?`<span><b style="font:inherit;color:var(--ink)">${esc(e.nomeIfood)}</b>${e.lojaNome?" · "+esc(e.lojaNome):""}</span>`:""}</div>${st}</div>
    <div class="rp-w">
     <span>Vendido no iFood</span><span class="r">${brl(bruto)}</span>
-    <span class="m">− Comissão (${rpPct(com,bruto)})</span><span class="r neg">${brl(-com)}</span>
+    <span class="m">− Comissão${x.tot?` (${rpPct(com,x.tot)} do pago pelo cliente)`:` (${rpPct(com,bruto)})`}</span><span class="r neg">${brl(-com)}</span>
     ${tx?`<span class="m">− Taxa de serviço</span><span class="r neg">${brl(-tx)}</span>`:""}
     ${pr?`<span class="m">− Promoções</span><span class="r neg">${brl(-pr)}</span>`:""}
-    ${x.nEnt&&x.liqEnt<0?`<span class="m">  dos quais: comissão de pedidos pagos na entrega</span><span class="r m">${brl(x.liqEnt)}</span>`:""}
-    <span class="t">= Repasse</span><span class="r t">${brl(liq)}</span>
+    ${+e.anuncios?`<span class="m">− Anúncios</span><span class="r neg">${brl(-e.anuncios)}</span>`:""}
+    ${+e.entregaSD?`<span class="m">− Entregas sob demanda</span><span class="r neg">${brl(-e.entregaSD)}</span>`:""}
+    ${+e.mensal?`<span class="m">− Mensalidade</span><span class="r neg">${brl(-e.mensal)}</span>`:""}
+    ${+e.ajustes?`<span class="m">− Outros descontos</span><span class="r neg">${brl(-e.ajustes)}</span>`:""}
+    <span class="t">= Repasse${recb&&e.valorRec&&Math.abs((+e.valorRec)-liq)>=0.01?" previsto":""}</span><span class="r t">${brl(liq)}</span>
+    ${recb&&e.valorRec&&Math.abs((+e.valorRec)-liq)>=0.01?`<span class="m">Caiu no extrato</span><span class="r"><b>${brl(e.valorRec)}</b></span><span class="m" style="color:var(--warn)">Descontado a mais e não identificado</span><span class="r neg">${brl((+e.valorRec)-liq)}</span>`:""}
    </div>
    ${chips.length?`<div class="rp-chips">${chips.map(c=>c.startsWith("<span")?c:`<span>${c}</span>`).join("")}</div>`:""}
    ${e.obs&&!/^Parcial/.test(e.obs)?`<div class="rp-chips"><span>${esc(e.obs)}</span></div>`:""}
    ${dd.length?`<details><summary>Ver dia a dia (${dd.length})</summary><div class="scroll"><table><thead><tr><th>Dia</th><th>Pedidos</th><th>Pago pelo cliente</th><th>Comissão</th><th>Taxa serv.</th><th>Líquido</th></tr></thead><tbody>${dd.map(([d,v])=>`<tr><td>${esc(rpDia(d))}</td><td>${v.n||0}${v.cancN?` <span style="color:var(--warn)">(+${v.cancN} canc.)</span>`:""}</td><td>${brl(v.tot)}</td><td>${brl(-(+v.com||0))}</td><td>${brl(-(+v.serv||0))}</td><td><b>${brl(v.liq)}</b></td></tr>`).join("")}</tbody></table></div></details>`:""}
-   <div class="rp-acts">${recb?"":`<button class="btn sm pri" data-rr="${esc(e.id)}">Marcar recebido</button>`}${acts(e,"Relatório").replace('<div class="acts">','').replace(/<\/div>$/,'')}</div>
+   <div class="rp-acts">${recb?"":`<button class="btn sm pri" data-rr="${esc(e.id)}">Marcar recebido</button>`}<button class="btn sm" data-rpd="${esc(e.id)}">Anúncios e entregas</button>${acts(e,"Relatório").replace('<div class="acts">','').replace(/<\/div>$/,'')}</div>
   </div>`};
  $("#rpLista").innerHTML=lista.length?(rpSemana?`<button type="button" class="btn sm" data-rpw="${rpSemana}">← todas as semanas</button>`:"")+lista.map(card).join(""):`<div class="card vazio">${rpFiltro==="recebido"?"Nenhum repasse recebido ainda.":"Nada a receber do iFood."} Importe a planilha de pedidos em Conferência de caixa › Importar iFood, ou lance à mão em + Novo repasse.</div>`;
 }
+let rpDescId="";
+const rpNum=v=>{const x=parseFloat(String(v||"").replace(/[^\d,.-]/g,"").replace(/\.(?=\d{3}(\D|$))/g,"").replace(",","."));return isFinite(x)?Math.round(x*100)/100:0};
+const rpFmt=v=>v?String(v.toFixed(2)).replace(".",","):"";
+function rpDescCalc(){const e=ent[rpDescId];if(!e)return;const base=+e.liqPed||((+e.liquido||0)+rpDesc(e));const d=["#dAn","#dSd","#dMe","#dAj"].reduce((a,k)=>a+rpNum($(k).value),0);
+ $("#descRes").innerHTML=`Repasse dos pedidos ${brl(base)} − descontos ${brl(d)} = <b>${brl(base-d)}</b>`+(e.valorRec?` · caiu no extrato ${brl(e.valorRec)}${Math.abs(base-d-e.valorRec)>=0.01?` (<span style="color:var(--warn)">diferença ${brl(e.valorRec-(base-d))}</span>)`:" ✓"}`:"");
+ const fal=e.valorRec?Math.round((base-d-e.valorRec)*100)/100:0;$("#descDif").hidden=!(fal>0);$("#descDif").textContent=`Colocar os ${brl(fal)} que faltam em "Outros"`;$("#descDif").dataset.v=fal}
+document.addEventListener("click",ev=>{const b=ev.target.closest("[data-rpd]");if(!b)return;const e=ent[b.dataset.rpd];if(!e)return;if(precisaDb())return;rpDescId=b.dataset.rpd;
+ $("#descInfo").textContent=`Vendas de ${e.ini?dBR(e.ini)+" a "+dBR(e.fim):"—"}${e.nomeIfood?" · "+e.nomeIfood:""}. Esses valores estão no Portal do Parceiro (Financeiro › repasse da semana) e não vêm na planilha de pedidos.`;
+ $("#dAn").value=rpFmt(+e.anuncios||0);$("#dSd").value=rpFmt(+e.entregaSD||0);$("#dMe").value=rpFmt(+e.mensal||0);$("#dAj").value=rpFmt(+e.ajustes||0);$("#descErro").textContent="";rpDescCalc();$("#dlgDesc").showModal()});
+["#dAn","#dSd","#dMe","#dAj"].forEach(k=>$(k).addEventListener("input",rpDescCalc));
+$("#descDif").addEventListener("click",()=>{$("#dAj").value=rpFmt(rpNum($("#dAj").value)+(+$("#descDif").dataset.v||0));rpDescCalc()});
+$("#descCanc").addEventListener("click",()=>$("#dlgDesc").close());
+$("#frmDesc").addEventListener("submit",async ev=>{ev.preventDefault();const e=ent[rpDescId];if(!e)return;
+ const base=+e.liqPed||((+e.liquido||0)+rpDesc(e)),v={anuncios:rpNum($("#dAn").value),entregaSD:rpNum($("#dSd").value),mensal:rpNum($("#dMe").value),ajustes:rpNum($("#dAj").value)};
+ const liquido=Math.round((base-v.anuncios-v.entregaSD-v.mensal-v.ajustes)*100)/100;
+ try{await db.doc("entradas/"+rpDescId).set({...e,...v,liqPed:base,liquido,difRec:e.valorRec?Math.round((e.valorRec-liquido)*100)/100:e.difRec||0});$("#dlgDesc").close();toast("Descontos do iFood salvos.")}catch(x){$("#descErro").textContent="Não foi possível salvar: "+(x.message||x)}});
 document.addEventListener("click",ev=>{const t=ev.target.closest("#v-ifood [data-rpl],#v-ifood [data-rpf],#v-ifood [data-rpw]");if(!t)return;
  if(t.dataset.rpl!==undefined)rpLoja=t.dataset.rpl;else if(t.dataset.rpf){rpFiltro=t.dataset.rpf;rpSemana=""}else rpSemana=rpSemana===t.dataset.rpw?"":t.dataset.rpw;
  renderIfood()});
