@@ -82,8 +82,15 @@ const addD = (iso, n) => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(
 function pascoa(y) { const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), mes = Math.floor((h + l - 7 * m + 114) / 31), dia = ((h + l - 7 * m + 114) % 31) + 1; return `${y}-${String(mes).padStart(2, "0")}-${String(dia).padStart(2, "0")}`; }
 function feriados(y) { const P = pascoa(y); return new Set([`${y}-01-01`, addD(P, -48), addD(P, -47), addD(P, -2), `${y}-04-21`, `${y}-05-01`, addD(P, 60), `${y}-09-07`, `${y}-10-12`, `${y}-11-02`, `${y}-11-15`, `${y}-11-20`, `${y}-12-25`]); }
 const diaUtil = iso => { let d = iso; for (let i = 0; i < 10; i++) { const wd = new Date(d + "T12:00:00Z").getUTCDay(); if (wd !== 0 && wd !== 6 && !feriados(+d.slice(0, 4)).has(d)) return d; d = addD(d, 1); } return d; };
-// semana de vendas de segunda a domingo; repasse na quarta seguinte ao domingo
-const semanaDe = iso => { const wd = new Date(iso + "T12:00:00Z").getUTCDay(), ini = addD(iso, -((wd + 6) % 7)); return { ini, fim: addD(ini, 6), quarta: addD(ini, 9) }; };
+// Semana de vendas de segunda a domingo, cortada na virada do mês (como no Portal do Parceiro).
+// Plano de repasse MENSAL (o de vocês): paga na quarta-feira 3 semanas e meia depois do domingo da semana
+// (ex.: 07 a 13/12 → 06/01; 01 a 06/12 → 30/12). No plano semanal seria a quarta seguinte (domingo + 3).
+const PRAZO_REPASSE = 24;
+const semanaDe = iso => {
+  const wd = new Date(iso + "T12:00:00Z").getUTCDay(), seg = addD(iso, -((wd + 6) % 7)), dom = addD(seg, 6);
+  const m = iso.slice(0, 7), ini = seg.slice(0, 7) === m ? seg : m + "-01", fimMes = addD(addD(m + "-01", 32).slice(0, 7) + "-01", -1), fim = dom.slice(0, 7) === m ? dom : fimMes;
+  return { ini, fim, quarta: addD(dom, PRAZO_REPASSE) };
+};
 async function lancarRepasses(mapa, lojas) {
   const g = {};
   for (const q of dados.ifood) {
@@ -106,7 +113,7 @@ async function lancarRepasses(mapa, lojas) {
       ...(old || {}), tipo: "ifood", rec: "receber", data: diaUtil(o.quarta), quartaBase: o.quarta, ini: o.ini, fim: o.fim, conta: "ifood",
       bruto: r2(liqPed + comissao + taxas), comissao, taxas, promo: 0, promoLoja, incIf, liqPed, liquido, pedidos: Object.values(dias).reduce((a, d) => a + (+d.n || 0), 0),
       loja: o.unid, lojaNome: (lojas.find(x => x[0] === o.unid) || [, ""])[1], nomeIfood: o.nome, idLojaIfood: o.cod, dias, diasNaPlanilha: nd,
-      origem: "planilha de pedidos", obs: nd < 7 ? `Parcial: ${nd} de 7 dias da semana importados.` : "", atualizado: new Date().toLocaleString("pt-BR")
+      origem: "planilha de pedidos", diasPeriodo: Math.round((new Date(o.fim) - new Date(o.ini)) / 864e5) + 1, obs: "", atualizado: new Date().toLocaleString("pt-BR")
     });
     n++;
   }

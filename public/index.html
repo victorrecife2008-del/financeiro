@@ -464,7 +464,7 @@ details summary{cursor:pointer;padding:10px 16px;font-size:13px;color:var(--mut)
       <div class="vd-seg" role="group" aria-label="Mostrar"><button type="button" data-rpf="todos">Todos</button><button type="button" data-rpf="receber">A receber</button><button type="button" data-rpf="recebido">Recebidos</button></div>
       <button class="btn sm pri" data-nova="ifood">+ Novo repasse</button></div>
     <div id="rpLista" class="rp-lista"></div>
-    <p class="small mut">O iFood fecha as vendas de segunda a domingo e paga na quarta-feira seguinte na conta iFood Pago (feriado: próximo dia útil). Os repasses entram sozinhos quando você importa a planilha de pedidos em Conferência de caixa › Importar iFood, e são baixados ao importar o OFX do iFood Pago em Extratos.</p>
+    <p class="small mut">O iFood fecha as vendas de segunda a domingo (cortando na virada do mês) e, no plano de repasse mensal de vocês, paga cerca de 3 semanas e meia depois, numa quarta-feira, na conta iFood Pago (feriado: próximo dia útil). Anúncios e entregas sob demanda são informados à mão em cada repasse. Os repasses entram sozinhos quando você importa a planilha de pedidos em Conferência de caixa › Importar iFood, e são baixados ao importar o OFX do iFood Pago em Extratos.</p>
   </section>
 
   <section class="view" id="v-transferencias">
@@ -1809,6 +1809,7 @@ let rpLoja="",rpFiltro="todos",rpSemana="";
 const rpPct=(x,b)=>b?(x/b*100).toFixed(1).replace(".",",")+"%":"—";
 const rpSem=["dom","seg","ter","qua","qui","sex","sáb"];
 const rpDia=iso=>iso?rpSem[new Date(iso+"T12:00:00").getDay()]+" "+dBR(iso).slice(0,5):"—";
+const rpPer=e=>+e.diasPeriodo||(e.ini&&e.fim?Math.round((new Date(e.fim)-new Date(e.ini))/864e5)+1:7);
 const rpChave=e=>e.idLojaIfood||e.nomeIfood||"manual";
 function rpSoma(e){const D=Object.values(e.dias||{}),S=k=>D.reduce((a,d)=>a+(+d[k]||0),0);
  return {n:S("n")||+e.pedidos||0,nApp:S("nApp"),nEnt:S("nEnt"),liqEnt:S("liqEnt"),promo:S("promoLoja")||+e.promoLoja||0,incIf:S("incIf")||+e.incIf||0,cancN:S("cancN"),cancV:S("cancV"),tot:S("tot"),dias:Object.keys(e.dias||{}).length}}
@@ -1852,7 +1853,7 @@ function renderIfood(){
  let lista=rpFiltro==="receber"?pend:rpFiltro==="recebido"?rec.slice(0,30):[...pend,...rec.slice(0,12)];
  if(rpSemana)lista=L.filter(e=>e.ini===rpSemana);
  const card=e=>{const x=rpSoma(e),bruto=+e.bruto||0,com=+e.comissao||0,tx=+e.taxas||0,pr=+e.promo||0,liq=+e.liquido||0,recb=!aReceber(e),atr=!recb&&e.data<H;
-  const st=recb?`<span class="rp-st ok">Recebido ${esc(dBR(e.dataRec||e.data).slice(0,5))}</span>`:atr?`<span class="rp-st at">Atrasado</span>`:x.dias&&x.dias<7?`<span class="rp-st pa">Parcial · ${x.dias}/7 dias</span>`:`<span class="rp-st rec">A receber</span>`;
+  const st=recb?`<span class="rp-st ok">Recebido ${esc(dBR(e.dataRec||e.data).slice(0,5))}</span>`:atr?`<span class="rp-st at">Atrasado</span>`:x.dias&&x.dias<rpPer(e)?`<span class="rp-st pa">Parcial · ${x.dias}/${rpPer(e)} dias</span>`:`<span class="rp-st rec">A receber</span>`;
   const chips=[x.n?`${x.n} pedidos`:"",x.n&&bruto?`ticket ${brl((x.tot||bruto)/x.n)}`:"",x.nApp||x.nEnt?`${x.nApp} pagos no app · ${x.nEnt} na entrega`:"",x.promo?`promoções da loja ${brl(x.promo)}`:"",x.incIf?`incentivo do iFood ${brl(x.incIf)}`:"",
    x.cancN?`<span class="alerta">${x.cancN} cancelado(s) · ${brl(x.cancV)}</span>`:"",recb&&e.dataPrev&&e.dataRec&&e.dataRec>e.dataPrev?`<span class="alerta">caiu ${Math.round((new Date(e.dataRec)-new Date(e.dataPrev))/864e5)} dia(s) depois do previsto</span>`:""].filter(Boolean);
   const dd=Object.entries(e.dias||{}).sort(([a],[b])=>a.localeCompare(b));
