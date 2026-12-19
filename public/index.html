@@ -165,7 +165,7 @@ aside .sec{font-size:12px;color:#7f88a6;padding:16px 12px 6px}
 </style>
 <div id="login" hidden><div class="box">
   <div class="lg">R$</div><h1>Financeiro</h1><p class="mut">Extratos, comprovantes, vendas e notas fiscais da empresa.</p>
-  <form id="passo1" class="lgf" autocomplete="on" onsubmit="return false"><input id="loginEmail" type="email" autocomplete="username" placeholder="seu@email.com" aria-label="E-mail"><input id="loginSenha" type="password" autocomplete="current-password" placeholder="Senha" aria-label="Senha"><button class="btn pri" id="loginBtn" type="submit">Entrar</button><p class="small mut" style="margin:0">Esqueceu a senha? Peça a um administrador para redefinir.</p></form>
+  <form id="passo1" class="lgf" autocomplete="on" onsubmit="return false"><div id="lgContas" class="lgContas" hidden></div><input id="loginEmail" name="email" type="email" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="seu@email.com" aria-label="E-mail"><div class="lgSenha"><input id="loginSenha" name="password" type="password" autocomplete="current-password" placeholder="Senha" aria-label="Senha"><button type="button" id="lgVer" aria-pressed="false">Mostrar</button></div><button class="btn pri" id="loginBtn" type="submit">Entrar</button><p class="small mut" style="margin:0">Esqueceu a senha? Peça a um administrador para redefinir.</p></form>
   <form id="primeiro" class="lgf" hidden onsubmit="return false"><p class="small" style="margin:0"><b>Primeiro acesso do administrador geral</b><br><span class="mut">Crie a senha da conta principal. Isso só pode ser feito uma vez.</span></p><input id="pEmail" type="email" autocomplete="username" placeholder="E-mail do administrador geral" aria-label="E-mail"><input id="pSenha" type="password" autocomplete="new-password" placeholder="Nova senha (mín. 8 caracteres)" aria-label="Nova senha"><input id="pConf" type="password" autocomplete="new-password" placeholder="Repita a senha" aria-label="Repita a senha"><button class="btn pri" id="pBtn" type="submit">Criar conta e entrar</button></form>
   <div id="passo2" hidden></div>
   <p id="loginMsg" class="mut"></p>
@@ -782,6 +782,17 @@ body{-webkit-tap-highlight-color:transparent}
  body.menuOn{overflow:hidden}
  .updBar{bottom:calc(16px + env(safe-area-inset-bottom))}
 }
+
+.lgContas{display:grid;gap:6px;text-align:left}
+.lgConta{display:flex;align-items:center;border:1px solid var(--line);border-radius:12px;background:var(--card);overflow:hidden}
+.lgConta.on{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue) inset}
+.lgConta button{border:0;background:none;cursor:pointer;color:var(--ink);font:inherit}
+.lgConta [data-lg]{flex:1;display:flex;align-items:center;gap:10px;padding:8px 10px;min-width:0;text-align:left}
+.lgConta [data-lg] b{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--blue);color:#fff;font-size:14px;flex:none}
+.lgConta [data-lg] span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.lgConta .x{width:40px;align-self:stretch;color:var(--mut)}
+.lgSenha{position:relative;display:flex}.lgSenha input{flex:1;padding-right:84px!important}
+.lgSenha button{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--lnk);font-weight:600;font-size:13px;cursor:pointer;padding:6px 8px}
 </style>
 
 <dialog id="dlg">

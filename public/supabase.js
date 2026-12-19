@@ -133,7 +133,24 @@ const sampleApi = cfg.leituraIA ? sampleRemoto : window.LeitorLocal;
 let resolver; window.__firebaseApi = new Promise(r => resolver = r);
 let precisaPrimeiro = false;
 const passo = () => { $("#passo1").hidden = precisaPrimeiro; $("#primeiro").hidden = !precisaPrimeiro; };
-try { $("#loginEmail").value = localStorage.getItem("fin_email") || ""; } catch { }
+// lembra os últimos e-mails usados para entrar (nunca a senha; a senha fica com o gerenciador de senhas do celular)
+const lerEmails = () => { try { const l = JSON.parse(localStorage.getItem("fin_emails") || "[]"); const u = localStorage.getItem("fin_email"); return [...new Set([u, ...l].filter(Boolean))].slice(0, 5); } catch { return []; } };
+const salvarEmail = em => { try { const l = [em, ...lerEmails().filter(x => x !== em)].slice(0, 5); localStorage.setItem("fin_emails", JSON.stringify(l)); localStorage.setItem("fin_email", em); } catch { } };
+const tirarEmail = em => { try { const l = lerEmails().filter(x => x !== em); localStorage.setItem("fin_emails", JSON.stringify(l)); if (localStorage.getItem("fin_email") === em) localStorage.setItem("fin_email", l[0] || ""); } catch { } };
+const escH = x => String(x).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function mostrarEmails() {
+  const l = lerEmails(), box = $("#lgContas"); if (!box) return;
+  box.hidden = !l.length;
+  box.innerHTML = l.length ? `<span class="small mut">Últimos acessos</span>` + l.map(em => `<div class="lgConta${em === $("#loginEmail").value ? " on" : ""}"><button type="button" data-lg="${escH(em)}"><b>${escH(em.slice(0, 1).toUpperCase())}</b><span>${escH(em)}</span></button><button type="button" class="x" data-lgx="${escH(em)}" aria-label="Esquecer ${escH(em)}" title="Esquecer este e-mail">✕</button></div>`).join("") : "";
+}
+{ const l = lerEmails(); if (l[0]) $("#loginEmail").value = l[0]; mostrarEmails(); }
+$("#lgContas")?.addEventListener("click", e => {
+  const x = e.target.closest("[data-lgx]"); if (x) { tirarEmail(x.dataset.lgx); if ($("#loginEmail").value === x.dataset.lgx) $("#loginEmail").value = lerEmails()[0] || ""; mostrarEmails(); return; }
+  const b = e.target.closest("[data-lg]"); if (b) { $("#loginEmail").value = b.dataset.lg; mostrarEmails(); $("#loginSenha").focus(); }
+});
+$("#loginEmail").addEventListener("input", mostrarEmails);
+$("#lgVer")?.addEventListener("click", () => { const i = $("#loginSenha"), v = i.type === "password"; i.type = v ? "text" : "password"; $("#lgVer").textContent = v ? "Ocultar" : "Mostrar"; $("#lgVer").setAttribute("aria-pressed", v); });
+new MutationObserver(() => { if (!$("#login").hidden && $("#loginEmail").value && !$("#loginSenha").value) setTimeout(() => $("#loginSenha").focus(), 50); }).observe($("#login"), { attributes: true, attributeFilter: ["hidden"] });
 $("#passo1").addEventListener("submit", async e => {
   e.preventDefault();
   const email = $("#loginEmail").value.trim().toLowerCase(), password = $("#loginSenha").value;
@@ -143,8 +160,8 @@ $("#passo1").addEventListener("submit", async e => {
   const { error } = await sb.auth.signInWithPassword({ email, password });
   $("#loginBtn").disabled = false;
   if (error) { mostrar(/invalid|credentials/i.test(error.message) ? "E-mail ou senha incorretos." : /rate|too many/i.test(error.message) ? "Muitas tentativas. Aguarde alguns minutos." : "Não foi possível entrar: " + error.message, true); return; }
-  try { localStorage.setItem("fin_email", email); } catch { }
-  $("#loginSenha").value = "";
+  salvarEmail(email); mostrarEmails();
+  $("#loginSenha").value = ""; $("#loginSenha").type = "password";
 });
 // primeiro acesso do administrador geral (só enquanto a conta dele não existe)
 const fnPub = (corpo) => fetch(cfg.url + "/functions/v1/usuarios", { method: "POST", headers: { "content-type": "application/json", apikey: cfg.chave, Authorization: "Bearer " + cfg.chave }, body: JSON.stringify(corpo) }).then(r => r.json()).catch(() => ({}));
