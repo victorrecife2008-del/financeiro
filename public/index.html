@@ -1262,7 +1262,7 @@ function renderLanc(cs){
    <td>${conta}</td>
    <td>${chipVenc(c)}<div class="chips">${chipNf(c)}</div></td>
    <td class="num">${brl(c.valor)}</td>
-   <td><div class="acts">${chipsDocs(c)}${c.auto&&!c.revisado?`<button class="btn sm pri" data-ok="${esc(c.id)}">Confirmar</button>`:""}${c.situacao==="apagar"?`<button class="btn sm" data-pg="${esc(c.id)}">Marcar pago</button>`:""}<button class="btn sm" data-ed="${esc(c.id)}">Editar</button><button class="btn sm" data-del="${esc(c.id)}">Excluir</button></div></td></tr>`}).join("");
+   <td><div class="acts">${chipsDocs(c)}${nfSt(c)==="pendente"?`<button class="btn sm" data-nfadd="${esc(c.id)}" title="Anexar a nota fiscal (XML, PDF ou foto)">+ Nota</button>`:""}${c.auto&&!c.revisado?`<button class="btn sm pri" data-ok="${esc(c.id)}">Confirmar</button>`:""}${c.situacao==="apagar"?`<button class="btn sm" data-pg="${esc(c.id)}">Marcar pago</button>`:""}<button class="btn sm" data-ed="${esc(c.id)}">Editar</button><button class="btn sm" data-del="${esc(c.id)}">Excluir</button></div></td></tr>`}).join("");
  $("#lVazio").innerHTML=v.length?"":`<div class="vazio">${cs.length?"Nada com esses filtros.":"Nenhuma despesa em "+esc(nomeMes(ym))+". Envie um comprovante ou lance à mão."}</div>`;
  $("#total").innerHTML=v.length?`<span>${v.length} lançamento(s)</span><span>${brl(soma(v))}</span>`:"";
 }
@@ -1270,7 +1270,7 @@ function renderLanc(cs){
 function renderAp(ap){
  ap=ap.slice().sort((a,b)=>(a.venc||"").localeCompare(b.venc||""));
  $("#tAp tbody").innerHTML=ap.map(c=>`<tr><td>${esc(dBR(c.venc))}</td><td><div class="ds">${esc(c.fav||c.desc||"Boleto")}</div><div class="sub">${esc(c.desc&&c.desc!==c.fav?c.desc:"")}</div></td><td>${esc(dBR(c.emissao))}</td><td>${chipVenc(c)}</td><td class="num">${brl(c.valor)}</td>
-  <td><div class="acts">${chipsDocs(c)}<button class="btn sm pri" data-pg="${esc(c.id)}">Marcar pago</button><button class="btn sm" data-ed="${esc(c.id)}">Editar</button></div></td></tr>`).join("");
+  <td><div class="acts">${chipsDocs(c)}${nfSt(c)==="pendente"?`<button class="btn sm" data-nfadd="${esc(c.id)}" title="Anexar a nota fiscal (XML, PDF ou foto)">+ Nota</button>`:""}<button class="btn sm pri" data-pg="${esc(c.id)}">Marcar pago</button><button class="btn sm" data-ed="${esc(c.id)}">Editar</button></div></td></tr>`).join("");
  $("#apVazio").innerHTML=ap.length?"":`<div class="vazio">Nenhum boleto a pagar. Boletos enviados sem comprovante de pagamento aparecem aqui.</div>`;
  $("#apTot").innerHTML=ap.length?`<span>${ap.length} conta(s)</span><span>${brl(soma(ap))}</span>`:"";
  {const v=ap.filter(c=>dias(c.venc,hoje())<0).length,s7=ap.filter(c=>{const d=dias(c.venc,hoje());return d>=0&&d<=7}).length;
@@ -1362,9 +1362,9 @@ async function processar(files){
  if(precisaDb())return;
  if(!assets){toast("Só editores do app podem enviar arquivos.");return}
  if(view!=="painel")location.hash="painel";
- const fila=$("#fila"),res={ok:0,rev:0,dup:0,erro:0,n:0};let ultimo=null;
+ const fila=$("#fila"),res={ok:0,rev:0,dup:0,erro:0,n:0,nf:0};let ultimo=null;const notas=[],criados=new Set();
  const cab=document.createElement("div");cab.className="lote";fila.prepend(cab);
- const atualizarCab=(fim)=>{cab.innerHTML=`<b>${fim?"Lote concluído":"Lendo lote…"}</b> ${res.ok+res.rev+res.erro} de ${res.n||files.length} · <span class="ok">${res.ok} lançada(s)</span>${res.dup?` · ${res.dup} possível(is) duplicada(s)`:""}${res.rev?` · <span class="er">${res.rev} para preencher</span>`:""}${res.erro?` · <span class="er">${res.erro} não enviado(s)</span>`:""}${fim&&(res.ok||res.rev)?` · <a href="#lancamentos" data-lote-rev>Revisar</a>`:""}`};
+ const atualizarCab=(fim)=>{cab.innerHTML=`<b>${fim?"Lote concluído":"Lendo lote…"}</b> ${res.ok+res.rev+res.erro+res.nf} de ${res.n||files.length} · <span class="ok">${res.ok} lançada(s)</span>${res.nf?` · ${res.nf} nota(s) fiscal(is) ligada(s)`:""}${res.dup?` · ${res.dup} possível(is) duplicada(s)`:""}${res.rev?` · <span class="er">${res.rev} para preencher</span>`:""}${res.erro?` · <span class="er">${res.erro} não enviado(s)</span>`:""}${fim&&(res.ok||res.rev)?` · <a href="#lancamentos" data-lote-rev>Revisar</a>`:""}`};
  atualizarCab(false);
  // 1) envia cada arquivo e descobre se é um PDF com vários comprovantes
  const itens=[];
@@ -1379,13 +1379,19 @@ async function processar(files){
  // 2) lê os comprovantes (3 de cada vez)
  const ler=async it=>{
   let st=it.st;if(!st){const r=document.createElement("div");r.innerHTML=`<span class="nm"></span><span class="st">Lendo…</span>`;r.querySelector(".nm").textContent=it.nome;it.row.after(r);st=r.querySelector(".st")}
+  // nota fiscal no meio do lote? liga ao boleto/pagamento em vez de virar outra despesa
+  try{const xml=/\.xml$/i.test(it.nome)||/xml/.test(it.f.type);let tx=it.texto;
+   if(!xml&&tx==null&&(it.f.type==="application/pdf"||/\.pdf$/i.test(it.f.name))){try{tx=(await lerPdf(it.f)).texto}catch(e){tx=""}}
+   if(xml||(tx&&/DANFE|DOCUMENTO AUXILIAR DA NOTA|NOTA FISCAL (DE SERVI|ELETR)|NFS-?e\b|CHAVE DE ACESSO/i.test(tx)&&!/COMPROVANTE DE (PAGAMENTO|TRANSFER)|PIX ENVIADO/i.test(tx))){
+    notas.push({...it,st});st.textContent="Nota fiscal: vou ligar ao boleto/pagamento no fim do lote…";return}
+  }catch(e){}
   if(!sample){await salvarRevisar(it,st,"leitura automática indisponível");return}
   st.textContent="Lendo o documento…";
   try{
    const r=it.texto!=null?await sample.json(PROMPT+"\n\nTexto do documento:\n<<<\n"+it.texto+"\n>>>",{modelTier:"quick"}):await extrair(it.f);
    if(!r||typeof r!=="object"||!(parseFloat(String(r.valor).replace(",","."))>0))throw new Error("sem valor");
    const doc=montar(r,it.up.id,it.nome);if(it.pag)doc.arqPag=it.pag;
-   await db.doc("comprovantes/"+novoId()).set(doc);
+   const nid=novoId();await db.doc("comprovantes/"+nid).set(doc);criados.add(nid);
    ultimo=dataRef(doc).slice(0,7);res.ok++;if(doc.dup)res.dup++;
    st.textContent=`✓ ${brl(doc.valor)} · ${doc.fav||doc.desc} · ${doc.situacao==="apagar"?"a pagar até "+dBR(doc.venc):"pago em "+dBR(doc.data)}${doc.cc?" · "+doc.cc:""}${doc.dup?" · possível duplicado":""}`;st.className="st ok";
   }catch(e){
@@ -1400,6 +1406,9 @@ async function processar(files){
   catch(e){res.erro++;st.textContent="Não foi possível salvar: "+(e.message||e);st.className="st er"}
  };
  let k=0;await Promise.all(Array.from({length:Math.min(3,itens.length)},async()=>{while(k<itens.length)await ler(itens[k++])}));
+ // notas fiscais do lote: ligadas depois, preferindo os boletos/pagamentos enviados juntos
+ for(const it of notas){try{await new Promise(r=>setTimeout(r,150));const r=await lerNota(it.f);const x=await ligarNota(r,it.up,it.nome,criados);it.st.textContent=x.txt;it.st.className="st "+(x.ok?"ok":"er");res.nf++}
+  catch(e){await salvarRevisar(it,it.st,"nota fiscal que não consegui ler")}atualizarCab(false)}
  atualizarCab(true);
  toast(`Lote: ${res.ok} despesa(s) lançada(s)${res.rev?`, ${res.rev} para preencher à mão`:""}${res.dup?`, ${res.dup} possível(is) duplicada(s)`:""}. Confira em Despesas › Para revisar.`);
  if(ultimo&&ultimo!==ym)setMes(ultimo);
@@ -2179,26 +2188,39 @@ async function lerNota(f){
 }
 const nfCampos=(r,arqId,arqNome)=>({nfStatus:"com",nfTipo:NF_TIPOS.includes(r.tipo)?r.tipo:(r.tipo==="outro"?"Cupom / outro":"NF-e"),nfNum:String(r.numero||"").slice(0,30),nfChave:String(r.chave||"").replace(/\D/g,"").slice(0,44),nfData:okData(r.emissao),nfValor:Math.round((parseFloat(String(r.valor).replace(",","."))||0)*100)/100,nfArq:arqId||"",nfArqNome:arqNome||"",nfMotivo:""});
 
+// liga uma nota fiscal já lida ao pagamento/boleto de mesmo valor (e CNPJ); se não achar, lança como conta a pagar
+async function ligarNota(r,up,nome,prefer){
+ const nf=nfCampos(r,up.id,nome),doc=docLimpo(r.emitente_doc);
+ const cands=todos().filter(c=>nfSt(c)!=="com"&&Math.abs((+c.valor||0)-nf.nfValor)<=Math.max(.01,nf.nfValor*.005)&&(!nf.nfData||Math.abs(dias(dataRef(c)||nf.nfData,nf.nfData))<=45));
+ const ordem=c=>(prefer&&prefer.has(c.id)?0:2)+(doc&&docLimpo(c.favDoc)===doc?0:1)+(c.forma==="boleto"||c.situacao==="apagar"?0:0.5);
+ const best=cands.filter(c=>!doc||!c.favDoc||docLimpo(c.favDoc)===doc).sort((x,y)=>ordem(x)-ordem(y))[0]||null;
+ if(best){const {id,...c}=best;const d={...c,...nf,favDoc:c.favDoc||doc,fav:c.fav||String(r.emitente||"").slice(0,120)};guardarAnterior(c,d,"nfArq");await db.doc("comprovantes/"+id).set(d);
+  return {ok:true,txt:`✓ Nota ${nf.nfNum||""} ligada ${c.situacao==="apagar"?"ao boleto":"ao pagamento"} de ${brl(c.valor)} (${c.fav||c.desc||""}, ${dBR(dataRef(c))})`}}
+  await db.doc("comprovantes/"+novoId()).set({forma:"outro",situacao:"apagar",data:"",emissao:nf.nfData,venc:nf.nfData||hoje(),valor:nf.nfValor,fav:String(r.emitente||"").slice(0,120),favDoc:doc,desc:String(r.descricao||r.emitente||"Nota fiscal").slice(0,160),tipo:"Despesa",cat,pessoal:false,conta:"itau",contaP:"",origem:"",origObs:"",obs:"Nota sem pagamento encontrado: confira o vencimento",arq:"",arqNome:"",auto:true,revisado:false,dup:false,criado:new Date().toLocaleString("pt-BR"),...nf});
+ return {ok:false,txt:`Nenhum boleto ou pagamento de ${brl(nf.nfValor)} encontrado: a nota foi lançada em A pagar para revisar.`};
+}
 async function enviarNotas(files){
  if(precisaDb())return;if(!assets){toast("Só editores do app podem enviar arquivos.");return}
  for(const f of files){
   const row=document.createElement("div");row.innerHTML=`<span class="nm"></span><span class="st">Lendo a nota…</span>`;row.querySelector(".nm").textContent=f.name;$("#nfFila").prepend(row);const st=row.querySelector(".st");
-  try{
-   const r=await lerNota(f);const up=await assets.upload(f);
-   const nf=nfCampos(r,up.id,f.name),doc=docLimpo(r.emitente_doc);
-   const cands=todos().filter(c=>nfSt(c)!=="com"&&Math.abs((+c.valor||0)-nf.nfValor)<=Math.max(.01,nf.nfValor*.005)&&(!nf.nfData||Math.abs(dias(dataRef(c)||nf.nfData,nf.nfData))<=45));
-   const best=cands.find(c=>doc&&docLimpo(c.favDoc)===doc)||cands.find(c=>!c.favDoc)||null;
-   if(best){
-    const {id,...c}=best;await db.doc("comprovantes/"+id).set({...c,...nf,favDoc:c.favDoc||doc,fav:c.fav||String(r.emitente||"").slice(0,120)});
-    st.textContent=`✓ Ligada ao pagamento de ${brl(c.valor)} em ${dBR(dataRef(c))} (${c.fav||c.desc||""})`;st.className="st ok";
-   }else{
-    const cat=[...CATS.Despesa].includes(catNova(r.categoria))?catNova(r.categoria):CAT_PADRAO;
-    await db.doc("comprovantes/"+novoId()).set({forma:"outro",situacao:"apagar",data:"",emissao:nf.nfData,venc:nf.nfData||hoje(),valor:nf.nfValor,fav:String(r.emitente||"").slice(0,120),favDoc:doc,desc:String(r.descricao||r.emitente||"Nota fiscal").slice(0,160),tipo:"Despesa",cat,pessoal:false,conta:"itau",contaP:"",origem:"",origObs:"",obs:"Nota sem pagamento encontrado: confira o vencimento",arq:"",arqNome:"",auto:true,revisado:false,dup:false,criado:new Date().toLocaleString("pt-BR"),...nf});
-    st.textContent=`Nenhum pagamento de ${brl(nf.nfValor)} encontrado: lançada em Contas a pagar para revisar.`;st.className="st er";
-   }
-  }catch(e){st.textContent="Não consegui ler: "+((e&&e.code)==="rate_limited"?"muitas leituras seguidas.":(e&&e.message)||e);st.className="st er"}
+  try{const r=await lerNota(f);const up=await assets.upload(f);const x=await ligarNota(r,up,f.name);st.textContent=x.txt;st.className="st "+(x.ok?"ok":"er")}
+  catch(e){st.textContent="Não consegui ler: "+((e&&e.code)==="rate_limited"?"muitas leituras seguidas.":(e&&e.message)||e);st.className="st er"}
  }
 }
+// botão "Anexar nota" numa despesa: liga a nota a ESSA despesa
+let nfAlvo="";
+document.addEventListener("click",e=>{const b=e.target.closest("[data-nfadd]");if(!b)return;if(precisaDb())return;if(!assets){toast("Só editores do app podem enviar arquivos.");return}nfAlvo=b.dataset.nfadd;$("#nfLinha").click()});
+async function anexarNotaEm(id,f){
+ const c=comp[id];if(!c)return;toast("Lendo a nota…",true);
+ try{const up=await assets.upload(f);let r=null;try{r=await lerNota(f)}catch(e){}
+  const nf=r?nfCampos(r,up.id,f.name):{nfStatus:"com",nfTipo:/\.xml$/i.test(f.name)?"NF-e":"NF-e",nfArq:up.id,nfArqNome:f.name,nfMotivo:""};
+  const d={...c,...nf,favDoc:c.favDoc||docLimpo(r?.emitente_doc)||""};guardarAnterior(c,d,"nfArq");await db.doc("comprovantes/"+id).set(d);
+  const dif=r&&nf.nfValor&&Math.abs(nf.nfValor-(+c.valor||0))>0.01;
+  toast(`Nota${nf.nfNum?" "+nf.nfNum:""} anexada a ${c.fav||c.desc||"despesa"}.`+(dif?` Atenção: valor da nota ${brl(nf.nfValor)} diferente da despesa ${brl(c.valor)}.`:"")+(r?"":" (não consegui ler os dados; o arquivo ficou guardado)"));
+ }catch(e){toast("Não foi possível anexar a nota: "+(e.message||e))}
+}
+{const i=document.createElement("input");i.type="file";i.id="nfLinha";i.accept=".xml,text/xml,application/xml,application/pdf,image/*";i.hidden=true;document.body.appendChild(i);
+ i.addEventListener("change",()=>{const f=i.files[0];i.value="";if(f&&nfAlvo)anexarNotaEm(nfAlvo,f)})}
 const nfIn=$("#nfIn");nfIn.addEventListener("change",()=>{const fs=[...nfIn.files];nfIn.value="";if(fs.length)enviarNotas(fs)});
 const nfDrop=$("#nfDrop");
 nfDrop.addEventListener("dragover",e=>{e.preventDefault();nfDrop.classList.add("on")});
