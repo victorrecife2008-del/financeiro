@@ -769,7 +769,7 @@ body{-webkit-tap-highlight-color:transparent}
 @media(max-width:900px){.updBar{bottom:calc(70px + env(safe-area-inset-bottom))}}
 
 /* ===== celular igual ao computador: menu lateral escuro (gaveta) ===== */
-.menuBtn{display:none}
+.menuBtn,.menuFundo{display:none}
 @media(max-width:900px){
  .tabs,#mais{display:none!important}
  .content{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
@@ -777,7 +777,7 @@ body{-webkit-tap-highlight-color:transparent}
  .menuBtn svg{width:24px;height:24px}
  aside{display:flex!important;position:fixed;inset:0 auto 0 0;z-index:40;width:min(290px,84vw);height:100dvh;padding:calc(18px + env(safe-area-inset-top)) 12px calc(14px + env(safe-area-inset-bottom));transform:translateX(-105%);transition:transform .22s ease;box-shadow:8px 0 30px rgba(0,0,0,.35)}
  body.menuOn aside{transform:none}
- .menuFundo{position:fixed;inset:0;z-index:39;background:rgba(5,10,30,.5);opacity:0;pointer-events:none;transition:opacity .22s}
+ .menuFundo{display:block;position:fixed;inset:0;z-index:39;background:rgba(5,10,30,.5);opacity:0;pointer-events:none;transition:opacity .22s}
  body.menuOn .menuFundo{opacity:1;pointer-events:auto}
  body.menuOn{overflow:hidden}
  .updBar{bottom:calc(16px + env(safe-area-inset-bottom))}
