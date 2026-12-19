@@ -173,7 +173,7 @@ aside .sec{font-size:12px;color:#7f88a6;padding:16px 12px 6px}
 <aside>
   <div class="logo"><i>R$</i>Financeiro</div>
   <nav id="nav"></nav>
-  <div class="side-ft"><div class="user" data-usuario></div><button class="btn sm" data-senha style="width:100%;margin-bottom:8px;background:transparent;color:#c9d0e6;border-color:#2a3358">Trocar minha senha</button><button class="btn sm" data-sair style="width:100%;margin-bottom:8px;background:transparent;color:#c9d0e6;border-color:#2a3358">Sair</button><button class="btn sm pri" data-instalar hidden style="width:100%">Instalar app</button></div>
+  <div class="side-ft"><div class="user" data-usuario></div><div data-versao style="font-size:11px;margin:-4px 0 8px;opacity:.8"></div><button class="btn sm" data-atualizar style="width:100%;margin-bottom:8px;background:transparent;color:#c9d0e6;border-color:#2a3358">Procurar atualização</button><button class="btn sm" data-senha style="width:100%;margin-bottom:8px;background:transparent;color:#c9d0e6;border-color:#2a3358">Trocar minha senha</button><button class="btn sm" data-sair style="width:100%;margin-bottom:8px;background:transparent;color:#c9d0e6;border-color:#2a3358">Sair</button><button class="btn sm pri" data-instalar hidden style="width:100%">Instalar app</button></div>
 </aside>
 <div>
   <div class="top">
@@ -762,6 +762,9 @@ body{-webkit-tap-highlight-color:transparent}
 }
 @media(max-width:520px){dialog .dois{grid-template-columns:minmax(0,1fr)!important}}
 
+.updBar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));z-index:50;display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);box-shadow:0 10px 30px #0004;border-radius:14px;padding:10px 12px;font-size:14px;width:max-content;max-width:calc(100% - 24px)}
+.updBar[hidden]{display:none}.updBar span{flex:1}
+@media(max-width:900px){.updBar{bottom:calc(70px + env(safe-area-inset-bottom))}}
 </style>
 
 <dialog id="dlg">
@@ -1050,7 +1053,7 @@ const lnk=(k,tab)=>`<a href="#${k}" data-v="${k}">${svgI(k)}${tab?`<span>${tab==
 $("#nav").innerHTML=GRUPOS.map(([g,ks])=>`<div class="sec">${g}</div>`+ks.map(k=>lnk(k)).join("")).join("");
 $("#tabs").innerHTML=TABS.map(k=>lnk(k,2)).join("")+`<button id="maisBt" data-mais>${svgI("mais")}<span>Mais</span><span class="bd" id="bdMais"></span></button>`;
 $("#mais").innerHTML=VIEWS.filter(v=>!TABS.includes(v[0])).map(([k])=>lnk(k,1)).join("");
-$("#mais").insertAdjacentHTML("beforeend",`<div style="border-top:1px solid var(--line);margin-top:6px;padding:10px 12px 4px;display:grid;gap:8px"><span class="small mut" data-usuario></span><button class="btn sm pri" data-instalar hidden>Instalar app</button><button class="btn sm" data-senha>Trocar minha senha</button><button class="btn sm" data-sair>Sair</button></div>`);
+$("#mais").insertAdjacentHTML("beforeend",`<div style="border-top:1px solid var(--line);margin-top:6px;padding:10px 12px 4px;display:grid;gap:8px"><span class="small mut" data-usuario></span><span class="small mut" data-versao style="font-size:11px"></span><button class="btn sm pri" data-instalar hidden>Instalar app</button><button class="btn sm" data-atualizar>Procurar atualização</button><button class="btn sm" data-senha>Trocar minha senha</button><button class="btn sm" data-sair>Sair</button></div>`);
 $("#maisBt").addEventListener("click",()=>$("#mais").classList.toggle("on"));
 document.addEventListener("click",e=>{if(!e.target.closest("#mais,#maisBt"))$("#mais").classList.remove("on")});
 function rota(){
@@ -2040,7 +2043,7 @@ let timer=0;
  db.collection("fechamentos").onSnapshot(s=>{fech={};s.docs.forEach(d=>fech[d.id]=d.data());render()},e=>{});
  db.collection("comprovantes").onSnapshot(s=>{comp={};s.docs.forEach(d=>comp[d.id]=d.data());ok();render()},e=>toast("Erro ao carregar despesas: "+e.message,true));
 })();
-window.__fin={get fech(){return fech},get vinc(){return vinc},lojasVendas:()=>lojasVendas(),setFc:(l,d)=>{fcLoja=l;fcDia=d;fcEditado=false;renderFech()},get db(){return db},get assets(){return assets},get ent(){return ent},get ym(){return ym},setMes,toast,paginas,precisaDb,esc,brl,dBR};
+window.__fin={get fcEditado(){return fcEditado},get fech(){return fech},get vinc(){return vinc},lojasVendas:()=>lojasVendas(),setFc:(l,d)=>{fcLoja=l;fcDia=d;fcEditado=false;renderFech()},get db(){return db},get assets(){return assets},get ent(){return ent},get ym(){return ym},setMes,toast,paginas,precisaDb,esc,brl,dBR};
 }
 </script>
 <script>
@@ -2054,7 +2057,30 @@ document.addEventListener("click",async e=>{
   $("#instAnd").hidden=ios;$("#instIos").hidden=and;$("#dlgInst").showModal();return}
  if(e.target.closest("[data-instalar-pwa]")&&pedidoInst){pedidoInst.prompt();await pedidoInst.userChoice;pedidoInst=null;document.querySelectorAll("[data-instalar-pwa]").forEach(b=>b.hidden=true)}});
 document.getElementById("instFechar").addEventListener("click",()=>$("#dlgInst").close());
-if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+// ===== atualização automática =====
+const _q=x=>document.querySelector(x),_toast=(t,f)=>{try{window.__fin.toast(t,f)}catch(e){}};
+let swReg=null,verAberta="",verNova="",verQuando="";
+if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").then(r=>swReg=r).catch(()=>{}));
+const ocupado=()=>!!document.querySelector("dialog[open]")||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||"")||!!window.__fin?.fcEditado;
+async function lerVersao(){const r=await fetch("versao.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)throw new Error("sem versão");return r.json()}
+function aplicarAtualizacao(){_toast("Atualizando o app…",true);try{swReg?.update()}catch(e){}setTimeout(()=>location.reload(),400)}
+document.body.insertAdjacentHTML("beforeend",'<div id="updBar" class="updBar" hidden role="status"><span>🔄 Nova versão do app disponível.</span><button type="button" class="btn sm" id="updDepois">Depois</button><button type="button" class="btn sm pri" id="updOk">Atualizar</button></div>');
+function avisarAtualizacao(){const b=_q("#updBar");if(b)b.hidden=false}
+async function procurarAtualizacao(manual){
+ try{const d=await lerVersao();
+  if(!verAberta){verAberta=d.v;verQuando=d.quando||"";mostrarVersao();if(!manual)return}
+  try{swReg?.update()}catch(e){}
+  if(d.v!==verAberta){verNova=d.v;if(manual||!ocupado())aplicarAtualizacao();else avisarAtualizacao()}
+  else if(manual)_toast("O app já está na versão mais recente.")
+ }catch(e){if(manual)_toast("Não foi possível procurar atualização agora. Verifique a internet.")}}
+function mostrarVersao(){document.querySelectorAll("[data-versao]").forEach(x=>x.textContent="Versão "+verAberta+(verQuando?" · "+verQuando:""))}
+procurarAtualizacao(false);
+setInterval(()=>{if(document.visibilityState==="visible")procurarAtualizacao(false)},10*60*1000);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")procurarAtualizacao(false)});
+addEventListener("online",()=>procurarAtualizacao(false));
+document.addEventListener("click",e=>{if(e.target.closest("[data-atualizar]")){e.preventDefault();procurarAtualizacao(true)}else if(e.target.closest("#updOk"))aplicarAtualizacao();else if(e.target.closest("#updDepois"))_q("#updBar").hidden=true});
+// aplica sozinho quando o usuário termina o que está fazendo
+setInterval(()=>{if(verNova&&verNova!==verAberta&&!ocupado()&&document.visibilityState==="visible")aplicarAtualizacao()},60*1000);
 </script>
 <script src="leitor.js"></script>
 <script src="saipos.js"></script>

@@ -1,6 +1,6 @@
 // Service worker: deixa o app instalável e abre mesmo com internet fraca.
 // Arquivos do próprio app: busca na rede primeiro e guarda cópia; sem rede, usa a cópia.
-const CACHE = "financeiro-v13";
+const CACHE = "financeiro-v14";
 const BASE = ["./", "index.html", "supabase.js", "supabase-config.js", "leitor.js", "saipos.js", "ifood.js", "ficha.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png"];
 
 self.addEventListener("install", e => {
@@ -14,11 +14,12 @@ self.addEventListener("fetch", e => {
   if (e.request.method !== "GET") return;
   const proprio = u.origin === location.origin;
   const biblioteca = u.hostname === "cdnjs.cloudflare.com" || u.hostname === "cdn.jsdelivr.net" || u.hostname === "fonts.googleapis.com" || u.hostname === "fonts.gstatic.com";
+  if (proprio && u.pathname.endsWith("/versao.json")) return; // versão sempre direto da rede
   if (!proprio && !biblioteca) return; // Supabase (dados, login, arquivos) vai direto para a rede
   e.respondWith(
     fetch(e.request).then(r => {
       if (r.ok) { const c = r.clone(); caches.open(CACHE).then(k => k.put(e.request, c)); }
       return r;
-    }).catch(() => caches.match(e.request).then(r => r || caches.match("index.html")))
+    }).catch(() => caches.match(e.request).then(r => r || (e.request.mode === "navigate" ? caches.match("index.html") : Response.error())))
   );
 });
