@@ -74,6 +74,41 @@ function palpite(nome, lojas) {
 }
 
 let fontes = [], dados = { pago: [], ifood: [] };
+/* ---------- repasse semanal (toda quarta; feriado → próximo dia útil) ---------- */
+const isoD = d => d.toISOString().slice(0, 10);
+const addD = (iso, n) => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return isoD(d); };
+function pascoa(y) { const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), mes = Math.floor((h + l - 7 * m + 114) / 31), dia = ((h + l - 7 * m + 114) % 31) + 1; return `${y}-${String(mes).padStart(2, "0")}-${String(dia).padStart(2, "0")}`; }
+function feriados(y) { const P = pascoa(y); return new Set([`${y}-01-01`, addD(P, -48), addD(P, -47), addD(P, -2), `${y}-04-21`, `${y}-05-01`, addD(P, 60), `${y}-09-07`, `${y}-10-12`, `${y}-11-02`, `${y}-11-15`, `${y}-11-20`, `${y}-12-25`]); }
+const diaUtil = iso => { let d = iso; for (let i = 0; i < 10; i++) { const wd = new Date(d + "T12:00:00Z").getUTCDay(); if (wd !== 0 && wd !== 6 && !feriados(+d.slice(0, 4)).has(d)) return d; d = addD(d, 1); } return d; };
+// semana de vendas de segunda a domingo; repasse na quarta seguinte ao domingo
+const semanaDe = iso => { const wd = new Date(iso + "T12:00:00Z").getUTCDay(), ini = addD(iso, -((wd + 6) % 7)); return { ini, fim: addD(ini, 6), quarta: addD(ini, 9) }; };
+async function lancarRepasses(mapa, lojas) {
+  const g = {};
+  for (const q of dados.ifood) {
+    const w = semanaDe(q.data), cod = q.idLoja || sem(q.nome).replace(/\s+/g, "-");
+    const k = cod + "|" + w.ini;
+    const o = g[k] || (g[k] = { cod, nome: q.nome, unid: mapa[q.chave] || "", ...w, dias: {} });
+    // na planilha: valor líquido = total pago + incentivo do iFood − taxas e comissões − taxa de serviço
+    o.dias[q.data] = { n: q.n, tot: q.tot, onl: q.onl, liq: q.liq, com: r2(Math.abs(q.com)), serv: q.serv, incIf: q.incIf, promoLoja: q.incLj };
+  }
+  let n = 0, pulados = 0;
+  for (const o of Object.values(g)) {
+    const id = "ifood-rep-" + o.cod + "-" + o.ini, old = (F.ent || {})[id];
+    if (old && old.rec && old.rec !== "receber") { pulados++; continue; }
+    const dias = { ...(old?.dias || {}), ...o.dias }, S = k => r2(Object.values(dias).reduce((a, d) => a + (+d[k] || 0), 0));
+    const liquido = S("liq"), comissao = S("com"), taxas = S("serv"), promoLoja = S("promoLoja"), incIf = S("incIf");
+    const nd = Object.keys(dias).length;
+    await F.db.doc("entradas/" + id).set({
+      ...(old || {}), tipo: "ifood", rec: "receber", data: diaUtil(o.quarta), quartaBase: o.quarta, ini: o.ini, fim: o.fim, conta: "ifood",
+      bruto: r2(liquido + comissao + taxas), comissao, taxas, promo: 0, promoLoja, incIf, liquido, pedidos: Object.values(dias).reduce((a, d) => a + (+d.n || 0), 0),
+      loja: o.unid, lojaNome: (lojas.find(x => x[0] === o.unid) || [, ""])[1], nomeIfood: o.nome, idLojaIfood: o.cod, dias, diasNaPlanilha: nd,
+      origem: "planilha de pedidos", obs: nd < 7 ? `Parcial: ${nd} de 7 dias da semana importados.` : "", atualizado: new Date().toLocaleString("pt-BR")
+    });
+    n++;
+  }
+  return { n, pulados };
+}
+
 async function abrir(files) {
   dados = { pago: [], ifood: [] };
   try {
@@ -121,9 +156,11 @@ async function aplicar() {
       if (t.ped) { doc.ifood.pedidos = { ...t.ped, lojas: t.pedLojas }; por("onl", t.ped.onl); por("vpar", t.ped.incIf); }
       await F.db.doc("fechamentos/" + id).set(doc); feitos++;
     }
+    let rep = null;
+    if ($i("#ifRep")?.checked && dados.ifood.length) { try { rep = await lancarRepasses(mapa, lojas); } catch (e) { rep = { erro: e.message || String(e) }; } }
     try { await F.db.doc("cadastros/vinculos").set({ mapa: { ...(F.vinc || {}), ...mapa }, atualizado: agora }); } catch (e) { /* só administrador salva a ligação */ }
     $i("#dlgIf").close();
-    toast(`iFood aplicado em ${feitos} caixa(s)${travados.length ? `; ${travados.length} já conferido(s)/fechado(s) não foram alterados` : ""}.`);
+    toast(`iFood aplicado em ${feitos} caixa(s)${travados.length ? `; ${travados.length} já conferido(s)/fechado(s) não foram alterados` : ""}.` + (rep ? rep.erro ? ` Repasses não lançados: ${rep.erro}` : ` ${rep.n} repasse(s) a receber lançado(s) em Repasses iFood${rep.pulados ? ` (${rep.pulados} já recebido(s) mantido(s))` : ""}.` : ""));
     const t0 = itens[0]; F.setFc(t0.unid, t0.data);
   } catch (e) { $i("#ifErro").textContent = "Não foi possível aplicar: " + (e.message || e); }
   finally { btn.disabled = false; btn.textContent = "Aplicar no caixa"; }
@@ -132,5 +169,5 @@ async function aplicar() {
 $i("#ifArq").addEventListener("change", e => { const fs = [...e.target.files]; e.target.value = ""; if (fs.length) abrir(fs); });
 $i("#ifOk").addEventListener("click", aplicar);
 $i("#ifCancelar").addEventListener("click", () => $i("#dlgIf").close());
-window.__ifood = { lerPago, lerPedidos, palpite };
+window.__ifood = { lerPago, lerPedidos, palpite, diaUtil, semanaDe, feriados };
 })();

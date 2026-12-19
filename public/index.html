@@ -670,6 +670,7 @@ fieldset{border:1px solid var(--line);border-radius:10px;padding:12px;margin:0;d
   <p class="small mut">Ligue cada loja do iFood à unidade (as duas marcas, Pizzaria Matuta e Cidade da Pizza, podem ir para a mesma unidade). A ligação fica guardada para as próximas vezes.</p>
   <div class="scroll"><table class="tb"><thead><tr><th>Arquivo</th><th>Loja no iFood</th><th>Unidade</th></tr></thead><tbody id="ifMap"></tbody></table></div>
   <label class="chk"><input type="checkbox" id="ifSubst"> Substituir valores de "Em caixa" já digitados</label>
+  <label class="chk"><input type="checkbox" id="ifRep" checked> Lançar os repasses a receber (planilha de pedidos → Repasses iFood, toda quarta)</label>
   <p class="small mut">Entra no "Em caixa": iFood Pago → Crédito, Débito, Pix e Vale; pedidos do iFood → Pago Online (pago pelo app) e Voucher Parceiro Desconto (incentivo do iFood). Dinheiro continua sendo contado na gaveta.</p>
   <p class="erro" id="ifErro"></p>
   <div class="fim"><button type="button" class="btn" id="ifCancelar">Cancelar</button><button type="button" class="btn pri" id="ifOk">Aplicar no caixa</button></div>
@@ -1503,6 +1504,21 @@ async function lerExtrato(k,banco,blob){
 }
 
 function lerTexto(buf){try{return new TextDecoder("utf-8",{fatal:true}).decode(buf)}catch(e){return new TextDecoder("windows-1252").decode(buf)}}
+// créditos do extrato → repasses do iFood a receber (mesmo valor, até 7 dias depois da data prevista)
+async function baixarRepasses(banco,cred){
+ if(!db||!cred.length)return 0;
+ const pend=entTodas().filter(e=>aReceber(e)&&(e.conta||"ifood")===banco).sort((a,b)=>(a.data||"").localeCompare(b.data||""));
+ const usados=new Set();let n=0;
+ for(const e of pend){
+  const alvo=+e.liquido||0;if(!alvo)continue;
+  const ok=cred.map((c,i)=>({c,i})).filter(({c,i})=>!usados.has(i)&&Math.abs(c.v-alvo)<=Math.max(1,alvo*0.005)&&c.d>=vdAddD(e.data,-2)&&c.d<=vdAddD(e.data,7))
+   .sort((a,b)=>Math.abs(a.c.v-alvo)-Math.abs(b.c.v-alvo))[0];
+  if(!ok)continue;usados.add(ok.i);
+  await db.doc("entradas/"+e.id).set({...ent[e.id],rec:"recebido",dataRec:ok.c.d,dataPrev:e.data,data:ok.c.d,valorRec:ok.c.v,difRec:Math.round((ok.c.v-alvo)*100)/100,baixa:"extrato: "+(ok.c.t||"crédito")});n++;
+ }
+ return n;
+}
+const vdAddD=(iso,n)=>{const d=new Date(iso+"T12:00:00");d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)};
 function parseOFX(txt){
  const tag=(blk,t)=>{const m=blk.match(new RegExp("<"+t+">([^<\\r\\n]*)","i"));return m?m[1].trim():""};
  const out=[];
@@ -1520,15 +1536,18 @@ pickOfx.addEventListener("change",async()=>{
   const all=parseOFX(lerTexto(await f.arrayBuffer()));
   if(!all.length)throw new Error("nenhum lançamento encontrado no arquivo");
   const deb=all.filter(x=>x.v<0).map(x=>({d:x.d,v:Math.round(-x.v*100)/100,t:x.t,fid:x.fid}));
+  const cred=all.filter(x=>x.v>0).map(x=>({d:x.d,v:Math.round(x.v*100)/100,t:x.t,fid:x.fid}));
+  let nb=0;try{nb=await baixarRepasses(banco,cred)}catch(e){console.warn(e)}
+  const txRep=nb?` ${nb} repasse(s) do iFood marcado(s) como recebido(s).`:"";
   const meses={};deb.forEach(x=>{(meses[x.d.slice(0,7)]??=[]).push(x)});
   const ks=Object.keys(meses).sort();
-  if(!ks.length)throw new Error("o arquivo só tem entradas, nenhuma saída");
+  if(!ks.length){if(cred.length){toast("Extrato lido: só entradas."+txRep);render();return}throw new Error("o arquivo só tem entradas, nenhuma saída")}
   for(const m of ks){
    const k=m+"_"+banco,ant=said[k]?.itens||[];
    const itens=meses[m].sort((a,b)=>a.d.localeCompare(b.d)).map(it=>{const o=ant.find(a=>(a.fid&&a.fid===it.fid)||(a.d===it.d&&a.v===it.v&&a.t===it.t));return o&&o.ign?{...it,ign:true}:it});
    await db.doc("saidas/"+k).set({ym:m,banco,itens,fonte:"ofx",lidoEm:new Date().toLocaleString("pt-BR")});
   }
-  toast(`OFX de ${contaNome(banco)} importado: ${deb.length} saída(s) em ${ks.map(nomeMes).join(", ")}.`);
+  toast(`OFX de ${contaNome(banco)} importado: ${deb.length} saída(s) em ${ks.map(nomeMes).join(", ")}.`+txRep);
   const top=ks.reduce((a,b)=>meses[b].length>meses[a].length?b:a);if(top!==ym)setMes(top);
   location.hash="conferencia";
  }catch(e){toast("Não consegui ler o OFX: "+(e&&e.message||e),true)}
@@ -1586,9 +1605,14 @@ function dreDados(m){
   let gr=catGrupo(c.cat),sub=String(catNova(c.cat)||"").split(" › ")[1]||"";
   if(![...DRE_DED,...DRE_CMV,...DRE_OP,...DRE_FORA].includes(gr)){gr="Outras despesas";sub=sub||c.cat||c.tipo||"Sem categoria";semCat+=v}
   const o=g[gr]||(g[gr]={t:0,s:{}});o.t+=v;const sk=sub||"(geral)";o.s[sk]=(o.s[sk]||0)+v});
+ // retenções do iFood vindas dos repasses (planilha de pedidos), pelo dia da venda
+ let ifRet=0;const addG=(gr,sk,v)=>{if(!v)return;const o=g[gr]||(g[gr]={t:0,s:{}});o.t+=v;o.s[sk]=(o.s[sk]||0)+v};
+ entTodas().filter(e=>e.tipo==="ifood"&&e.dias&&(!dreLoja||(selId&&e.loja===selId))).forEach(e=>Object.entries(e.dias).forEach(([d,x])=>{if(d.slice(0,7)!==m)return;
+  addG("Taxas de venda e financeiras","Comissão iFood (repasses)",+x.com||0);ifRet+=(+x.com||0)}));
+ const ifManual=Object.entries(g["Taxas de venda e financeiras"]?.s||{}).filter(([k])=>/ifood/i.test(k)&&!/repasses/i.test(k)).reduce((a,[,v])=>a+v,0);
  const G=n=>g[n]?.t||0;
  const bruta=rec.salao+rec.delivery+rec.ifood+rec.outra,ded=sum(DRE_DED,G),liq=bruta-ded,cmv=sum(DRE_CMV,G),lb=liq-cmv,op=sum(DRE_OP,G),res=lb-op,fora=sum(DRE_FORA,G);
- return {rec,g,bruta,ded,liq,cmv,lb,op,res,fora,fim:res-fora,semCat,share};
+ return {rec,g,bruta,ded,liq,cmv,lb,op,res,fora,fim:res-fora,semCat,share,ifRet,ifManual};
 }
 function renderDre(){
  if(!$("#tDre"))return;
@@ -1629,6 +1653,8 @@ function renderDre(){
  if(dreReg==="comp")notas.push("Competência: despesas pelo mês a que se referem, pagas ou a pagar.");else notas.push("Caixa: só despesas pagas, pela data do pagamento.");
  notas.push("Receita = vendas da Saipos do mês (o voucher do parceiro pago pelo iFood fica de fora).");
  if(dreLoja)notas.push($("#dreAdm").checked?`Inclui ${pct(A.share,1).replace("%","")}% do Administrativo, pela participação no faturamento.`:"Sem o Administrativo / Central; marque a opção acima para dividir.");
+ if(A.ifRet)notas.push(`A comissão do iFood (${brl(A.ifRet)}) vem dos repasses da planilha de pedidos.`);
+ if(A.ifRet&&A.ifManual)notas.push(`Atenção: também há ${brl(A.ifManual)} lançados como despesa com "iFood" em Taxas de venda; pode estar contado duas vezes.`);
  if(A.semCat)notas.push(`${brl(A.semCat)} em despesas sem categoria do plano entraram em Outras despesas.`);
  $("#dreNota").textContent=notas.join(" ");
 }
@@ -1724,7 +1750,7 @@ document.addEventListener("click",ev=>{const t=ev.target.closest("#v-entradas [d
  renderEntradas()});
 function renderIfood(){
  const v=entTodas().filter(aReceber).sort((a,b)=>(a.data||"").localeCompare(b.data||""));
- const linha=e=>`<tr><td>${esc(dBR(e.data))}${e.data&&e.data<hoje()?` <span class="chip bad">atrasado</span>`:""}</td><td>${esc(e.ini||e.fim?dBR(e.ini).slice(0,5)+" a "+dBR(e.fim).slice(0,5):"—")}</td><td class="num">${brl(e.bruto)}</td><td class="num neg">${brl(-(+e.comissao||0))}</td><td class="num neg">${brl(-(+e.taxas||0))}</td><td class="num neg">${brl(-(+e.promo||0))}</td><td class="num"><b>${brl(e.liquido)}</b></td><td>${esc(contaNome(e.conta))}</td><td><div class="acts"><button class="btn sm pri" data-rr="${esc(e.id)}">Marcar recebido</button>${acts(e,"Relatório").replace('<div class="acts">','').replace(/<\/div>$/,'')}</div></td></tr>`;
+ const linha=e=>`<tr><td>${esc(dBR(e.data))}${e.data&&e.data<hoje()?` <span class="chip bad">atrasado</span>`:""}</td><td>${esc(e.ini||e.fim?dBR(e.ini).slice(0,5)+" a "+dBR(e.fim).slice(0,5):"—")}${e.nomeIfood?`<div class="sub"><b>${esc(e.nomeIfood)}</b>${e.lojaNome?" · "+esc(e.lojaNome):""}</div>`:""}${e.obs?`<div class="sub">${esc(e.obs)}</div>`:""}${e.pedidos?`<div class="sub">${e.pedidos} pedidos${e.promoLoja?` · promoções da loja ${brl(e.promoLoja)} (já descontadas no pedido)`:""}${e.incIf?` · incentivo do iFood ${brl(e.incIf)}`:""}</div>`:""}</td><td class="num">${brl(e.bruto)}</td><td class="num neg">${brl(-(+e.comissao||0))}</td><td class="num neg">${brl(-(+e.taxas||0))}</td><td class="num neg">${brl(-(+e.promo||0))}</td><td class="num"><b>${brl(e.liquido)}</b></td><td>${esc(contaNome(e.conta))}</td><td><div class="acts"><button class="btn sm pri" data-rr="${esc(e.id)}">Marcar recebido</button>${acts(e,"Relatório").replace('<div class="acts">','').replace(/<\/div>$/,'')}</div></td></tr>`;
  $("#tIf tbody").innerHTML=v.map(linha).join("")+
   (v.length>1?`<tr class="tr-tot"><td>Total</td><td></td><td class="num">${brl(sum(v,e=>e.bruto))}</td><td class="num neg">${brl(-sum(v,e=>e.comissao))}</td><td class="num neg">${brl(-sum(v,e=>e.taxas))}</td><td class="num neg">${brl(-sum(v,e=>e.promo))}</td><td class="num"><b>${brl(sum(v,e=>e.liquido))}</b></td><td></td><td></td></tr>`:"");
  $("#ifVazio").innerHTML=v.length?"":`<div class="vazio">Nada a receber do iFood. Lance cada repasse previsto (ou envie o relatório) e marque como recebido quando o dinheiro cair.</div>`;
