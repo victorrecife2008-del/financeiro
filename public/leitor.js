@@ -180,6 +180,7 @@
     r.pagador_nome = nomeDe(orig);
     r.pagador_tipo = dOrig.doc ? (dOrig.pf ? "PF" : "PJ") : (dOrig.pf ? "PF" : "");
     r.pagador_doc = dOrig.doc || "";
+    { const e = t.replace(/\s+/g, "").match(/E\d{8}\d{8,12}[A-Za-z0-9]{8,14}/); r.e2e = e ? e[0].slice(0, 32).toUpperCase() : ""; }
     r.cnpjs = [...new Set([...t.matchAll(/\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}/g)].map(m => m[0].replace(/\D/g, "")))];
     const [bid, bnome] = bancoDe(orig || "");
     r.banco_pagador = bid; r.banco_pagador_nome = bnome;
