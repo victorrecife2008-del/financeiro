@@ -38,7 +38,7 @@ function lerPedidos(linhas) {
   const hi = linhas.findIndex(l => l && l.some(v => /ID COMPLETO DO PEDIDO/i.test(String(v || ""))));
   if (hi < 0) return [];
   const h = linhas[hi].map(v => sem(v)), c = n => h.findIndex(x => x.startsWith(sem(n)));
-  const C = { loja: c("nome da loja"), id: c("id da loja"), data: c("data e hora"), st: c("status final"), itens: c("valor dos itens"), tot: c("total pago pelo cliente"), ent: c("taxa de entrega paga"), incIf: c("incentivo promocional do ifood"), incLj: c("incentivo promocional da loja"), incRd: c("incentivo promocional da rede"), serv: c("taxa de servico"), com: c("taxas e comissoes"), liq: c("valor liquido"), fp: c("forma de pagamento") };
+  const C = { loja: c("nome da loja"), id: c("id da loja"), data: c("data e hora"), st: c("status final"), itens: c("valor dos itens"), tot: c("total pago pelo cliente"), ent: c("taxa de entrega paga"), incIf: c("incentivo promocional do ifood"), incLj: c("incentivo promocional da loja"), incRd: c("incentivo promocional da rede"), serv: c("taxa de servico"), com: c("taxas e comissoes"), liq: c("valor liquido"), fp: c("forma de pagamento"), tipoEnt: c("tipo de entrega"), prod: c("produto logistico"), curto: c("id curto") };
   const g = {};
   for (const l of linhas.slice(hi + 1)) {
     if (!l || !l.length) continue;
@@ -53,10 +53,27 @@ function lerPedidos(linhas) {
     const o = g[k] || (g[k] = { fonte: "ifood", chave: "ifood:" + (id || sem(nome)), nome, idLoja: id, data, n: 0, tot: 0, onl: 0, incIf: 0, incLj: 0, itens: 0, ent: 0, serv: 0, com: 0, liq: 0, entCred: 0, entDeb: 0, entVale: 0, entPix: 0, entDin: 0, entOut: 0 });
     const tot = num(l[C.tot]), fp = sem(l[C.fp]);
     if (!concl) { o.cancN = (o.cancN || 0) + 1; o.cancV = (o.cancV || 0) + (num(l[C.itens]) || tot); o.cancLiq = (o.cancLiq || 0) + num(l[C.liq]); continue; }
-    if (/via app/.test(fp)) { o.nApp = (o.nApp || 0) + 1; o.liqApp = (o.liqApp || 0) + num(l[C.liq]); } else { o.nEnt = (o.nEnt || 0) + 1; o.liqEnt = (o.liqEnt || 0) + num(l[C.liq]); }
+    if (!/entrega/.test(fp)) { o.nApp = (o.nApp || 0) + 1; o.liqApp = (o.liqApp || 0) + num(l[C.liq]); } else { o.nEnt = (o.nEnt || 0) + 1; o.liqEnt = (o.liqEnt || 0) + num(l[C.liq]); }
     o.n++; o.tot += tot; o.incIf += num(l[C.incIf]); o.incLj += num(l[C.incLj]) + (C.incRd >= 0 ? num(l[C.incRd]) : 0);
+    // conferência de taxa de entrega e cupom do iFood, pedido a pedido
+    {
+      const app = !/entrega/.test(fp), ent = num(l[C.ent]), iif = num(l[C.incIf]), liq = num(l[C.liq]), cm = Math.abs(num(l[C.com])), sv = num(l[C.serv]);
+      const prod = sem(l[C.prod]) + " " + sem(l[C.tipoEnt]), retira = /retir|takeout|balcao/.test(prod);
+      const viaIfood = !retira && !/self/.test(prod) && /demanda|flex|ifood|marketplace|full|on$/.test(prod);
+      const esperado = (app ? tot : 0) + iif - cm - sv, dif = r2(esperado - liq);
+      const cf = o.cf || (o.cf = { nProp: 0, entProp: 0, nIf: 0, entIf: 0, custoIf: 0, nRet: 0, nCup: 0, cupIf: 0, cupOk: 0, cupLj: 0, nOk: 0, div: [] });
+      cf.cupLj += num(l[C.incLj]) + (C.incRd >= 0 ? num(l[C.incRd]) : 0);
+      if (iif) { cf.nCup++; cf.cupIf += iif; }
+      if (retira) cf.nRet++;
+      else if (viaIfood) { cf.nIf++; cf.entIf += ent; cf.custoIf += Math.max(0, dif); if (iif) cf.cupOk += iif; }
+      else {
+        cf.nProp++; cf.entProp += ent;
+        if (Math.abs(dif) <= 0.2) { cf.nOk++; if (iif) cf.cupOk += iif; }
+        else if (cf.div.length < 40) cf.div.push({ p: String(l[C.curto] ?? "").trim(), h: String(l[C.data] || "").slice(11, 16), app, ent, iif, esp: r2(esperado), liq: r2(liq), dif });
+      }
+    }
     o.itens += num(l[C.itens]); o.ent += num(l[C.ent]); o.serv += num(l[C.serv]); o.com += num(l[C.com]); o.liq += num(l[C.liq]);
-    if (/via app/.test(fp)) o.onl += tot;
+    if (!/entrega/.test(fp)) o.onl += tot; // pago pelo iFood (app, vales e carteiras); "Pgto na Entrega" fica com a loja
     else if (/credito/.test(fp)) o.entCred += tot;
     else if (/debito/.test(fp)) o.entDeb += tot;
     else if (/vale|refeic|alimenta/.test(fp)) o.entVale += tot;
@@ -64,7 +81,7 @@ function lerPedidos(linhas) {
     else if (/dinheiro/.test(fp)) o.entDin += tot;
     else o.entOut += tot;
   }
-  return Object.values(g).filter(o => o.n || o.cancN).map(o => { for (const k in o) if (typeof o[k] === "number" && k !== "n") o[k] = r2(o[k]); return o; });
+  return Object.values(g).filter(o => o.n || o.cancN).map(o => { for (const k in o) if (typeof o[k] === "number" && k !== "n") o[k] = r2(o[k]); if (o.cf) for (const k in o.cf) if (typeof o.cf[k] === "number") o.cf[k] = r2(o.cf[k]); return o; });
 }
 
 /* ---------- ligação loja do iFood → unidade ---------- */
@@ -99,7 +116,7 @@ async function lancarRepasses(mapa, lojas) {
     const o = g[k] || (g[k] = { cod, nome: q.nome, unid: mapa[q.chave] || "", ...w, dias: {} });
     // na planilha: valor líquido = total pago + incentivo do iFood − taxas e comissões − taxa de serviço
     o.dias[q.data] = { n: q.n, tot: q.tot, onl: q.onl, liq: q.liq, com: r2(Math.abs(q.com)), serv: q.serv, incIf: q.incIf, promoLoja: q.incLj, itens: q.itens, ent: q.ent,
-      nApp: q.nApp || 0, nEnt: q.nEnt || 0, liqApp: r2(q.liqApp || 0), liqEnt: r2(q.liqEnt || 0), cancN: q.cancN || 0, cancV: r2(q.cancV || 0), cancLiq: r2(q.cancLiq || 0) };
+      cf: q.cf || null, nApp: q.nApp || 0, nEnt: q.nEnt || 0, liqApp: r2(q.liqApp || 0), liqEnt: r2(q.liqEnt || 0), cancN: q.cancN || 0, cancV: r2(q.cancV || 0), cancLiq: r2(q.cancLiq || 0) };
   }
   let n = 0, pulados = 0;
   for (const o of Object.values(g)) {

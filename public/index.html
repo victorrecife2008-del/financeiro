@@ -454,7 +454,16 @@ details summary{cursor:pointer;padding:10px 16px;font-size:13px;color:var(--mut)
   </section>
 
   <section class="view" id="v-ifood">
+    <div class="vd-seg rp-abas" role="tablist" aria-label="Seções"><button type="button" data-rpaba="rep" role="tab">Repasses</button><button type="button" data-rpaba="cf" role="tab">Entregas e cupons</button></div>
     <div class="vd-chips" id="rpLojas" role="group" aria-label="Loja do iFood" style="margin-bottom:10px"></div>
+    <div id="rpCf" hidden>
+      <div class="vd-top"><span class="venPer"><label for="cfDe">De</label><input type="date" id="cfDe"><label for="cfAte">até</label><input type="date" id="cfAte"></span></div>
+      <div class="rp-kpis" id="cfKpis"></div>
+      <div class="card"><div class="ph"><h2>Dia a dia</h2><span class="small mut">pedidos concluídos da planilha de pedidos do iFood</span></div><div class="scroll"><table class="tb" id="tCf"></table></div></div>
+      <div class="card" id="cfDivBox"><div class="ph"><h2>Pedidos para conferir</h2><span class="small mut">entrega própria em que o líquido do iFood não bate com a conta</span></div><div class="scroll"><table class="tb" id="tCfDiv"></table></div></div>
+      <p class="small mut">Como o app confere cada pedido: líquido esperado = total pago pelo cliente (só pedidos pagos no app) + cupom do iFood − comissão − taxa de serviço. Na entrega própria, a taxa de entrega paga pelo cliente fica com a loja e entra nessa conta. Quando a entrega é feita pelo iFood (sob demanda ou Flex), a taxa fica com o iFood e a diferença é o custo da entrega.</p>
+    </div>
+    <div id="rpRep">
     <div class="rp-kpis" id="rpKpis"></div>
     <div class="card">
       <div class="ph"><h2>Semanas de venda</h2><span class="small mut">barra inteira = vendido no iFood · verde = recebido · azul = a receber · vermelho = ficou com o iFood</span></div>
@@ -464,7 +473,8 @@ details summary{cursor:pointer;padding:10px 16px;font-size:13px;color:var(--mut)
       <div class="vd-seg" role="group" aria-label="Mostrar"><button type="button" data-rpf="todos">Todos</button><button type="button" data-rpf="receber">A receber</button><button type="button" data-rpf="recebido">Recebidos</button></div>
       <button class="btn sm pri" data-nova="ifood">+ Novo repasse</button></div>
     <div id="rpLista" class="rp-lista"></div>
-    <p class="small mut">O iFood fecha as vendas de segunda a domingo (cortando na virada do mês) e, no plano de repasse mensal de vocês, paga cerca de 3 semanas e meia depois, numa quarta-feira, na conta iFood Pago (feriado: próximo dia útil). Anúncios e entregas sob demanda são informados à mão em cada repasse. Os repasses entram sozinhos quando você importa a planilha de pedidos em Conferência de caixa › Importar iFood, e são baixados ao importar o OFX do iFood Pago em Extratos.</p>
+    </div>
+    <p class="small mut" id="rpNotaRep">O iFood fecha as vendas de segunda a domingo (cortando na virada do mês) e, no plano de repasse mensal de vocês, paga cerca de 3 semanas e meia depois, numa quarta-feira, na conta iFood Pago (feriado: próximo dia útil). Anúncios e entregas sob demanda são informados à mão em cada repasse. Os repasses entram sozinhos quando você importa a planilha de pedidos em Conferência de caixa › Importar iFood, e são baixados ao importar o OFX do iFood Pago em Extratos.</p>
   </section>
 
   <section class="view" id="v-transferencias">
@@ -845,6 +855,10 @@ body{-webkit-tap-highlight-color:transparent}
 .rp th{color:var(--mut);font-weight:600}
 .rp-acts{display:flex;gap:6px;flex-wrap:wrap;padding:10px 16px 14px;border-top:1px solid var(--line)}
 @media(max-width:700px){.rp-k b{font-size:18px}.rp .scroll{overflow-x:auto}}
+
+.rp-abas{margin-bottom:12px}.rp-abas button{padding:8px 14px;font-size:14px}
+.cf-ok,.rp-k .cf-ok{color:var(--ok)!important;font-weight:700}.cf-x,.rp-k .cf-x{color:var(--warn)!important;font-weight:700}
+#tCf th,#tCf td,#tCfDiv th,#tCfDiv td{white-space:nowrap}
 </style>
 
 <dialog id="dlg">
@@ -1817,6 +1831,30 @@ function rpSoma(e){const D=Object.values(e.dias||{}),S=k=>D.reduce((a,d)=>a+(+d[
 const rpDesc=e=>(+e.anuncios||0)+(+e.entregaSD||0)+(+e.mensal||0)+(+e.ajustes||0);
 const rpNaoId=e=>!aReceber(e)&&e.valorRec?Math.max(0,(+e.liquido||0)-(+e.valorRec||0)):0;
 const rpExtra=e=>rpDesc(e)+rpNaoId(e);
+
+// ===== Entregas e cupons (conferência pedido a pedido da planilha do iFood) =====
+let rpAba="rep",cfDe="",cfAte="";
+function renderCf(){
+ const H=hoje();if(!cfDe){cfDe=H.slice(0,8)+"01";cfAte=H}
+ $("#cfDe").value=cfDe;$("#cfAte").value=cfAte;
+ const L=entTodas().filter(e=>e.tipo==="ifood"&&e.dias&&(!rpLoja||rpChave(e)===rpLoja));
+ const dias={};L.forEach(e=>Object.entries(e.dias).forEach(([d,v])=>{if(d<cfDe||d>cfAte||!v.cf)return;const o=dias[d]||(dias[d]={n:0,cf:{nProp:0,entProp:0,nIf:0,entIf:0,custoIf:0,nRet:0,nCup:0,cupIf:0,cupOk:0,cupLj:0,nOk:0,div:[]},lojas:[]});
+  o.n+=+v.n||0;for(const k in v.cf)if(typeof v.cf[k]==="number")o.cf[k]+=v.cf[k];o.cf.div.push(...(v.cf.div||[]).map(x=>({...x,d,loja:e.nomeIfood||""})))}));
+ const dl=Object.keys(dias).sort(),T=k=>dl.reduce((a,d)=>a+(dias[d].cf[k]||0),0),N=dl.reduce((a,d)=>a+dias[d].n,0);
+ const div=dl.flatMap(d=>dias[d].cf.div),nDiv=div.length,cupNao=Math.max(0,T("cupIf")-T("cupOk"));
+ const semDados=!dl.length;
+ $("#cfKpis").innerHTML=semDados?`<div class="card vazio" style="grid-column:1/-1">Sem pedidos conferidos nesse período. Importe a planilha de pedidos do iFood em Conferência de caixa › Importar iFood (as planilhas antigas precisam ser importadas de novo para trazer essa conferência).</div>`:[
+  ["","Taxas de entrega recebidas",brl(T("entProp")),`${T("nProp")} pedidos com entrega própria · ${nDiv?`<span class="cf-x">${nDiv} para conferir</span>`:`<span class="cf-ok">✓ todas vieram no repasse</span>`}`],
+  ["","Entregas feitas pelo iFood",brl(T("custoIf")),`custo descontado em ${T("nIf")} pedido(s) · taxa paga pelo cliente ${brl(T("entIf"))} ficou com o iFood`],
+  [cupNao>0.01?"":"","Cupons do iFood",brl(T("cupIf")),`${T("nCup")} pedido(s) · ${cupNao>0.01?`<span class="cf-x">${brl(cupNao)} sem confirmação</span>`:`<span class="cf-ok">✓ pagos à loja</span>`}`],
+  ["","Cupons da loja",brl(T("cupLj")),`desconto bancado por vocês · ${N} pedidos no período`]
+ ].map(([c,l,v,sub])=>`<div class="card rp-k ${c}"><span>${l}</span><b>${v}</b><small>${sub}</small></div>`).join("");
+ $("#tCf").innerHTML=semDados?"":`<thead><tr><th>Dia</th><th class="num">Pedidos</th><th class="num">Entrega própria</th><th class="num">Taxas recebidas</th><th class="num">Entregas iFood</th><th class="num">Custo entregas iFood</th><th class="num">Cupons iFood</th><th class="num">Cupons loja</th><th>Conferência</th></tr></thead><tbody>`+dl.map(d=>{const c=dias[d].cf;return `<tr><td>${esc(rpDia(d))}</td><td class="num">${dias[d].n}</td><td class="num">${c.nProp}</td><td class="num">${brl(c.entProp)}</td><td class="num">${c.nIf||"—"}</td><td class="num">${c.custoIf?brl(-c.custoIf):"—"}</td><td class="num">${brl(c.cupIf)}</td><td class="num">${brl(c.cupLj)}</td><td>${c.div.length?`<span class="cf-x">✗ ${c.div.length} pedido(s)</span>`:`<span class="cf-ok">✓ ok</span>`}</td></tr>`}).join("")+`</tbody>`;
+ $("#cfDivBox").hidden=!nDiv;
+ $("#tCfDiv").innerHTML=nDiv?`<thead><tr><th>Dia</th><th>Pedido</th><th>Pagamento</th><th class="num">Taxa de entrega</th><th class="num">Cupom iFood</th><th class="num">Líquido esperado</th><th class="num">iFood pagou</th><th class="num">Diferença</th></tr></thead><tbody>`+div.map(x=>`<tr><td>${esc(rpDia(x.d))} ${esc(x.h||"")}</td><td>#${esc(x.p)}${x.loja?`<div class="sub">${esc(x.loja)}</div>`:""}</td><td>${x.app?"no app":"na entrega"}</td><td class="num">${brl(x.ent)}</td><td class="num">${brl(x.iif)}</td><td class="num">${brl(x.esp)}</td><td class="num">${brl(x.liq)}</td><td class="num ${x.dif>0?"neg":""}"><b>${x.dif>0?"faltou "+brl(x.dif):"a mais "+brl(-x.dif)}</b></td></tr>`).join("")+`</tbody>`:"";
+}
+document.addEventListener("click",ev=>{const t=ev.target.closest("#v-ifood [data-rpaba]");if(!t)return;rpAba=t.dataset.rpaba;renderIfood()});
+["#cfDe","#cfAte"].forEach(k=>document.getElementById(k.slice(1))?.addEventListener("change",()=>{cfDe=$("#cfDe").value;cfAte=$("#cfAte").value;if(cfDe&&cfAte&&cfDe>cfAte)[cfDe,cfAte]=[cfAte,cfDe];renderCf()}));
 function renderIfood(){
  const todos=entTodas().filter(e=>e.tipo==="ifood");
  // lojas do iFood
@@ -1824,6 +1862,9 @@ function renderIfood(){
  if(rpLoja&&!lj[rpLoja])rpLoja="";
  $("#rpLojas").hidden=Object.keys(lj).length<2;
  $("#rpLojas").innerHTML=[["","Todas as lojas"],...Object.entries(lj).sort((a,b)=>a[1].localeCompare(b[1]))].map(([k,n])=>`<button type="button" data-rpl="${esc(k)}" class="${k===rpLoja?"on":""}">${esc(n)}</button>`).join("");
+ document.querySelectorAll("[data-rpaba]").forEach(b=>{b.classList.toggle("on",b.dataset.rpaba===rpAba);b.setAttribute("aria-selected",b.dataset.rpaba===rpAba)});
+ $("#rpCf").hidden=rpAba!=="cf";$("#rpRep").hidden=rpAba!=="rep";$("#rpNotaRep").hidden=rpAba!=="rep";
+ if(rpAba==="cf"){renderCf();return}
  const L=todos.filter(e=>!rpLoja||rpChave(e)===rpLoja);
  const pend=L.filter(aReceber).sort((a,b)=>(a.data||"").localeCompare(b.data||""));
  const rec=L.filter(e=>!aReceber(e)).sort((a,b)=>(b.dataRec||b.data||"").localeCompare(a.dataRec||a.data||""));
