@@ -80,6 +80,8 @@ const assetsApi = {
     return { id: "sb:" + caminho, url: "#arq:" + encodeURIComponent(caminho), sizeBytes: file.size, contentType: file.type };
   }
 };
+// chamada genérica às funções do servidor (avisos etc.)
+window.__fn = async (nome, corpo) => { const { data, error } = await sb.functions.invoke(nome, { body: corpo }); let m = data && data.error; if (error && !m) { try { m = (await error.context.json()).error; } catch { m = error.message; } } if (m) throw new Error(m); return data; };
 window.__baixar = async id => {
   const { data, error } = await sb.storage.from("arquivos").download(String(id).replace(/^sb:/, ""));
   if (error) throw error; return data;
@@ -226,7 +228,7 @@ const MODS = [
   ["caixa", "Caixa e conferência", "Caixa do mês e conferência de caixa: com Editar, a pessoa faz o fechamento do dia", true]
 ];
 const NIVEL = { nenhum: "Sem acesso", ver: "Ver", editar: "Editar" };
-const VIEW_MOD = { entradas: "entradas", ifood: "entradas", transferencias: "entradas", lancamentos: "despesas", apagar: "despesas", notas: "despesas", conferencia: "bancos", extratos: "bancos", caixa: "caixa", fechamento: "caixa" };
+const VIEW_MOD = { permissoes: null, entradas: "entradas", ifood: "entradas", transferencias: "entradas", lancamentos: "despesas", apagar: "despesas", notas: "despesas", conferencia: "bancos", extratos: "bancos", caixa: "caixa", fechamento: "caixa" };
 let meu = null;
 function nivel(mod) { if (!meu) return "nenhum"; if (meu.papel !== "responsavel") return "editar"; return (meu.permissoes || {})[mod] || "nenhum"; }
 function aplicarPermissoes(row) {

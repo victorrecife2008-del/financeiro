@@ -221,6 +221,7 @@ body:not(.admin) #fcAprovar,body:not(.admin) #fcReabrir,body:not(.admin) #fcFech
 body[data-view=entradas] .top :is(#novo,label[for=auto],.mes){display:none}
 body[data-view=dre] .top :is(#novo,label[for=auto]){display:none}
 body[data-view=ifood] .top :is(.mes,#novo,label[for=auto]){display:none}
+body[data-view=permissoes] .top :is(.mes,#novo,label[for=auto]){display:none}
 :is(body[data-view=painel],body[data-view=caixa]) .top :is(.mes,#novo,label[for=auto]){display:none}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px;margin-bottom:18px}
@@ -535,6 +536,23 @@ body.ro-bancos :is(#bancos button,#bancos textarea,#conf [data-ign],#conf [data-
 .papeis small{color:var(--mut)}
 @media(max-width:600px){.perm .pl{grid-template-columns:minmax(0,1fr)}}
 </style>
+  <section class="view" id="v-permissoes">
+    <div class="perm-lista">
+      <div class="card perm" id="pmAvisos"><div class="perm-h"><span class="perm-i">🔔</span><div><b>Avisos no celular</b><small>Boletos vencendo (todo dia às 8h), caixas enviados para conferência e despesas para revisar. Só para administradores.</small></div><span class="perm-st" id="pmAvisosSt"></span></div>
+        <p class="small mut" id="pmAvisosInfo"></p>
+        <div class="acts"><button class="btn pri" id="pmAvisosOn">Ativar avisos</button><button class="btn" id="pmAvisosTeste" hidden>Mandar um teste</button><button class="btn" id="pmAvisosOff" hidden>Desligar neste aparelho</button></div></div>
+      <div class="card perm"><div class="perm-h"><span class="perm-i">📷</span><div><b>Câmera</b><small>Para fotografar comprovantes e boletos direto pelo app.</small></div><span class="perm-st" id="pmCamSt"></span></div>
+        <p class="small mut" id="pmCamInfo"></p>
+        <div class="acts"><button class="btn" id="pmCamOn">Permitir câmera</button></div></div>
+      <div class="card perm"><div class="perm-h"><span class="perm-i">🔄</span><div><b>Atualizações</b><small>O app procura versão nova sozinho ao abrir e a cada 10 minutos. Não precisa de permissão.</small></div><span class="perm-st ok">Automático</span></div>
+        <p class="small mut" data-versao></p>
+        <div class="acts"><button class="btn" data-atualizar>Procurar atualização agora</button></div></div>
+      <div class="card perm"><div class="perm-h"><span class="perm-i">📲</span><div><b>App instalado</b><small>Instalado na tela de início, o app abre em tela cheia e pode receber avisos (no iPhone, só assim).</small></div><span class="perm-st" id="pmInstSt"></span></div>
+        <div class="acts"><button class="btn" data-instalar id="pmInstBtn">Como instalar</button></div></div>
+      <div class="card perm"><div class="perm-h"><span class="perm-i">💾</span><div><b>Guardar dados no aparelho</b><small>Pede ao celular para não apagar a cópia do app quando faltar espaço. Seus dados continuam no servidor.</small></div><span class="perm-st" id="pmArmSt"></span></div>
+        <div class="acts"><button class="btn" id="pmArmOn">Pedir para guardar</button></div></div>
+    </div>
+  </section>
   <section class="view" id="v-usuarios">
     <div style="display:grid;gap:16px">
       <div class="card">
@@ -869,6 +887,14 @@ body{-webkit-tap-highlight-color:transparent}
 
 .docsLista{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .docsLista a,.docChip{display:inline-flex;align-items:center;gap:4px;font-size:12px;padding:4px 8px;border-radius:8px;background:var(--soft);color:var(--lnk);text-decoration:none;font-weight:600;white-space:nowrap}
+
+.perm-lista{display:grid;gap:12px;max-width:760px}
+.perm{padding:16px;display:grid;gap:10px}
+.perm-h{display:flex;gap:12px;align-items:flex-start}.perm-h>div{flex:1;display:grid;gap:3px}.perm-h small{color:var(--mut);font-size:13px}
+.perm-i{font-size:22px;line-height:1}
+.perm-st{font-size:12px;font-weight:700;padding:4px 9px;border-radius:99px;background:var(--soft);color:var(--mut);white-space:nowrap}
+.perm-st.ok{background:var(--okb);color:var(--ok)}.perm-st.no{background:#fde7dc;color:var(--warn)}
+.perm .acts{display:flex;gap:8px;flex-wrap:wrap}.perm p{margin:0}
 </style>
 
 <dialog id="dlg">
@@ -966,10 +992,11 @@ const IC={
  ifood:'<path d="M6 8h12l-1 12H7z"/><path d="M9 8a3 3 0 0 1 6 0"/>',
  transferencias:'<path d="M4 8h14l-3-3M20 16H6l3 3"/>',
  notas:'<path d="M14 3H6a2 2 0 0 0-2 2v16l3-2 3 2 3-2 3 2 3-2V8z"/><path d="M14 3v5h5M8 11h8M8 15h5"/>',
+ permissoes:'<path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',
  usuarios:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>',
  mais:'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>'};
-const VIEWS=[["painel","Painel"],["caixa","Caixa"],["fechamento","Conferência de caixa"],["dre","DRE"],["entradas","Vendas"],["ifood","Repasses iFood"],["transferencias","Transferências"],["lancamentos","Despesas"],["apagar","A pagar"],["notas","Notas fiscais"],["conferencia","Conferência"],["extratos","Extratos"],["usuarios","Usuários"]];
-const GRUPOS=[["Visão geral",["painel","dre","caixa","fechamento"]],["Entradas",["entradas","ifood","transferencias"]],["Saídas",["lancamentos","notas"]],["Bancos",["conferencia","extratos"]],["Administração",["usuarios"]]];
+const VIEWS=[["painel","Painel"],["caixa","Caixa"],["fechamento","Conferência de caixa"],["dre","DRE"],["entradas","Vendas"],["ifood","Repasses iFood"],["transferencias","Transferências"],["lancamentos","Despesas"],["apagar","A pagar"],["notas","Notas fiscais"],["conferencia","Conferência"],["extratos","Extratos"],["usuarios","Usuários"],["permissoes","Permissões do app"]];
+const GRUPOS=[["Visão geral",["painel","dre","caixa","fechamento"]],["Entradas",["entradas","ifood","transferencias"]],["Saídas",["lancamentos","notas"]],["Bancos",["conferencia","extratos"]],["Administração",["usuarios","permissoes"]]];
 const TABS=["painel","entradas","lancamentos","caixa"];
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -1108,7 +1135,7 @@ async function fcSalvar(status){
  const doc={...old,data:fcDia,loja:fcLoja,lojaNome:(lojasVendas().find(y=>y[0]===fcLoja)||[,""])[1],...(status==="enviado"||!old.data?{...Object.fromEntries(FC_F.map(([k])=>[k,c[k]??null])),mov:x,obs:$("#fcObs").value.trim()}:{}),obsConf:$("#fcObsConf").value.trim(),status};
  if(status==="aprovado"){doc.aprovadoPor=quem;doc.aprovadoEm=agora;doc.esperado=esp;delete doc.fechadoPor;delete doc.fechadoEm}
  else{doc.por=old.por&&old.status!=="enviado"?old.por:quem||old.por;doc.quando=agora;delete doc.aprovadoPor;delete doc.aprovadoEm;delete doc.esperado;delete doc.fechadoPor;delete doc.fechadoEm}
- try{await db.doc("fechamentos/"+id).set(doc);fcEditado=false;toast(status==="aprovado"?"Conferido. Agora é só imprimir e fechar o caixa.":"Fechamento enviado.")}
+ try{await db.doc("fechamentos/"+id).set(doc);fcEditado=false;if(status==="enviado"&&window.__fn)window.__fn("avisos",{acao:"caixa",loja:doc.lojaNome||doc.loja||"",dia:doc.data}).catch(()=>{});toast(status==="aprovado"?"Conferido. Agora é só imprimir e fechar o caixa.":"Fechamento enviado.")}
  catch(er){$("#fcErro").textContent="Não foi possível salvar: "+(er.message||er)}
 }
 document.getElementById("fcEnviar")?.addEventListener("click",()=>fcSalvar("enviado"));
@@ -2484,6 +2511,7 @@ setInterval(()=>{if(verNova&&verNova!==verAberta&&!ocupado()&&document.visibilit
 <script src="saipos.js"></script>
 <script src="ifood.js"></script>
 <script src="zip.js"></script>
+<script src="permissoes.js"></script>
 <script src="ficha.js"></script>
 <script type="module" src="supabase.js"></script>
 <div id="fcPrint"></div>
