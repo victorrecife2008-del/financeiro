@@ -1257,7 +1257,7 @@ function renderLanc(cs){
   const sub=[FORMAS[c.forma],c.fav&&c.fav!==c.desc?c.fav:"",c.favDoc?tipoDoc(c.favDoc)+" "+fmtDoc(c.favDoc):"",c.forma==="boleto"&&c.emissao?"emissão "+dBR(c.emissao):""].filter(Boolean).join(" · ");
   return `<tr><td>${esc(dBR(dataRef(c)))}</td>
    <td><div class="ds">${esc(c.desc||c.fav||"Sem descrição")}</div><div class="sub">${esc(sub)}</div>
-    <div class="chips">${c.auto&&!c.revisado?`<span class="chip b">Lançado sozinho</span>`:""}${p.map(x=>`<span class="chip w">${esc(x)}</span>`).join("")}</div></td>
+    <div class="chips">${chipEst(c)}${c.auto&&!c.revisado?`<span class="chip b">Lançado sozinho</span>`:""}${p.map(x=>`<span class="chip w">${esc(x)}</span>`).join("")}</div></td>
    <td>${esc(String(catNova(c.cat)||"").split(" › ").pop())}<div class="sub">${esc([catGrupo(c.cat)!==String(catNova(c.cat)||"").split(" › ").pop()?catGrupo(c.cat):"",c.tipo].filter(Boolean).join(" · "))}${compDe(c)?" · comp. "+esc(compDe(c).split("-").reverse().join("/")):""}</div>${c.cc?`<div class="sub"><b>${esc(c.cc===RATEIO&&c.rateio?.length?"Rateio: "+c.rateio.map(x=>x.cc+" "+String(x.pct).replace(".",",")+"%").join(" · "):c.cc)}</b></div>`:""}</td>
    <td>${conta}</td>
    <td>${chipVenc(c)}<div class="chips">${chipNf(c)}</div></td>
@@ -1269,7 +1269,7 @@ function renderLanc(cs){
 
 function renderAp(ap){
  ap=ap.slice().sort((a,b)=>(a.venc||"").localeCompare(b.venc||""));
- $("#tAp tbody").innerHTML=ap.map(c=>`<tr><td>${esc(dBR(c.venc))}</td><td><div class="ds">${esc(c.fav||c.desc||"Boleto")}</div><div class="sub">${esc(c.desc&&c.desc!==c.fav?c.desc:"")}</div></td><td>${esc(dBR(c.emissao))}</td><td>${chipVenc(c)}</td><td class="num">${brl(c.valor)}</td>
+ $("#tAp tbody").innerHTML=ap.map(c=>`<tr><td>${esc(dBR(c.venc))}</td><td><div class="ds">${esc(c.fav||c.desc||"Boleto")}</div><div class="sub">${esc(c.desc&&c.desc!==c.fav?c.desc:"")}</div>${c.estoque||c.estoqueDesfeito?`<div class="chips">${chipEst(c)}</div>`:""}</td><td>${esc(dBR(c.emissao))}</td><td>${chipVenc(c)}</td><td class="num">${brl(c.valor)}</td>
   <td><div class="acts">${chipsDocs(c)}${nfSt(c)==="pendente"?`<button class="btn sm" data-nfadd="${esc(c.id)}" title="Anexar a nota fiscal (XML, PDF ou foto)">+ Nota</button>`:""}<button class="btn sm pri" data-pg="${esc(c.id)}">Marcar pago</button><button class="btn sm" data-ed="${esc(c.id)}">Editar</button></div></td></tr>`).join("");
  $("#apVazio").innerHTML=ap.length?"":`<div class="vazio">Nenhum boleto a pagar. Boletos enviados sem comprovante de pagamento aparecem aqui.</div>`;
  $("#apTot").innerHTML=ap.length?`<span>${ap.length} conta(s)</span><span>${brl(soma(ap))}</span>`:"";
@@ -2161,6 +2161,7 @@ function docOk(s){
 }
 const tipoDoc=s=>{const d=docLimpo(s);return d.length===11?"CPF":d.length===14?"CNPJ":""};
 const fmtDoc=s=>{const d=docLimpo(s);if(d.length===11)return d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,"$1.$2.$3-$4");if(d.length===14)return d.replace(/(.{2})(.{3})(.{3})(.{4})(.{2})/,"$1.$2.$3/$4-$5");return s||""};
+const chipEst=c=>(c.estoque?`<span class="chip b" title="Conferido na loja por ${esc(c.estoque.recebidoPor||"")}">📦 Do estoque · pedido ${esc(c.estoque.numero||"")}</span>`:"")+(c.estoqueDesfeito?`<span class="chip bad" title="Desfeita em ${esc(c.estoqueDesfeito.em||"")}">Conferência desfeita no estoque</span>`:"");
 const nfSt=c=>c.nfStatus==="com"||c.nfStatus==="sem"?c.nfStatus:"pendente";
 const credito=c=>nfSt(c)==="com"&&tipoDoc(c.favDoc)==="CNPJ"&&docOk(c.favDoc);
 const chipNf=c=>{const s=nfSt(c);return s==="com"?`<span class="chip ok">${esc(c.nfTipo||"NF")} ${esc(c.nfNum||"")}</span>`:s==="sem"?`<span class="chip">Sem nota</span>`:`<span class="chip w">Nota pendente</span>`};
