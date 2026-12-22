@@ -1324,14 +1324,17 @@ async function conferirPedidos(){
   const sIf=ativos.filter(x=>x.canal==="ifood").map(x=>({...x,h:pedHora(x.quando),usado:false}));
   const dig=v=>String(v||"").replace(/\D/g,"");
   const acha=o=>{const id=dig(o.id);let s=id?sIf.find(x=>!x.usado&&dig(x.cod)&&(dig(x.cod)===id||dig(x.cod).endsWith(id))):null;
-   if(!s){const alvoV=r2c((o.tot||0)-(o.sv||0)+(o.iif||0)),m=pedMin(o.hora);s=sIf.filter(x=>!x.usado&&Math.abs(x.total-alvoV)<=0.05).sort((a,b)=>Math.abs((pedMin(a.h)??0)-(m??0))-Math.abs((pedMin(b.h)??0)-(m??0)))[0]}
+   if(!s&&o.uid)s=sIf.find(x=>!x.usado&&String(x.cod).toLowerCase()===String(o.uid).toLowerCase());
+   if(!s){const alvoV=r2c((o.tot||0)+(o.iif||0)),m=pedMin(o.hora);const perto=x=>Math.abs((pedMin(x.h)??0)-(m??0));
+    s=sIf.filter(x=>!x.usado&&Math.abs(x.total-alvoV)<=0.05&&perto(x)<=90).sort((a,b)=>perto(a)-perto(b))[0]
+     ||sIf.filter(x=>!x.usado&&perto(x)<=1).sort((a,b)=>Math.abs(a.total-alvoV)-Math.abs(b.total-alvoV))[0]}
    if(s)s.usado=true;return s};
   for(const o of lista.filter(x=>x.ok)){const s=acha(o);const quem=`#${esc(o.id)} · ${esc(o.hora)} · ${esc(o.loja||"")}`;
    if(!s){probIf.push([quem,"Está no iFood, mas não achei na Saipos",`iFood: ${nb(o.tot)} (${o.pag==="loja"?esc(o.fp):"pago pelo app"})`,"x"]);continue}
    const fs=s.pags.filter(p=>p[0]!=="vpar").map(p=>p[0]),fSai=[...new Set(fs)];
    if(o.pag!=="loja"){const naoOnl=s.pags.filter(p=>p[0]!=="onl"&&p[0]!=="vpar");if(naoOnl.length)probIf.push([quem,`Pago pelo app${o.pag==="motoboy"?" (motoboy do iFood)":""}, mas na Saipos está como ${naoOnl.map(p=>PED_N[p[0]]+" "+nb(p[2])).join(" + ")}`,"Na Saipos deveria ser Pago Online: isso infla o esperado dessa forma e baixa o do Pago Online","w"])}
    else{const fi=ifFp(o.fp);if(!fSai.includes(fi))probIf.push([quem,`Pago na entrega em ${PED_N[fi]||o.fp}, mas na Saipos está como ${fSai.map(k=>PED_N[k]).join(" + ")||"—"}`,esc(o.fp),"w"])}
-   const alvoV=r2c((o.tot||0)-(o.sv||0)+(o.iif||0));if(Math.abs(alvoV-s.total)>0.05)probIf.push([quem,`Valor diferente: Saipos ${nb(s.total)} · iFood ${nb(alvoV)}`,"(iFood: total pago − taxa de serviço + cupom)","w"]);
+   const alvoV=r2c((o.tot||0)+(o.iif||0));if(Math.abs(alvoV-s.total)>0.05)probIf.push([quem,`Valor diferente: Saipos ${nb(s.total)} · iFood ${nb(alvoV)}`,"(iFood: total pago pelo cliente + cupom do iFood)","w"]);
   }
   for(const s of sIf.filter(x=>!x.usado)){const canc=lista.find(o=>!o.ok&&dig(o.id)&&dig(s.cod).endsWith(dig(o.id)));
    probIf.push([`Saipos nº ${esc(s.n??"")} · ${esc(s.h)}${s.cod?" · #"+esc(s.cod):""}`,canc?"Cancelado no iFood, mas ativo na Saipos":"Está na Saipos como iFood, mas não está na planilha do iFood",`Saipos: ${s.pags.map(p=>PED_N[p[0]]+" "+nb(p[2])).join(" + ")}`,"x"])}

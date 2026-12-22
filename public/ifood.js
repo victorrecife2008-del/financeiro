@@ -55,7 +55,7 @@ function lerPedidos(linhas) {
   const hi = linhas.findIndex(l => l && l.some(v => /ID COMPLETO DO PEDIDO/i.test(String(v || ""))));
   if (hi < 0) return [];
   const h = linhas[hi].map(v => sem(v)), c = n => h.findIndex(x => x.startsWith(sem(n)));
-  const C = { loja: c("nome da loja"), id: c("id da loja"), data: c("data e hora"), st: c("status final"), itens: c("valor dos itens"), tot: c("total pago pelo cliente"), ent: c("taxa de entrega paga"), incIf: c("incentivo promocional do ifood"), incLj: c("incentivo promocional da loja"), incRd: c("incentivo promocional da rede"), serv: c("taxa de servico"), com: c("taxas e comissoes"), liq: c("valor liquido"), fp: c("forma de pagamento"), tipoEnt: c("tipo de entrega"), prod: c("produto logistico"), curto: c("id curto") };
+  const C = { loja: c("nome da loja"), id: c("id da loja"), data: c("data e hora"), st: c("status final"), itens: c("valor dos itens"), tot: c("total pago pelo cliente"), ent: c("taxa de entrega paga"), incIf: c("incentivo promocional do ifood"), incLj: c("incentivo promocional da loja"), incRd: c("incentivo promocional da rede"), serv: c("taxa de servico"), com: c("taxas e comissoes"), liq: c("valor liquido"), fp: c("forma de pagamento"), tipoEnt: c("tipo de entrega"), prod: c("produto logistico"), curto: c("id curto"), full: c("id completo") };
   const g = {};
   for (const l of linhas.slice(hi + 1)) {
     if (!l || !l.length) continue;
@@ -73,7 +73,7 @@ function lerPedidos(linhas) {
     const prod0 = sem(l[C.prod]) + " " + sem(l[C.tipoEnt]), retira0 = /retir|takeout|balcao/.test(prod0);
     const entIf = !retira0 && !/self/.test(prod0) && /demanda|flex|ifood|marketplace|full|on$/.test(prod0);
     const fp = entIf && /entrega/.test(fp0) ? "pgto via app (motoboy do ifood) " + fp0.replace(/entrega/g, "") : fp0;
-    (o.lista || (o.lista = [])).push({ id: String(l[C.curto] ?? "").trim(), hora: String(l[C.data] || "").slice(11, 16), tot: r2(tot), it: r2(num(l[C.itens])), iif: r2(num(l[C.incIf])), sv: r2(num(l[C.serv])),
+    (o.lista || (o.lista = [])).push({ id: String(l[C.curto] ?? "").trim(), uid: C.full >= 0 ? String(l[C.full] ?? "").trim().slice(0, 40) : "", hora: String(l[C.data] || "").slice(11, 16), tot: r2(tot), it: r2(num(l[C.itens])), iif: r2(num(l[C.incIf])), sv: r2(num(l[C.serv])),
       pag: !/entrega/.test(fp) ? (entIf && /entrega/.test(fp0) ? "motoboy" : "app") : "loja", fp: String(l[C.fp] ?? "").trim().slice(0, 80), ok: concl });
     if (!concl) { o.cancN = (o.cancN || 0) + 1; o.cancV = (o.cancV || 0) + (num(l[C.itens]) || tot); o.cancLiq = (o.cancLiq || 0) + num(l[C.liq]); continue; }
     if (!/entrega/.test(fp)) { o.nApp = (o.nApp || 0) + 1; o.liqApp = (o.liqApp || 0) + num(l[C.liq]); } else { o.nEnt = (o.nEnt || 0) + 1; o.liqEnt = (o.liqEnt || 0) + num(l[C.liq]); }
