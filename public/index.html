@@ -1438,7 +1438,7 @@ let lojaG=(()=>{try{return localStorage.getItem("fin_lojaG")||""}catch(e){return
 const mesmaLoja=(a,b)=>!!a&&!!b&&(a===b||(!!cnpjLoja(a)&&cnpjLoja(a)===cnpjLoja(b)));
 const lojaGId=()=>lojaG?((lojasVendas().find(([,n])=>mesmaLoja(n,lojaG))||[""])[0]||""):"";
 // despesas: as da loja e a parte dela nas despesas com rateio (só para mostrar; nada é gravado com esse valor)
-const porLojaG=L=>!lojaG?L:L.flatMap(c=>{const p=partesCc(c).filter(([k])=>mesmaLoja(k,lojaG));if(!p.length)return[];if(c.cc===RATEIO){const v=r2c(p.reduce((a,x)=>a+x[1],0));return[{...c,valor:v,_rat:true,_valorTotal:c.valor}]}return[c]});
+const porLojaG=L=>!lojaG?L:L.flatMap(c=>{if(!c.cc&&(c.lerManual||(c.auto&&!c.revisado)))return[c];/* ainda sem loja e para revisar: aparece em todas, para não sumir */const p=partesCc(c).filter(([k])=>mesmaLoja(k,lojaG));if(!p.length)return[];if(c.cc===RATEIO){const v=r2c(p.reduce((a,x)=>a+x[1],0));return[{...c,valor:v,_rat:true,_valorTotal:c.valor}]}return[c]});
 function aplicarLojaG(){const id=lojaGId();venLoja=id;anLoja=id;rpLoja="";dreLoja=lojaG?(centrosEf().find(n=>mesmaLoja(n,lojaG))||lojaG):"";blLoja=dreLoja;if(id){fcVer=id;fcLoja=id;try{localStorage.setItem("fin_fcVer",id)}catch(e){}}const cl=$("#catLoja");if(cl)cl.value=dreLoja;lojaGAplicada=true}
 function renderLojaG(){const el=$("#lojaG");if(!el)return;const L=centrosEf();if(lojaG&&!L.some(n=>n===lojaG))lojaG=(L.find(n=>mesmaLoja(n,lojaG))||"");
  el.innerHTML=`<option value="">Todas as lojas</option>`+L.map(n=>`<option${n===lojaG?" selected":""}>${esc(n)}</option>`).join("");el.classList.toggle("on",!!lojaG);const fl=$("#fLoja");if(fl){if(lojaG&&fl.value)fl.value="";fl.hidden=!!lojaG}
