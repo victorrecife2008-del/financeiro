@@ -215,6 +215,9 @@ body.no-entradas .fcEsp{display:none}
 body.ro-caixa #fcEnviar,body.ro-caixa #fcReabrir,body.ro-caixa #fcAprovar{display:none}
 body:not(.admin) #fcAprovar,body:not(.admin) #fcReabrir,body:not(.admin) #fcFechar{display:none!important}
 #fcPrint{display:none}
+.fcRelBar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:0 16px 10px}.fcRelBar label{display:inline-flex;align-items:center;gap:6px;font-size:13px}.fcRelBar input{min-height:34px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--card)}
+@page rel{size:A4 landscape;margin:10mm}
+@media print{#fcPrint.rel{page:rel;font-size:10.5px!important}#fcPrint.rel table{margin:8px 0}#fcPrint.rel th,#fcPrint.rel td{padding:4px 3px}#fcPrint.rel h2{font-size:14px;margin:14px 0 0}}
 @media print{body{background:#fff!important}body>*:not(#fcPrint){display:none!important}#fcPrint{display:block!important;color:#000;font:13px/1.45 Inter,Arial,sans-serif;padding:0}#fcPrint h1{font-size:20px;margin:0 0 2px}#fcPrint table{width:100%;border-collapse:collapse;margin:14px 0}#fcPrint th,#fcPrint td{border-bottom:1px solid #999;padding:6px 4px;text-align:left}#fcPrint .n{text-align:right}#fcPrint .tot td{font-weight:700;border-top:2px solid #000}#fcPrint tr.sub td{border:0;padding:2px 4px;font-size:12px;color:#444}#fcPrint .ass{display:flex;gap:40px;margin-top:48px}#fcPrint .ass div{flex:1;border-top:1px solid #000;padding-top:4px;text-align:center}@page{margin:14mm}}
 :is(body[data-view=fechamento]) .top :is(.mes,#novo,label[for=auto]){display:none}
 .venPer{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mut)}.venPer input{min-height:32px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--card);color:var(--ink,inherit)}
@@ -385,6 +388,7 @@ details summary{cursor:pointer;padding:10px 16px;font-size:13px;color:var(--mut)
     </div>
     <div class="card" style="margin-top:14px">
       <div class="ph"><h2>Caixas fechados</h2><span class="small mut" id="fcFechN"></span></div>
+      <div class="fcRelBar"><label>De <input type="date" id="fcRelDe"></label><label>até <input type="date" id="fcRelAte"></label><button type="button" class="btn sm pri" id="fcRelBtn">🖨️ Imprimir relatório</button></div>
       <div class="scroll"><table class="tb stack lab" id="tFcHist"><thead><tr><th>Dia</th><th>Loja</th><th class="num fcEsp">Esperado</th><th class="num">Em caixa</th><th class="num fcEsp">Saldo</th><th>Fechado em</th></tr></thead><tbody></tbody></table></div>
       <div class="fcPag" id="fcPagBox"></div>
     </div>
@@ -1194,6 +1198,7 @@ function renderFech(){
  $("#fcPendBox").hidden=!pendL.length;$("#fcPendN").textContent=pendL.length+" caixa(s)";
  $("#tFcPend tbody").innerHTML=pendL.map(([k,x])=>{const e=fcEspX(fcEsperadoL(x.data,x.loja||""),x.mov),c=fcTot(x);return `<tr><td data-label="Loja"><b>${esc(x.lojaNome||nomeLoja(x.loja)||"—")}</b></td><td data-label="Dia">${esc(dBR(x.data))}</td><td class="num" data-label="Em caixa">${brl(c)}</td><td class="num fcEsp" data-label="Saldo">${fcSaldo(r2c(c-fcEspInf(x,e)))}</td><td data-label="Situação">${fcChip(x)}</td><td><button type="button" class="btn sm" data-fcabrir="${esc(k)}">Abrir</button></td></tr>`}).join("");
  // histórico
+ if(!$("#fcRelDe").value){$("#fcRelDe").value=fcDia.slice(0,8)+"01";$("#fcRelAte").value=fcDia}
  {const fl=Object.entries(fech).filter(([,x])=>x.status==="fechado"&&(!confLojas.length||confLojas.includes(x.loja))&&(!fcVer||x.loja===fcVer)).sort((a,b)=>(b[1].data||"").localeCompare(a[1].data||"")||String(a[1].lojaNome||"").localeCompare(String(b[1].lojaNome||"")));
   const POR=10,np=Math.max(1,Math.ceil(fl.length/POR));if(fcPag>=np)fcPag=np-1;if(fcPag<0)fcPag=0;
   $("#fcFechN").textContent=fl.length?`${fl.length} caixa(s)${fcVer?" de "+nomeLoja(fcVer):""}`:"";
@@ -1278,7 +1283,36 @@ document.getElementById("fcAnxArq")?.addEventListener("change",async e=>{const f
  try{toast("Enviando "+fs.length+" arquivo(s)…",true);const ax=[...(old.anexos||[])];for(const f of fs){const r=await assets.upload(f);ax.push({id:r.id,nome:f.name,por:quem0(),quando:new Date().toLocaleString("pt-BR")})}
   await db.doc("fechamentos/"+id).set({...old,data:fcDia,loja:fcLoja,lojaNome:old.lojaNome||(lojasVendas().find(y=>y[0]===fcLoja)||[,""])[1],status:old.status||"rascunho",anexos:ax});toast(fs.length+" anexo(s) no caixa.")}
  catch(er){toast("Não foi possível anexar: "+(er.message||er),true)}});
+function fcRelatorio(){
+ const de=$("#fcRelDe").value,ate=$("#fcRelAte").value;
+ if(!de||!ate||de>ate){toast("Escolha o período (de / até).",true);return}
+ const nomeL=id=>(lojasVendas().find(x=>x[0]===id)||[,""])[1];
+ const L=Object.values(fech).filter(x=>x.status==="fechado"&&x.data>=de&&x.data<=ate&&(!confLojas.length||confLojas.includes(x.loja))&&(!fcVer||x.loja===fcVer))
+  .sort((a,b)=>(a.data||"").localeCompare(b.data||"")||String(a.lojaNome||nomeL(a.loja)).localeCompare(String(b.lojaNome||nomeL(b.loja))));
+ if(!L.length){toast("Nenhum caixa fechado nesse período"+(fcVer?" para essa loja":"")+".",true);return}
+ const C=[["din","Dinheiro"],["cred","Crédito"],["deb","Débito"],["pix","Pix"],["onl","Online"],["vpar","Cupom iFood"],["out","Vale / outros"]];
+ const val=(x,k)=>k==="out"?(+x.vale||0)+(+x.sem||0):(+x[k]||0);
+ const sal=v=>Math.abs(v)<0.005?"✓":(v<0?"-":"+")+brl(Math.abs(v));
+ const lojaTit=fcVer?nomeL(fcVer):(confLojas.length?lojasConf().map(x=>x[1]).join(", "):"Todas as lojas");
+ const grupos={};L.forEach(x=>{const ln=x.lojaNome||nomeL(x.loja)||"—";(grupos[ln]||(grupos[ln]=[])).push(x)});
+ const cab=`<thead><tr><th>Dia</th>${C.map(([,n])=>`<th class="n">${n}</th>`).join("")}<th class="n">Em caixa</th><th class="n">Esperado</th><th class="n">Saldo</th><th>Fechado por</th></tr></thead>`;
+ const resumo=[];let gC=0,gE=0,gS=0,gN=0;
+ const secoes=Object.keys(grupos).sort((a,b)=>a.localeCompare(b)).map((ln,i)=>{const T={};let tC=0,tE=0,tS=0,falta=0;
+  const linhas=grupos[ln].map(x=>{const e=fcEspX(fcEsperadoL(x.data,x.loja||""),x.mov),c=fcTot(x),sd=r2c(c-fcEspInf(x,e));
+   C.forEach(([k])=>T[k]=(T[k]||0)+val(x,k));tC+=c;tE+=e.tot;tS+=sd;if(sd<-0.005)falta++;
+   return `<tr><td>${esc(dBR(x.data))}</td>${C.map(([k])=>`<td class="n">${val(x,k)?brl(val(x,k)):"—"}</td>`).join("")}<td class="n"><b>${brl(c)}</b></td><td class="n">${brl(e.tot)}</td><td class="n">${sal(sd)}</td><td>${esc(x.fechadoPor||x.aprovadoPor||"")}</td></tr>`}).join("");
+  resumo.push([ln,grupos[ln].length,tC,tE,tS,falta]);gC+=tC;gE+=tE;gS+=tS;gN+=grupos[ln].length;
+  return `<section class="relLoja"${i?' style="break-before:page"':""}><h1>Caixas fechados · ${esc(ln)}</h1><div><b>${esc(dBR(de))}</b> a <b>${esc(dBR(ate))}</b> · ${grupos[ln].length} caixa(s)${falta?` · ${falta} com falta`:""}</div>
+  <table>${cab}<tbody>${linhas}<tr class="tot"><td>TOTAL</td>${C.map(([k])=>`<td class="n">${brl(r2c(T[k]))}</td>`).join("")}<td class="n">${brl(r2c(tC))}</td><td class="n">${brl(r2c(tE))}</td><td class="n">${sal(r2c(tS))}</td><td></td></tr></tbody></table>
+  <div class="ass"><div>Responsável da loja</div><div>Conferido por</div></div></section>`}).join("");
+ const el=$("#fcPrint");el.classList.add("rel");
+ el.innerHTML=secoes+(resumo.length>1?`<section style="break-before:page"><h1>Resumo por loja</h1><div>${esc(lojaTit)} · <b>${esc(dBR(de))}</b> a <b>${esc(dBR(ate))}</b></div><table><thead><tr><th>Loja</th><th class="n">Caixas</th><th class="n">Em caixa</th><th class="n">Esperado</th><th class="n">Saldo</th><th class="n">Caixas com falta</th></tr></thead><tbody>${resumo.map(([n,q,c,e,sd,f])=>`<tr><td>${esc(n)}</td><td class="n">${q}</td><td class="n">${brl(r2c(c))}</td><td class="n">${brl(r2c(e))}</td><td class="n">${sal(r2c(sd))}</td><td class="n">${f||"—"}</td></tr>`).join("")}<tr class="tot"><td>TOTAL</td><td class="n">${gN}</td><td class="n">${brl(r2c(gC))}</td><td class="n">${brl(r2c(gE))}</td><td class="n">${sal(r2c(gS))}</td><td></td></tr></tbody></table></section>`:"")+`
+ <p style="font-size:10px;color:#555">Em caixa: valores informados no fechamento (planilhas do iFood e contagem da loja). Esperado: vendas da Saipos; no dinheiro, também abertura, retiradas, reforços e transferências. Saldo considera só as formas preenchidas. Nenhuma taxa ou comissão do iFood é descontada. Impresso em ${esc(new Date().toLocaleString("pt-BR"))}.</p>`;
+ setTimeout(()=>{window.print();setTimeout(()=>el.classList.remove("rel"),500)},50);
+}
+document.getElementById("fcRelBtn")?.addEventListener("click",fcRelatorio);
 function fcImprimir(f){
+ $("#fcPrint").classList.remove("rel");
  const e0=fcEsperadoL(f.data,f.loja||""),esp=f.esperado||fcEspX(e0,f.mov),loja=f.lojaNome||(lojasVendas().find(x=>x[0]===f.loja)||[,""])[1]||"";
  const sal=v=>Math.abs(v)<0.005?"✓":(v<0?"-":"+")+brl(Math.abs(v));
  const ct=fcTot(f),m=f.mov||{};
