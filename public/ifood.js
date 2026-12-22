@@ -92,7 +92,7 @@ function palpite(nome, lojas) {
   return hit ? hit[0] : "";
 }
 
-let fontes = [], dados = { pago: [], ifood: [] };
+let fontes = [], dados = { pago: [], ifood: [] }, alvoCx = null;
 /* ---------- repasse semanal (toda quarta; feriado → próximo dia útil) ---------- */
 const isoD = d => d.toISOString().slice(0, 10);
 const addD = (iso, n) => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return isoD(d); };
@@ -137,8 +137,8 @@ async function lancarRepasses(mapa, lojas) {
   return { n, pulados };
 }
 
-async function abrir(files) {
-  dados = { pago: [], ifood: [] };
+async function abrir(files, alvo) {
+  dados = { pago: [], ifood: [] }; alvoCx = alvo || null;
   try {
     for (const f of files) {
       const linhas = await window.__saipos.lerXlsx(await f.arrayBuffer());
@@ -147,16 +147,27 @@ async function abrir(files) {
       dados.pago.push(...p); dados.ifood.push(...q);
     }
   } catch (e) { toast("Não foi possível ler: " + (e.message || e), true); return; }
+  if (alvo) {
+    // importação de um caixa só: fica só o dia e a loja escolhidos
+    const diasArq = [...new Set([...dados.ifood.map(x => x.data), ...dados.pago.filter(x => x.de).map(x => x.de === x.ate ? x.de : dBR(x.de) + " a " + dBR(x.ate))])];
+    dados.ifood = dados.ifood.filter(x => x.data === alvo.dia);
+    dados.pago = dados.pago.filter(x => x.de === alvo.dia && x.ate === alvo.dia);
+    if (!dados.ifood.length && !dados.pago.length) { toast(`As planilhas não têm o dia ${dBR(alvo.dia)} (têm: ${diasArq.map(d => /-/.test(d) && d.length === 10 ? dBR(d) : d).join(", ") || "nenhum dia"}). Exporte o relatório do iFood só desse dia.`, true); return; }
+  }
   const lojas = F.lojasVendas(), v = F.vinc || {};
   const vistos = new Map();
   for (const x of [...dados.pago, ...dados.ifood]) if (!vistos.has(x.chave)) vistos.set(x.chave, x);
-  fontes = [...vistos.values()].map(x => ({ chave: x.chave, fonte: x.fonte, nome: x.nome || "(sem nome)", id: x.idLoja || "", unid: (v[x.chave] ?? palpite(x.nome, lojas)) }));
+  fontes = [...vistos.values()].map(x => ({ chave: x.chave, fonte: x.fonte, nome: x.nome || "(sem nome)", id: x.idLoja || "", unid: alvo ? alvo.loja : (v[x.chave] ?? palpite(x.nome, lojas)) }));
   const opt = sel => `<option value="">— ignorar —</option>` + lojas.map(([id, n]) => `<option value="${esc(id)}"${id === sel ? " selected" : ""}>${esc(n)}</option>`).join("");
   $i("#ifMap").innerHTML = fontes.map((s, i) => `<tr><td>${s.fonte === "pago" ? "iFood Pago" : "Pedidos iFood"}</td><td><b>${esc(s.nome)}</b>${s.id ? `<div class="sub">ID ${esc(s.id)}</div>` : ""}</td><td><select data-ifm="${i}">${opt(s.unid)}</select></td></tr>`).join("");
   const dias = [...new Set([...dados.ifood.map(x => x.data), ...dados.pago.filter(x => x.de && x.de === x.ate).map(x => x.de)])].sort();
   const longos = dados.pago.filter(x => x.de && x.de !== x.ate);
   $i("#ifInfo").innerHTML = `<p>${dados.pago.length ? `iFood Pago: ${dados.pago.length} unidade(s). ` : ""}${dados.ifood.length ? `Pedidos iFood: ${dados.ifood.reduce((a, x) => a + x.n, 0)} pedido(s) concluído(s). ` : ""}${dias.length ? "Dia(s): <b>" + dias.map(dBR).join(", ") + "</b>." : ""}</p>`
     + (longos.length ? `<p class="small erro">O relatório do iFood Pago é de ${dBR(longos[0].de)} a ${dBR(longos[0].ate)}: para o caixa do dia, exporte com o período de um dia só. Esse período não entra no caixa.</p>` : "");
+  if (alvo) {
+    const outra = fontes.filter(f => v[f.chave] && v[f.chave] !== alvo.loja).map(f => `${esc(f.nome)} costuma ir para ${esc((lojas.find(x => x[0] === v[f.chave]) || [, "outra loja"])[1])}`);
+    $i("#ifInfo").insertAdjacentHTML("afterbegin", `<p class="ifAlvo"><b>Caixa de ${esc(alvo.nome || "loja")} · ${dBR(alvo.dia)}</b><br><span class="small mut">Só os pedidos e as transações desse dia entram, e só nesse caixa.</span></p>` + (outra.length ? `<p class="small erro">Atenção: ${outra.join("; ")}. Confira se a planilha é mesmo desta loja.</p>` : ""));
+  }
   $i("#ifErro").textContent = ""; $i("#dlgIf").showModal();
 }
 
@@ -186,7 +197,7 @@ async function aplicar() {
     }
     let rep = null;
     if ($i("#ifRep")?.checked && dados.ifood.length) { try { rep = await lancarRepasses(mapa, lojas); } catch (e) { rep = { erro: e.message || String(e) }; } }
-    try { await F.db.doc("cadastros/vinculos").set({ mapa: { ...(F.vinc || {}), ...mapa }, atualizado: agora }); } catch (e) { /* só administrador salva a ligação */ }
+    try { const novos = alvoCx ? Object.fromEntries(Object.entries(mapa).filter(([k]) => !(F.vinc || {})[k])) : mapa; await F.db.doc("cadastros/vinculos").set({ mapa: { ...(F.vinc || {}), ...novos }, atualizado: agora }); } catch (e) { /* só administrador salva a ligação */ }
     $i("#dlgIf").close();
     toast(`iFood aplicado em ${feitos} caixa(s)${travados.length ? `; ${travados.length} já conferido(s)/fechado(s) não foram alterados` : ""}.` + (rep ? rep.erro ? ` Repasses não lançados: ${rep.erro}` : ` ${rep.n} repasse(s) a receber lançado(s) em Repasses iFood${rep.pulados ? ` (${rep.pulados} já recebido(s) mantido(s))` : ""}.` : ""));
     const t0 = itens[0]; F.setFc(t0.unid, t0.data);
@@ -195,6 +206,7 @@ async function aplicar() {
 }
 
 $i("#ifArq").addEventListener("change", e => { const fs = [...e.target.files]; e.target.value = ""; if (fs.length) abrir(fs); });
+$i("#ifArqCx")?.addEventListener("change", e => { const fs = [...e.target.files]; e.target.value = ""; const a = window.__ifAlvo; window.__ifAlvo = null; if (fs.length) abrir(fs, a); });
 $i("#ifOk").addEventListener("click", aplicar);
 $i("#ifCancelar").addEventListener("click", () => $i("#dlgIf").close());
 window.__ifood = { lerPago, lerPedidos, palpite, diaUtil, semanaDe, feriados };

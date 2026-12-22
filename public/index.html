@@ -362,13 +362,13 @@ details summary{cursor:pointer;padding:10px 16px;font-size:13px;color:var(--mut)
       <div class="ph"><h2>Caixas aguardando</h2><span class="small mut" id="fcPendN"></span></div>
       <div class="scroll"><table class="tb stack lab" id="tFcPend"><thead><tr><th>Loja</th><th>Dia</th><th class="num">Em caixa</th><th class="num fcEsp">Saldo</th><th>Situação</th><th></th></tr></thead><tbody></tbody></table></div>
     </div>
-    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap"><select id="fcLoja" hidden aria-label="Loja" style="min-height:34px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--card)"></select><b style="font-size:14px">Dia</b><input type="date" id="fcDia" style="min-height:34px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--card)"><span id="fcSt"></span><button type="button" class="btn sm" id="fcBuscarDia" title="Traz as vendas deste dia direto da Saipos">Buscar dia na Saipos</button><button type="button" class="btn sm" id="fcLojasBtn" data-admin title="Escolher quais lojas aparecem na conferência">Lojas</button><label class="btn sm" id="ifBtn" for="ifArq" style="margin-left:auto" title="Relatório de transações do iFood Pago e/ou relatório de pedidos do iFood">Importar iFood</label><input type="file" id="ifArq" accept=".xlsx" multiple hidden></div>
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap"><select id="fcLoja" hidden aria-label="Loja" style="min-height:34px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--card)"></select><b style="font-size:14px">Dia</b><input type="date" id="fcDia" style="min-height:34px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--card)"><span id="fcSt"></span><button type="button" class="btn sm" id="fcBuscarDia" title="Traz as vendas deste dia direto da Saipos">Buscar dia na Saipos</button><button type="button" class="btn sm" id="fcLojasBtn" data-admin title="Escolher quais lojas aparecem na conferência">Lojas</button><input type="file" id="ifArqCx" accept=".xlsx,.xls,.csv" multiple hidden><label class="btn sm" id="ifBtn" for="ifArq" style="margin-left:auto" title="Relatório de transações do iFood Pago e/ou relatório de pedidos do iFood">Importar iFood</label><input type="file" id="ifArq" accept=".xlsx" multiple hidden></div>
     <div id="fcDiaBox" hidden>
       <div class="fcDiaHead"><h2 id="fcDiaTit">Caixas do dia</h2><span id="fcDiaRes" class="small mut"></span></div>
       <div class="fcGrid" id="fcGrid"></div>
     </div>
     <div id="fcCardHome"><div class="card" id="fcCard">
-      <div class="ph"><h2 id="fcTit">Fechamento de Frente de Caixa</h2><span class="small mut" id="fcSub"></span><button type="button" class="btn sm fcX" id="fcFecharDlg" aria-label="Fechar">✕</button></div>
+      <div class="ph"><h2 id="fcTit">Fechamento de Frente de Caixa</h2><span class="small mut" id="fcSub"></span><button type="button" class="btn sm" id="fcImpCx" title="Importar as planilhas do iFood deste dia só para esta loja">📥 Importar planilhas do dia</button><button type="button" class="btn sm fcX" id="fcFecharDlg" aria-label="Fechar">✕</button></div>
       <div class="pb">
         <p class="small mut" id="fcAviso" style="margin-top:0"></p>
         <div class="scroll"><table class="tb" id="tFc"><thead><tr><th>Forma pgto.</th><th class="num fcEsp">Esperado</th><th class="num">Em caixa</th><th class="num fcEsp">Saldo</th></tr></thead><tbody></tbody></table></div>
@@ -1169,6 +1169,7 @@ function renderFech(){
      <div class="big"><span class="fcEsp">Esperado<b>${brl(e.tot)}</b></span><span>Em caixa<b>${fx?brl(c):"—"}</b></span></div>
      <div class="rod fcEsp"><span>Saldo</span><span class="sal">${sd==null?"—":fcSaldo(sd)}</span></div>
      ${linhas?`<table><tr><th>Forma</th><th class="fcEsp">Saipos</th><th>Caixa</th><th class="fcEsp"></th></tr>${linhas}</table>`:`<div class="small mut">Sem vendas da Saipos neste dia.</div>`}
+     <div class="rod"><button type="button" class="btn sm" data-fcimp="${esc(lid)}" title="Importar as planilhas do iFood (iFood Pago e pedidos) deste dia só para ${esc(ln)}">📥 Planilhas do dia</button></div>
      <div class="rod"><span>${[fx?.ifood?"iFood":"",fx?.anexos?.length?"📎 "+fx.anexos.length:"",fx?.ficha?"📄 ficha":""].filter(Boolean).join(" · ")||"&nbsp;"}</span><span>Abrir ›</span></div></div>`}).join("");
    $("#fcDiaTit").textContent="Caixas do dia "+dBR(fcDia);
    $("#fcDiaRes").innerHTML=`<span class="fcEsp">Esperado ${brl(r2c(tE))} · </span>Em caixa ${brl(r2c(tC))}<span class="fcEsp"> · Saldo ${fcSaldo(r2c(tS))}</span> · ${nOk} de ${L.length} sem diferença`;}}
@@ -1192,6 +1193,8 @@ function fcCalc(){
 document.addEventListener("input",e=>{if(e.target.matches("[data-fc],[data-fx],#fcObs,#fcObsConf")){fcEditado=true;fcCalc()}});
 document.addEventListener("click",e=>{const b=e.target.closest("[data-fcabrir]");if(b){const x=fech[b.dataset.fcabrir];if(x){fcLoja=x.loja||"";fcDia=x.data;fcEditado=false;renderFech();if(document.getElementById("v-fechamento").classList.contains("multi"))abrirFc();else document.getElementById("fcCard").scrollIntoView({behavior:"smooth",block:"start"})}}});
 document.addEventListener("click",e=>{const tr=e.target.closest("[data-fcdia]");if(tr){fcDia=tr.dataset.fcdia;fcEditado=false;renderFech();if(document.getElementById("v-fechamento").classList.contains("multi"))abrirFc();else scrollTo({top:0,behavior:"smooth"})}});
+function impCx(loja,dia){if(precisaDb())return;if(!loja||!dia){toast("Escolha a loja e o dia.",true);return}window.__ifAlvo={loja,dia,nome:(lojasVendas().find(x=>x[0]===loja)||[,""])[1]};const i=document.getElementById("ifArqCx");i.value="";i.click()}
+document.addEventListener("click",ev=>{const b=ev.target.closest("[data-fcimp]");if(b){ev.stopPropagation();ev.preventDefault();impCx(b.dataset.fcimp,fcDia);return}if(ev.target.closest("#fcImpCx"))impCx(fcLoja,fcDia)},true);
 function abrirFc(){const d=document.getElementById("dlgFc"),c=document.getElementById("fcCard");if(!d||!c)return;if(c.parentNode!==d)d.appendChild(c);if(!d.open)d.showModal();d.scrollTop=0}
 function fecharFc(){const d=document.getElementById("dlgFc");if(d?.open)d.close()}
 document.getElementById("dlgFc")?.addEventListener("close",()=>{document.getElementById("fcCardHome")?.appendChild(document.getElementById("fcCard"))});
