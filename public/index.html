@@ -207,6 +207,7 @@ aside .sec{font-size:12px;color:#7f88a6;padding:16px 12px 6px}
 .fcCx table{width:100%;border-collapse:collapse;font-size:11.5px;font-variant-numeric:tabular-nums}.fcCx td{padding:3px 0;border-top:1px solid var(--line,#eef2f7);line-height:1.25}.fcCx td:nth-child(n+2),.fcCx th:nth-child(n+2){text-align:right;white-space:nowrap;padding-left:6px}.fcCx td.ic{text-align:right;padding-left:6px}
 .fcCx .rod{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--mut,#64748b)}
 body.ro-caixa #ifBtn{display:none}
+.fcAcoes{position:sticky;bottom:0;z-index:3;background:var(--card,#fff);padding:10px 0 4px;margin-top:10px;border-top:1px solid var(--line,#e5e7eb);box-shadow:0 -6px 12px -8px rgba(0,0,0,.15)}
 #fcAj{margin-top:12px;border:1px solid #fcd34d;background:#fffbeb;border-radius:10px;padding:10px 12px;font-size:13px}
 #fcIf{margin-top:12px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px}#fcIf h4{margin:0 0 6px;font-size:14px}#fcIf .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px}
 #tFc input{width:130px;text-align:right;min-height:34px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--card)}
@@ -398,7 +399,7 @@ details summary{cursor:pointer;padding:10px 16px;font-size:13px;color:var(--mut)
         <div id="fcFichaBox" class="small" style="margin-top:10px" hidden></div>
         <div class="f" style="margin-top:12px"><label for="fcObs">Obs. Fechamento</label><textarea id="fcObs" rows="2" placeholder="Ex.: retirada de R$ 200 para pagar fornecedor; maquininha 2 fora do ar"></textarea></div><div class="f" id="fcObsConfBox" style="margin-top:8px"><label for="fcObsConf">Obs. Conferência</label><textarea id="fcObsConf" rows="2" maxlength="500" placeholder="Anotação de quem confere"></textarea></div>
         <p class="erro" id="fcErro"></p>
-        <div class="fim" style="justify-content:flex-end;gap:8px;display:flex;flex-wrap:wrap"><button type="button" class="btn" id="fcReabrir" hidden>Reabrir</button><button type="button" class="btn" id="fcImprimir" hidden>Imprimir</button><button type="button" class="btn pri" id="fcFechar" hidden>Imprimir e fechar caixa</button><button type="button" class="btn pri" id="fcEnviar">Enviar fechamento</button><button type="button" class="btn pri" id="fcAprovar" hidden>Conferir e aprovar</button></div>
+        <div class="fim fcAcoes" style="justify-content:flex-end;gap:8px;display:flex;flex-wrap:wrap"><button type="button" class="btn" id="fcReabrir" hidden>Reabrir</button><button type="button" class="btn" id="fcImprimir" hidden>Imprimir</button><button type="button" class="btn pri" id="fcFechar" hidden>Imprimir e fechar caixa</button><button type="button" class="btn pri" id="fcEnviar">Enviar fechamento</button><button type="button" class="btn pri" id="fcAprovar" hidden>Conferir e aprovar</button></div>
       </div>
     </div>
     </div>
@@ -1195,7 +1196,7 @@ function renderFech(){
   const fb=$("#fcFichaBox");fb.hidden=!(f&&trav);if(f&&trav)fb.innerHTML=(f.ficha?`📄 <a href="${esc(url(f.ficha.id))}"><b>Ficha de conferência (PDF)</b></a> <span class="mut">gerada em ${esc(f.ficha.quando||"")}</span>`:`<span class="mut">Ficha de conferência ainda não gerada.</span>`)+(admin?` <button type="button" class="btn sm" id="fcGerarFicha">${f.ficha?"Gerar de novo":"Gerar ficha"}</button>`:"");}
  $("#fcEnviar").hidden=!!trav;$("#fcEnviar").textContent=f?"Salvar alterações":"Enviar fechamento";
  $("#fcAprovar").hidden=!(admin&&f&&!trav);$("#fcReabrir").hidden=!(admin&&trav);
- $("#fcFechar").hidden=!(admin&&f&&f.status==="aprovado");$("#fcImprimir").hidden=!(f&&trav);
+ $("#fcFechar").hidden=!(admin&&f&&f.status!=="fechado");$("#fcImprimir").hidden=!(f&&trav);
  $("#fcObsConfBox").hidden=!(admin||f?.obsConf);
  // painel do dia: todas as lojas lado a lado
  {const L=lj.length?lj:[];$("#fcDiaBox").hidden=L.length<2;document.getElementById("v-fechamento").classList.toggle("multi",L.length>1);
