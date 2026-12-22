@@ -448,9 +448,20 @@ details summary{cursor:pointer;padding:10px 16px;font-size:13px;color:var(--mut)
       <div class="acts" style="margin-left:auto"><button type="button" class="btn sm pri" id="syncBtn" title="Busca as vendas do período direto na Saipos">Atualizar da Saipos</button><span class="syncMes"><input type="month" id="syncMesIn" aria-label="Mês para buscar na Saipos"><button type="button" class="btn sm" id="sync3m" title="Busca o mês escolhido na Saipos (se fechar, continua de onde parou)">Buscar mês</button></span><label class="btn sm" id="impBtn" for="impArq" title="Planilha (.xlsx/.csv) ou PDF do relatório Vendas por período">Importar da Saipos</label><input type="file" id="impArq" accept=".xlsx,.csv,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden></div>
     </div>
     <select id="venLoja" hidden aria-label="Loja"></select>
+    <div class="vd-seg rp-abas" role="tablist" aria-label="Seções de vendas" style="margin-top:4px"><button type="button" data-vaba="vendas" role="tab">Vendas</button><button type="button" data-vaba="canc" role="tab">Cancelados <span id="vcN"></span></button></div>
     <div class="vd-chips vd-lojas" id="vdLojasChips" role="group" aria-label="Loja"></div>
     <p class="small mut" id="syncInfo" style="margin:2px 0 10px"></p>
 
+    <div id="vdCanc" hidden>
+      <div class="rp-kpis" id="vcKpis"></div>
+      <div class="vd-duo">
+        <div class="card"><div class="ph"><h2>Por loja</h2></div><div class="pb" id="vcLojas"></div></div>
+        <div class="card"><div class="ph"><h2>Por canal</h2></div><div class="pb" id="vcCanais"></div></div>
+      </div>
+      <div class="card"><div class="ph"><h2>Pedidos cancelados</h2><span class="small mut" id="vcSub"></span></div><div class="scroll"><table class="tb stack lab" id="tVc"><thead><tr><th>Dia</th><th>Hora</th><th>Loja</th><th>Canal</th><th>Pedido</th><th>Pagamento</th><th>Motivo</th><th class="num">Valor</th></tr></thead><tbody></tbody></table></div></div>
+      <p class="small mut">Os cancelados vêm da Saipos a partir da próxima busca (Atualizar da Saipos, Buscar mês ou a atualização automática). Não entram no faturamento.</p>
+    </div>
+    <div id="vdVendas">
     <div class="card vd-hero">
       <div class="vd-hero-main">
         <span class="mut" id="vdTitulo">Total vendido</span>
@@ -484,6 +495,7 @@ details summary{cursor:pointer;padding:10px 16px;font-size:13px;color:var(--mut)
       <div class="tfoot" id="venTot"></div>
     </details>
     <div id="venVazio"></div>
+    </div>
     <p class="small mut">Vendas do iFood pagas pelo app entram no repasse do iFood. O que ainda falta receber aparece em <a href="#ifood">Repasses iFood</a>.</p>
   </section>
 
@@ -2039,6 +2051,29 @@ document.getElementById("blCsv")?.addEventListener("click",()=>{
  L.push([],["","","","","","Receitas",A.recT],["","","","","","Despesas",A.desp],["","","","","","Resultado",A.recT-A.desp]);
  const csv="\ufeff"+L.map(r=>r.map(x=>typeof x==="number"?x.toFixed(2).replace(".",","):`"${String(x??"").replace(/"/g,'""')}"`).join(";")).join("\r\n");
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download=`Balancete ${ym}${blLoja?" "+blLoja:""}.csv`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},3000)});
+
+// ===== Vendas › Cancelados =====
+let venAba="vendas";
+function renderCanc(de,ate,per){
+ const C=entTodas().filter(e=>e.tipo==="cancelado"&&e.data>=de&&e.data<=ate&&(!venLoja||e.loja===venLoja)&&(!venDia||e.data===venDia));
+ const n=sum(C,e=>e.n),t=sum(C,e=>e.total);
+ const fat=sum(entTodas().filter(e=>e.tipo==="venda"&&e.data>=de&&e.data<=ate&&(!venLoja||e.loja===venLoja)&&(!venDia||e.data===venDia)),valE);
+ const ped=sum(entTodas().filter(e=>e.tipo==="venda"&&e.data>=de&&e.data<=ate&&(!venLoja||e.loja===venLoja)&&(!venDia||e.data===venDia)),e=>e.pedidos);
+ $("#vcN").textContent=n?`(${n})`:"";
+ const itens=C.flatMap(e=>(e.itens||[]).map(x=>({...x,data:e.data,loja:e.lojaNome||(lojasVendas().find(y=>y[0]===e.loja)||[,""])[1]||e.loja}))).sort((a,b)=>(b.data+b.hora).localeCompare(a.data+a.hora));
+ const ifC=entTodas().filter(e=>e.tipo==="ifood"&&e.dias&&(!venLoja||e.loja===venLoja)).flatMap(e=>Object.entries(e.dias).filter(([d])=>d>=de&&d<=ate&&(!venDia||d===venDia)).map(([,x])=>x));
+ const ifN=sum(ifC,x=>x.cancN),ifV=sum(ifC,x=>x.cancV);
+ $("#vcKpis").innerHTML=[["dest","Pedidos cancelados",n?n.toLocaleString("pt-BR"):"0",per],["","Valor cancelado",brl(t),fat?`${(t/(fat+t)*100).toFixed(1).replace(".",",")}% do que foi pedido`:""],["","Taxa de cancelamento",ped+n?((n/(ped+n))*100).toFixed(1).replace(".",",")+"%":"—",ped?`${n} de ${(ped+n).toLocaleString("pt-BR")} pedidos`:""],["","Cancelados no iFood",ifN?String(ifN):"—",ifN?`${brl(ifV)} · pela planilha de pedidos do iFood`:"importe a planilha de pedidos do iFood"]]
+  .map(([c,l,v,sub])=>`<div class="card rp-k ${c}"><span>${l}</span><b>${v}</b><small>${sub}</small></div>`).join("");
+ const porL={};C.forEach(e=>{const k=e.lojaNome||e.loja;const o=porL[k]||(porL[k]={n:0,t:0});o.n+=e.n;o.t+=e.total});
+ const mxL=Math.max(1,...Object.values(porL).map(o=>o.t));
+ $("#vcLojas").innerHTML=Object.keys(porL).length?Object.entries(porL).sort((a,b)=>b[1].t-a[1].t).map(([k,o])=>`<div class="vd-fr" style="cursor:default"><span class="n">${esc(k)}</span><span class="v">${brl(o.t)}<small>${o.n} pedido(s)</small></span><span class="vd-trk"><i style="width:${o.t/mxL*100}%;background:var(--warn)"></i></span></div>`).join(""):'<div class="vazio">Nenhum cancelado no período.</div>';
+ const porC={};itens.forEach(x=>{const k=x.parceiro||({salao:"Salão / balcão",delivery:"Delivery próprio",ifood:"iFood"}[x.canal]||x.canal||"—");const o=porC[k]||(porC[k]={n:0,t:0});o.n++;o.t+=x.valor});
+ const mxC=Math.max(1,...Object.values(porC).map(o=>o.t));
+ $("#vcCanais").innerHTML=Object.keys(porC).length?Object.entries(porC).sort((a,b)=>b[1].t-a[1].t).map(([k,o])=>`<div class="vd-fr" style="cursor:default"><span class="n">${esc(k)}</span><span class="v">${brl(o.t)}<small>${o.n} pedido(s)</small></span><span class="vd-trk"><i style="width:${o.t/mxC*100}%;background:var(--warn)"></i></span></div>`).join(""):'<div class="vazio">—</div>';
+ $("#vcSub").textContent=itens.length?`${itens.length} pedido(s)${itens.length<n?` (mostrando ${itens.length} de ${n})`:""}`:"";
+ $("#tVc tbody").innerHTML=itens.length?itens.slice(0,500).map(x=>`<tr><td data-label="Dia">${esc(dBR(x.data).slice(0,5))}</td><td data-label="Hora">${esc(x.hora||"—")}</td><td data-label="Loja">${esc(x.loja)}</td><td data-label="Canal">${esc(x.parceiro||({salao:"Salão",delivery:"Delivery",ifood:"iFood"}[x.canal]||x.canal||"—"))}</td><td data-label="Pedido">${esc(x.cod?"#"+x.cod:x.id?"#"+x.id:"—")}</td><td data-label="Pagamento">${esc(x.pag||"—")}</td><td data-label="Motivo">${esc(x.motivo||"—")}</td><td class="num" data-label="Valor"><b>${brl(x.valor)}</b></td></tr>`).join(""):`<tr><td colspan="8" class="vazio">Nenhum pedido cancelado no período${C.length?"":" (ou ainda não buscado na Saipos depois desta atualização)"}.</td></tr>`;
+}
 function renderEntradas(){
  const fimMes=ym+"-"+String(new Date(+ym.slice(0,4),+ym.slice(5,7),0).getDate()).padStart(2,"0");
  if(venYm!==ym){venYm=ym;venDe=ym+"-01";venAte=fimMes;venDia=""}
@@ -2059,6 +2094,10 @@ function renderEntradas(){
  if(venDia&&(venDia<de||venDia>ate))venDia="";
  const vs=venDia?vsP.filter(e=>e.data===venDia):vsP;
  const per=venDia?dBR(venDia):venDe===venAte?dBR(venDe):dBR(venDe)+" a "+dBR(venAte);
+ document.querySelectorAll("[data-vaba]").forEach(b=>{b.classList.toggle("on",b.dataset.vaba===venAba);b.setAttribute("aria-selected",b.dataset.vaba===venAba)});
+ $("#vdCanc").hidden=venAba!=="canc";$("#vdVendas").hidden=venAba!=="vendas";
+ try{renderCanc(de,ate,per)}catch(x){console.error(x)}
+ if(venAba==="canc")return;
  // destaque
  const tot=sum(vs,valE),ped=sum(vs,e=>e.pedidos),nd=new Set(vs.map(e=>e.data)).size;
  const lojaN=venLoja?(lj.find(x=>x[0]===venLoja)||[])[1]:"";
@@ -2117,6 +2156,7 @@ function renderEntradas(){
  const pc=c=>sum(vs.filter(e=>(e.canal||"salao")===c),valE);
  $("#venTot").innerHTML=vt.length?`<span>Salão ${brl(pc("salao"))} · Delivery ${brl(pc("delivery"))} · iFood ${brl(pc("ifood"))}</span><span>${brl(sum(vt,valE))}</span>`:"";
 }
+document.addEventListener("click",ev=>{const a=ev.target.closest("#v-entradas [data-vaba]");if(a){venAba=a.dataset.vaba;renderEntradas();return}});
 document.addEventListener("click",ev=>{const t=ev.target.closest("#v-entradas [data-vl],#v-entradas [data-vd],#v-entradas [data-vf],#vdPer [data-p],#v-entradas .vd-seg [data-m],#vdLimpaDia");if(!t)return;
  if(t.id==="vdLimpaDia")venDia="";
  else if(t.dataset.vl!==undefined)venLoja=venLoja===t.dataset.vl?"":t.dataset.vl;

@@ -103,10 +103,24 @@ function nomesLojas(vendas: any[]) {
 }
 function agrupar(vendas: any[]) {
   const nomes = nomesLojas(vendas);
-  const g: Record<string, any> = {};
+  const g: Record<string, any> = {}, cg: Record<string, any> = {};
   let ped = 0, canc = 0, tot = 0;
   for (const v of vendas) {
-    if (String(v.canceled).toUpperCase() === "Y") { canc++; continue; }
+    if (String(v.canceled).toUpperCase() === "Y") {
+      canc++;
+      // guarda o pedido cancelado (aba Vendas › Cancelados)
+      const dataC = String(v.shift_date || v.created_at || "").slice(0, 10);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(dataC)) {
+        const loja = String(v.id_store || ""), k = loja + "|" + dataC;
+        const o = cg[k] || (cg[k] = { loja, lojaNome: nomes[loja] || ("Loja " + loja), data: dataC, n: 0, total: 0, itens: [] as any[] });
+        const valor = r2(+v.total_amount || 0); o.n++; o.total = r2(o.total + valor);
+        let motivo = ""; for (const [kk, vv] of Object.entries(v)) if (/cancel/i.test(kk) && kk !== "canceled" && typeof vv === "string" && vv.trim() && !/^\d{4}-\d{2}-\d{2}/.test(vv)) { motivo = vv.trim(); break; }
+        const quando = String(v.created_at || v.sale_date || "");
+        if (o.itens.length < 300) o.itens.push({ id: String(v.id_sale ?? v.cod_sale ?? ""), hora: /T|\s/.test(quando) ? quando.replace("T", " ").slice(11, 16) : "", valor, canal: canal(v),
+          parceiro: String(v.partner_sale?.desc_partner_sale || ""), cod: String(v.partner_sale?.cod_sale1 || ""), pag: (v.payments || []).map((p: any) => String(p.desc_store_payment_type || "")).filter(Boolean).join(", ").slice(0, 60), motivo: motivo.slice(0, 120) });
+      }
+      continue;
+    }
     const data = String(v.shift_date || v.created_at || "").slice(0, 10);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) continue;
     const total = r2(+v.total_amount || 0);
@@ -121,7 +135,7 @@ function agrupar(vendas: any[]) {
     // reparte o total da venda entre as formas, na proporção do que foi pago em cada uma (troco e arredondamentos não distorcem)
     for (const p of pags) o[p.f] += total * p.v / soma;
   }
-  return { grupos: Object.values(g).map((o: any) => { for (const f of ["din", "cred", "deb", "vale", "pix", "onl", "sem", "vpar"]) o[f] = r2(o[f]); return o; }), ped, canc, tot: r2(tot) };
+  return { grupos: Object.values(g).map((o: any) => { for (const f of ["din", "cred", "deb", "vale", "pix", "onl", "sem", "vpar"]) o[f] = r2(o[f]); return o; }), cancelados: Object.values(cg), ped, canc, tot: r2(tot) };
 }
 
 Deno.serve(async (req) => {
@@ -216,6 +230,10 @@ Deno.serve(async (req) => {
         },
       };
     });
+    for (const c of r.cancelados) linhas.push({
+      colecao: "entradas", id: "saipos-canc-" + c.loja + "-" + c.data, atualizado: agora,
+      dados: { tipo: "cancelado", data: c.data, loja: c.loja, lojaNome: c.lojaNome, n: c.n, total: c.total, itens: c.itens, origem: "saipos", via: "api", criado: quando, sincronizadoPor: quemEmail },
+    } as any);
     // dias/canais do período que ficaram sem vendas (ex.: tudo cancelado) somem
     const { data: antigos } = await svc.from("docs").select("id,dados").eq("colecao", "entradas").like("id", "saipos-%");
     const novos = new Set(linhas.map(l => l.id));
