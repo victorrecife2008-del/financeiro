@@ -15,6 +15,6 @@ select cron.unschedule(jobid) from cron.job where jobname = 'avisos-diarios';
 select cron.schedule('avisos-diarios', '0 11 * * *', $$
   select net.http_post(
     url := 'https://ipkhuccpwrbstofnnljx.supabase.co/functions/v1/avisos',
-    headers := jsonb_build_object('Content-Type', 'application/json'),
+    headers := jsonb_build_object('Content-Type', 'application/json', 'apikey', 'sb_publishable_wj37aPZn3IdajbSqdfp0sg_P22S80YX', 'Authorization', 'Bearer sb_publishable_wj37aPZn3IdajbSqdfp0sg_P22S80YX'),
     body := '{"acao":"diario"}'::jsonb);
 $$);

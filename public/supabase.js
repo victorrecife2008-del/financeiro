@@ -228,7 +228,7 @@ const MODS = [
   ["caixa", "Caixa e conferência", "Caixa do mês e conferência de caixa: com Editar, a pessoa faz o fechamento do dia", true]
 ];
 const NIVEL = { nenhum: "Sem acesso", ver: "Ver", editar: "Editar" };
-const VIEW_MOD = { permissoes: null, entradas: "entradas", ifood: "entradas", transferencias: "entradas", lancamentos: "despesas", apagar: "despesas", notas: "despesas", conferencia: "bancos", extratos: "bancos", caixa: "caixa", fechamento: "caixa" };
+const VIEW_MOD = { permissoes: null, analise: "entradas", entradas: "entradas", ifood: "entradas", transferencias: "entradas", lancamentos: "despesas", apagar: "despesas", notas: "despesas", conferencia: "bancos", extratos: "bancos", caixa: "caixa", fechamento: "caixa" };
 let meu = null;
 function nivel(mod) { if (!meu) return "nenhum"; if (meu.papel !== "responsavel") return "editar"; return (meu.permissoes || {})[mod] || "nenhum"; }
 function aplicarPermissoes(row) {
@@ -342,26 +342,52 @@ sb.auth.onAuthStateChange((ev, s) => { if (ev === "SIGNED_OUT") { tela.hidden = 
 // ---------- vendas direto da API da Saipos (função "saipos" no servidor) ----------
 (() => {
   const btn = document.getElementById("syncBtn"); if (!btn) return;
-  btn.addEventListener("click", async () => {
-    const de = document.getElementById("venDe").value, ate = document.getElementById("venAte").value;
-    if (!de || !ate) return;
-    btn.disabled = true; const txt = btn.textContent;
+  const b3 = document.getElementById("sync3m");
+  // "Buscar 3 meses": mesmo processo, em blocos de 2 dias, 2 de cada vez, e retoma de onde parou se a tela fechar
+  let rodando = false;
+  async function sincronizar(de, ate, botao, chaveRetomar) {
+    if (rodando) return; rodando = true; const txt = botao.textContent; botao.disabled = true; btn.disabled = true; if (b3) b3.disabled = true;
+    let trava = null; try { trava = await navigator.wakeLock?.request("screen"); } catch { }
     const brl = v => (+v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
     const dia = 864e5, d0 = new Date(de + "T12:00:00Z"), d1 = new Date(ate + "T12:00:00Z");
     const blocos = []; for (let x = d0; x <= d1; x = new Date(x.getTime() + 2 * dia)) { const f = new Date(Math.min(d1.getTime(), x.getTime() + dia)); blocos.push([x.toISOString().slice(0, 10), f.toISOString().slice(0, 10)]); }
-    let ped = 0, canc = 0, tot = 0, lanc = 0;
+    const feitos = new Set(); try { if (chaveRetomar) JSON.parse(localStorage.getItem(chaveRetomar) || "[]").forEach(b => feitos.add(b)); } catch { }
+    const faltam = blocos.filter(b => !feitos.has(b[0]));
+    let ped = 0, canc = 0, tot = 0, lanc = 0, ok = blocos.length - faltam.length, erro = null;
+    const um = async b => {
+      const { data, error } = await sb.functions.invoke("saipos", { body: { acao: "sincronizar", de: b[0], ate: b[1], periodoDe: de, periodoAte: ate, acumPedidos: ped, acumCanc: canc, acumTotal: tot } });
+      let msg = data && data.error; if (error && !msg) { try { msg = (await error.context.json()).error; } catch { msg = error.message; } }
+      if (msg) throw new Error(msg);
+      ped += data.pedidos; canc += data.cancelados; tot += data.total; lanc += data.lancamentos; ok++;
+      feitos.add(b[0]); if (chaveRetomar) try { localStorage.setItem(chaveRetomar, JSON.stringify([...feitos])); } catch { }
+      botao.textContent = `Buscando na Saipos… ${Math.round(ok / blocos.length * 100)}% (${ok}/${blocos.length})`;
+    };
+    botao.textContent = `Buscando na Saipos… ${ok}/${blocos.length}`;
     try {
-      for (let i = 0; i < blocos.length; i++) {
-        btn.textContent = blocos.length > 1 ? `Buscando na Saipos… ${i + 1}/${blocos.length}` : "Buscando na Saipos…";
-        const { data, error } = await sb.functions.invoke("saipos", { body: { acao: "sincronizar", de: blocos[i][0], ate: blocos[i][1], periodoDe: de, periodoAte: ate, acumPedidos: ped, acumCanc: canc, acumTotal: tot } });
-        let msg = data && data.error;
-        if (error && !msg) { try { msg = (await error.context.json()).error; } catch { msg = error.message; } }
-        if (msg) throw new Error(msg + (i ? ` (os dias até ${blocos[i - 1][1].split("-").reverse().join("/")} já foram atualizados)` : ""));
-        ped += data.pedidos; canc += data.cancelados; tot += data.total; lanc += data.lancamentos;
-      }
+      let i = 0; const par = blocos.length > 3 ? 2 : 1;
+      await Promise.all(Array.from({ length: par }, async () => { while (i < faltam.length && !erro) { const b = faltam[i++]; try { await um(b); } catch (e) { erro = e; } } }));
+      if (erro) throw erro;
+      if (chaveRetomar) try { localStorage.removeItem(chaveRetomar); } catch { }
       window.__fin && window.__fin.toast(`Saipos: ${ped} pedidos (${brl(tot)}) em ${lanc} lançamento(s)${canc ? `; ${canc} cancelado(s) fora` : ""}.`);
-    } catch (e) { window.__fin && window.__fin.toast("Não foi possível buscar na Saipos: " + (e.message || e), true); }
-    finally { btn.disabled = false; btn.textContent = txt; }
+    } catch (e) { window.__fin && window.__fin.toast("Parou de buscar na Saipos: " + (e.message || e) + (chaveRetomar ? ` (${ok} de ${blocos.length} blocos já estão no app; toque de novo para continuar de onde parou)` : ""), true); }
+    finally { try { await trava?.release(); } catch { } rodando = false; botao.disabled = false; btn.disabled = false; if (b3) b3.disabled = false; botao.textContent = txt; }
+  }
+  // atualização automática: ao abrir o app, quem pode editar Vendas traz ontem e hoje da Saipos (no máximo a cada 3 horas por aparelho)
+  const auto = async () => {
+    try {
+      const lg = document.getElementById("login"); if (rodando || document.hidden || !lg || !lg.hidden || !window.__fin) return;
+      const ult = +localStorage.getItem("fin_autoSaipos") || 0; if (Date.now() - ult < 3 * 3600e3) return;
+      const h = new Date(Date.now() - 3 * 3600e3), hoje = h.toISOString().slice(0, 10), ontem = new Date(h.getTime() - 864e5).toISOString().slice(0, 10);
+      const { data, error } = await sb.functions.invoke("saipos", { body: { acao: "sincronizar", de: ontem, ate: hoje, periodoDe: ontem, periodoAte: hoje } });
+      if (!error && data && !data.error) localStorage.setItem("fin_autoSaipos", String(Date.now()));
+      else if (error || (data && data.error)) localStorage.setItem("fin_autoSaipos", String(Date.now() - 2 * 3600e3)); // sem permissão/erro: tenta de novo em 1h
+    } catch { }
+  };
+  setTimeout(auto, 8000); setInterval(auto, 10 * 60e3); document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(auto, 3000); });
+  btn.addEventListener("click", () => { const de = document.getElementById("venDe").value, ate = document.getElementById("venAte").value; if (de && ate) sincronizar(de, ate, btn, null); });
+  b3?.addEventListener("click", () => {
+    const h = new Date(Date.now() - 3 * 3600e3), ate = h.toISOString().slice(0, 10), d = new Date(Date.UTC(h.getUTCFullYear(), h.getUTCMonth() - 2, 1)), de = d.toISOString().slice(0, 10);
+    sincronizar(de, ate, b3, "fin_sync3m_" + de);
   });
 })();
 

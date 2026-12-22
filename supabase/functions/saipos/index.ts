@@ -133,7 +133,11 @@ Deno.serve(async (req) => {
     const acao = String(corpo.acao || "sincronizar");
 
     // quem está pedindo
-    const agendado = !!Deno.env.get("SAIPOS_AGENDAMENTO") && req.headers.get("x-agendamento") === Deno.env.get("SAIPOS_AGENDAMENTO");
+    let agendado = !!Deno.env.get("SAIPOS_AGENDAMENTO") && req.headers.get("x-agendamento") === Deno.env.get("SAIPOS_AGENDAMENTO");
+    if (!agendado && req.headers.get("x-agendamento")) { // chave criada pelo próprio banco (saipos_diario.sql)
+      const { data: ch } = await svc.from("config").select("valor").eq("chave", "agendamento").maybeSingle();
+      agendado = !!ch?.valor && ch.valor.length >= 32 && req.headers.get("x-agendamento") === ch.valor;
+    }
     let quemEmail = "agendamento diário";
     if (!agendado) {
       const quem = createClient(url, req.headers.get("apikey") ?? "", { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
