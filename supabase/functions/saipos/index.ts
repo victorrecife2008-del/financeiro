@@ -131,9 +131,13 @@ function agrupar(vendas: any[]) {
     for (const p of (v.payments || [])) if (/voucher parceiro/.test(sem(p.desc_store_payment_type))) o.vpar += +p.payment_amount || 0;
     const pags = (v.payments || []).filter((p: any) => !ehDesconto(p.desc_store_payment_type)).map((p: any) => ({ f: forma(p.desc_store_payment_type) || "sem", v: +p.payment_amount || 0 }));
     const soma = pags.reduce((s: number, p: any) => s + p.v, 0);
-    if (soma <= 0) { o.sem += total; continue; }
-    // reparte o total da venda entre as formas, na proporção do que foi pago em cada uma (troco e arredondamentos não distorcem)
-    for (const p of pags) o[p.f] += total * p.v / soma;
+    // o total da Saipos já inclui o voucher do parceiro (cupom pago pelo iFood) e outros descontos lançados como pagamento:
+    // tira esses valores antes de repartir, senão o cupom entra duas vezes (no Pago Online e no Voucher Parceiro)
+    const descs = (v.payments || []).filter((p: any) => ehDesconto(p.desc_store_payment_type)).reduce((s: number, p: any) => s + (+p.payment_amount || 0), 0);
+    const base = Math.max(0, total - descs);
+    if (soma <= 0) { o.sem += base; continue; }
+    // reparte o restante entre as formas, na proporção do que foi pago em cada uma (troco e arredondamentos não distorcem)
+    for (const p of pags) o[p.f] += base * p.v / soma;
   }
   return { grupos: Object.values(g).map((o: any) => { for (const f of ["din", "cred", "deb", "vale", "pix", "onl", "sem", "vpar"]) o[f] = r2(o[f]); return o; }), cancelados: Object.values(cg), ped, canc, tot: r2(tot) };
 }
