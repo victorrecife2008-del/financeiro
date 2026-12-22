@@ -1642,6 +1642,9 @@ async function processar(files){
    if(xml||(tx&&/DANFE|DOCUMENTO AUXILIAR DA NOTA|NOTA FISCAL (DE SERVI|ELETR)|NFS-?e\b|CHAVE DE ACESSO/i.test(tx)&&!/COMPROVANTE DE (PAGAMENTO|TRANSFER)|PIX ENVIADO/i.test(tx))){
     notas.push({...it,st});st.textContent="Nota fiscal: vou ligar ao boleto/pagamento no fim do lote…";return}
   }catch(e){}
+  // foto: se o código de barras é de nota fiscal (chave de acesso) e não de boleto, é nota
+  if(it.f.type.startsWith("image/")&&window.LeitorLocal&&window.LeitorLocal.codigos){try{st.textContent="Procurando código de barras…";const c=window.LeitorLocal.deCodigos(await window.LeitorLocal.codigos(it.f));
+   if(c.chave&&!c.boleto){notas.push({...it,st});st.textContent="Nota fiscal: vou ligar ao boleto/pagamento no fim do lote…";return}}catch(e){}}
   if(!sample){await salvarRevisar(it,st,"leitura automática indisponível");return}
   st.textContent="Lendo o documento…";
   try{
@@ -1665,7 +1668,7 @@ async function processar(files){
  let k=0;await Promise.all(Array.from({length:Math.min(3,itens.length)},async()=>{while(k<itens.length)await ler(itens[k++])}));
  // notas fiscais do lote: ligadas depois, preferindo os boletos/pagamentos enviados juntos
  for(const it of notas){try{await new Promise(r=>setTimeout(r,150));const r=await lerNota(it.f);const x=await ligarNota(r,it.up,it.nome,criados);it.st.textContent=x.txt;it.st.className="st "+(x.ok?"ok":"er");res.nf++}
-  catch(e){await salvarRevisar(it,it.st,"nota fiscal que não consegui ler")}atualizarCab(false)}
+  catch(e){console.warn("nota do lote",e);await salvarRevisar(it,it.st,"nota fiscal que não consegui ler")}atualizarCab(false)}
  atualizarCab(true);
  toast(`Lote: ${res.ok} despesa(s) lançada(s)${res.rev?`, ${res.rev} para preencher à mão`:""}${res.dup?`, ${res.dup} possível(is) duplicada(s)`:""}. Confira em Despesas › Para revisar.`);
  if(ultimo&&ultimo!==ym)setMes(ultimo);
@@ -2618,7 +2621,9 @@ const nfCampos=(r,arqId,arqNome)=>({nfStatus:"com",nfTipo:NF_TIPOS.includes(r.ti
 // liga uma nota fiscal já lida ao pagamento/boleto de mesmo valor (e CNPJ); se não achar, lança como conta a pagar
 async function ligarNota(r,up,nome,prefer){
  const nf=nfCampos(r,up.id,nome),doc=docLimpo(r.emitente_doc);
- const cands=todos().filter(c=>nfSt(c)!=="com"&&Math.abs((+c.valor||0)-nf.nfValor)<=Math.max(.01,nf.nfValor*.005)&&(!nf.nfData||Math.abs(dias(dataRef(c)||nf.nfData,nf.nfData))<=45));
+ let cands=todos().filter(c=>nfSt(c)!=="com"&&Math.abs((+c.valor||0)-nf.nfValor)<=Math.max(.01,nf.nfValor*.005)&&(!nf.nfData||Math.abs(dias(dataRef(c)||nf.nfData,nf.nfData))<=45));
+ // nota sem valor lido (ex.: foto em que só o código de barras saiu): liga ao boleto/pagamento enviado junto, se for um só
+ if(!nf.nfValor&&prefer&&prefer.size){const L=todos().filter(c=>prefer.has(c.id)&&nfSt(c)!=="com"&&(!doc||!c.favDoc||docLimpo(c.favDoc)===doc));cands=L.length===1?L:[]}
  const ordem=c=>(prefer&&prefer.has(c.id)?0:2)+(doc&&docLimpo(c.favDoc)===doc?0:1)+(c.forma==="boleto"||c.situacao==="apagar"?0:0.5);
  const best=cands.filter(c=>!doc||!c.favDoc||docLimpo(c.favDoc)===doc).sort((x,y)=>ordem(x)-ordem(y))[0]||null;
  if(best){const {id,...c}=best;const d={...c,...nf,favDoc:c.favDoc||doc,fav:c.fav||String(r.emitente||"").slice(0,120)};guardarAnterior(c,d,"nfArq");await db.doc("comprovantes/"+id).set(d);

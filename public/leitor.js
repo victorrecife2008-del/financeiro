@@ -276,13 +276,86 @@
     return r && r.data ? r.data.text : "";
   }
 
+  // ---- código de barras da foto (boleto: valor e vencimento; nota: chave de acesso) ----
+  let zx = null;
+  function carregarZxing() {
+    if (zx) return zx;
+    zx = new Promise((ok, erro) => {
+      if (window.ZXing) return ok(window.ZXing);
+      const s = document.createElement("script"); s.src = "zxing.min.js";
+      s.onload = () => ok(window.ZXing); s.onerror = () => { zx = null; erro(new Error("leitor de código de barras indisponível")); };
+      document.head.append(s);
+    });
+    return zx;
+  }
+  async function paraCanvas(img, max) {
+    if (img instanceof HTMLCanvasElement) { if (Math.max(img.width, img.height) <= max) return img; }
+    const bmp = img instanceof HTMLCanvasElement ? img : await createImageBitmap(img);
+    const k = Math.min(1, max / Math.max(bmp.width, bmp.height)), c = document.createElement("canvas");
+    c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k); c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height); return c;
+  }
+  function girar(c) { const o = document.createElement("canvas"); o.width = c.height; o.height = c.width; const x = o.getContext("2d"); x.translate(o.width, 0); x.rotate(Math.PI / 2); x.drawImage(c, 0, 0); return o; }
+  async function codigos(img) {
+    const achados = new Set();
+    try {
+      if ("BarcodeDetector" in window) {
+        const det = new BarcodeDetector({ formats: ["itf", "code_128", "qr_code"] });
+        for (const tam of [2400, 1600]) { const c = await paraCanvas(img, tam); for (const b of await det.detect(c)) achados.add(String(b.rawValue || "")); if (achados.size) break; }
+      }
+    } catch (e) { /* segue com o ZXing */ }
+    if (!achados.size) {
+      try {
+        const Z = await carregarZxing();
+        const hints = new Map([[Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.ITF, Z.BarcodeFormat.CODE_128, Z.BarcodeFormat.QR_CODE]], [Z.DecodeHintType.TRY_HARDER, true]]);
+        const leitor = new Z.MultiFormatReader(); leitor.setHints(hints);
+        const tentar = (c) => { try { const r = leitor.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(c)))); return r && r.getText(); } catch (e) { return ""; } };
+        fora: for (const tam of [2000, 1400, 2800]) {
+          let c = await paraCanvas(img, tam);
+          for (let g = 0; g < 2; g++) { const t = tentar(c); if (t) { achados.add(t); break fora; } c = girar(c); }
+        }
+      } catch (e) { /* sem leitor de código: fica só o OCR */ }
+    }
+    return [...achados];
+  }
+  // classifica os 44/47/48 dígitos achados no código de barras
+  function deCodigos(cods) {
+    const out = {};
+    for (const raw of cods) {
+      const qr = String(raw).match(/(?:chNFe=|p=)(\d{44})/); const d = qr ? qr[1] : String(raw).replace(/\D/g, "");
+      if (d.length === 44 && /^(55|65|57|59)$/.test(d.slice(20, 22))) out.chave = d;
+      else if (d.length === 44 || d.length === 47 || d.length === 48) { const b = boleto(d); if (b && b.valor) out.boleto = b; }
+    }
+    return out;
+  }
+
   // Mesma interface que o app usa para a leitura automática.
   window.LeitorLocal = {
-    comprovante, extrato, ifood, nota, boleto, ocr,
+    comprovante, extrato, ifood, nota, boleto, ocr, codigos, deCodigos,
     limits: async () => ({ maxPromptBytes: 262144, images: { maxCount: 1 } }),
     async json(input, opts = {}) {
-      let texto = (String(input).match(/<<<\n([\s\S]*)\n>>>/) || [])[1] || "";
-      if (opts.images && [].concat(opts.images).length) texto = await ocr([].concat(opts.images)[0]);
+      let texto = (String(input).match(/<<<\n([\s\S]*)\n>>>/) || [])[1] || "", cod = {};
+      if (opts.images && [].concat(opts.images).length) {
+        const img = [].concat(opts.images)[0];
+        try { cod = deCodigos(await codigos(img)); } catch (e) { cod = {}; }
+        try { texto = await ocr(img); } catch (e) { texto = ""; }
+        if (cod.boleto) texto += "\n" + cod.boleto.linha;
+        if (cod.chave) texto += "\nChave de acesso " + cod.chave;
+      }
+      if (!texto.trim() && !cod.boleto && !cod.chave) throw { code: "invalid_json", message: "Não encontrei texto no documento." };
+      if (/nota fiscal brasileira/.test(input) && cod.chave && !/SAÍDAS\/DÉBITOS|REPASSE do iFood/.test(input)) {
+        const r = nota(texto), k = cod.chave;
+        r.chave = k; r.numero = r.numero || String(+k.slice(25, 34)); r.serie = r.serie || String(+k.slice(22, 25)); r.emitente_doc = r.emitente_doc || k.slice(6, 20);
+        r.tipo = r.tipo || (k.slice(20, 22) === "65" ? "NFC-e" : "NF-e");
+        if (!r.emissao) r.emissao = "20" + k.slice(2, 4) + "-" + k.slice(4, 6) + "-01";
+        return r;
+      }
+      if (cod.boleto && !/SAÍDAS\/DÉBITOS|REPASSE do iFood|nota fiscal brasileira/.test(input)) {
+        const r = comprovante(texto), b = cod.boleto;
+        if (!/comprovante|pagamento efetuado|pago em|autenticacao/i.test(texto.normalize("NFD").replace(/[\u0300-\u036f]/g, ""))) { r.forma = "boleto"; r.situacao = "apagar"; }
+        r.valor = r.valor || b.valor; r.vencimento = r.vencimento || b.vencimento; r.linha_digitavel = r.linha_digitavel || b.linha;
+        if (r.situacao === "apagar") r.valor = b.valor;
+        return r;
+      }
       if (!texto.trim()) throw { code: "invalid_json", message: "Não encontrei texto no documento." };
       if (/SAÍDAS\/DÉBITOS/.test(input)) { const ano = (String(input).match(/use (\d{4})/) || [])[1] || String(new Date().getFullYear()); return extrato(texto, ano); }
       const r = /REPASSE do iFood/.test(input) ? ifood(texto) : /nota fiscal brasileira/.test(input) ? nota(texto) : comprovante(texto);
