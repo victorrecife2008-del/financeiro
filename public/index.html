@@ -182,6 +182,7 @@ aside .sec{font-size:12px;color:#7f88a6;padding:16px 12px 6px}
   <div class="top">
     <button type="button" class="menuBtn" id="menuBtn" aria-label="Abrir menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><h1 id="titulo">Painel</h1>
     <div class="mes"><button id="prev" aria-label="Mês anterior">‹</button><input type="month" id="mesInput" aria-label="Mês"><button id="next" aria-label="Próximo mês">›</button></div>
+    <select id="lojaG" class="lojaG" aria-label="Loja (filtra todo o app)" title="Loja: filtra despesas, notas, vendas, DRE e o resto do app"></select>
     <button class="btn" id="novo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg><span class="lbl">Despesa manual</span><span class="lbl-m">Despesa</span></button>
     <label class="btn pri" for="auto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>Enviar comprovante</label>
   </div>
@@ -218,6 +219,8 @@ body:not(.admin) #fcAprovar,body:not(.admin) #fcReabrir,body:not(.admin) #fcFech
 .pedDlg{max-width:980px;width:96vw;padding:0}.pedDlg .ph{position:sticky;top:0;background:var(--card,#fff);z-index:2}.pedDlg .pb{padding:12px 16px 18px}
 .pedRes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:8px;margin-bottom:12px}.pedRes div{border:1px solid var(--line,#e5e7eb);border-radius:10px;padding:8px 10px;font-size:13px}.pedRes b{display:block;font-size:17px}
 .pedDlg h3{font-size:15px;margin:16px 0 6px}.pedDlg .tb td{vertical-align:top}.pedOk{color:#15803d}.pedX{color:#b91c1c}.pedW{color:#b45309}
+.lojaG{min-height:36px;border:1px solid var(--line,#e5e7eb);border-radius:10px;padding:0 10px;background:var(--card,#fff);font-weight:600;max-width:190px}.lojaG.on{border-color:var(--pri,#1d4ed8);color:var(--pri,#1d4ed8);background:#eef2ff}
+.chipRat{font-size:11px;padding:1px 6px;border-radius:6px;background:#fef3c7;color:#92400e;margin-left:4px}
 .fcRelBar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:0 16px 10px}.fcRelBar label{display:inline-flex;align-items:center;gap:6px;font-size:13px}.fcRelBar input{min-height:34px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--card)}
 @page rel{size:A4 landscape;margin:10mm}
 @media print{#fcPrint.rel{page:rel;font-size:10.5px!important}#fcPrint.rel table{margin:8px 0}#fcPrint.rel th,#fcPrint.rel td{padding:4px 3px}#fcPrint.rel h2{font-size:14px;margin:14px 0 0}}
@@ -1422,11 +1425,23 @@ function mover(d){const[y,m]=ym.split("-").map(Number);setMes(ymd(new Date(y,m-1
 
 function pend(c){const p=[];if(!c.cc&&(dataRef(c)||"")>="2026-12-01")p.push("sem loja");if(c.auto&&!c.revisado)p.push("revisar");if(!c.arq)p.push("sem arquivo");if(c.pessoal&&!c.origem)p.push("sem origem");if(c.pessoal&&!c.contaP)p.push("sem conta pessoal");if(c.dup)p.push("possível duplicado");if(c.nfStatus!=="com"&&c.nfStatus!=="sem")p.push("nota pendente");if(!c.pessoal&&!c.favDoc)p.push("sem CNPJ/CPF");return p}
 const todos=()=>Object.entries(comp).map(([id,c])=>({id,...c}));
-function doMes(){return todos().filter(c=>dataRef(c).slice(0,7)===ym).sort((a,b)=>dataRef(a).localeCompare(dataRef(b)))}
+// ===== loja escolhida no topo: tudo do app fica só daquela loja =====
+let lojaG=(()=>{try{return localStorage.getItem("fin_lojaG")||""}catch(e){return ""}})(),lojaGAplicada=false;
+const mesmaLoja=(a,b)=>!!a&&!!b&&(a===b||(!!cnpjLoja(a)&&cnpjLoja(a)===cnpjLoja(b)));
+const lojaGId=()=>lojaG?((lojasVendas().find(([,n])=>mesmaLoja(n,lojaG))||[""])[0]||""):"";
+// despesas: as da loja e a parte dela nas despesas com rateio (só para mostrar; nada é gravado com esse valor)
+const porLojaG=L=>!lojaG?L:L.flatMap(c=>{const p=partesCc(c).filter(([k])=>mesmaLoja(k,lojaG));if(!p.length)return[];if(c.cc===RATEIO){const v=r2c(p.reduce((a,x)=>a+x[1],0));return[{...c,valor:v,_rat:true,_valorTotal:c.valor}]}return[c]});
+function aplicarLojaG(){const id=lojaGId();venLoja=id;anLoja=id;rpLoja="";dreLoja=lojaG?(centrosEf().find(n=>mesmaLoja(n,lojaG))||lojaG):"";blLoja=dreLoja;if(id){fcVer=id;fcLoja=id;try{localStorage.setItem("fin_fcVer",id)}catch(e){}}const cl=$("#catLoja");if(cl)cl.value=dreLoja;lojaGAplicada=true}
+function renderLojaG(){const el=$("#lojaG");if(!el)return;const L=centrosEf();if(lojaG&&!L.some(n=>n===lojaG))lojaG=(L.find(n=>mesmaLoja(n,lojaG))||"");
+ el.innerHTML=`<option value="">Todas as lojas</option>`+L.map(n=>`<option${n===lojaG?" selected":""}>${esc(n)}</option>`).join("");el.classList.toggle("on",!!lojaG);const fl=$("#fLoja");if(fl){if(lojaG&&fl.value)fl.value="";fl.hidden=!!lojaG}
+ if(!lojaGAplicada&&lojaG&&lojasVendas().length)aplicarLojaG()}
+document.addEventListener("change",e=>{if(e.target.id!=="lojaG")return;lojaG=e.target.value;try{localStorage.setItem("fin_lojaG",lojaG)}catch(x){}aplicarLojaG();render()});
+function doMes(){return porLojaG(todos().filter(c=>dataRef(c).slice(0,7)===ym)).sort((a,b)=>dataRef(a).localeCompare(dataRef(b)))}
 const soma=a=>a.reduce((s,c)=>s+(+c.valor||0),0);
 
 /* ---------- render ---------- */
 function render(){
+ try{renderLojaG()}catch(e){console.error(e)}
  try{renderFech()}catch(e){console.error(e)}
  try{renderLojas()}catch(e){}
  try{renderDre()}catch(e){console.error(e)}
@@ -1439,7 +1454,7 @@ function render(){
  const ap=cs.filter(c=>c.situacao==="apagar"),pago=cs.filter(c=>c.situacao!=="apagar");
  const cf=renderConf();
  const cx=caixaDados();
- const apTodos=todos().filter(c=>c.situacao==="apagar");
+ const apTodos=porLojaG(todos().filter(c=>c.situacao==="apagar"));
  const venc=apTodos.filter(c=>c.venc&&c.venc<hoje());
  $("#kpis").innerHTML=[
   ["Recebido no mês",brl(cx.liq),"vendas recebidas e repasses","","caixa"],
@@ -1495,7 +1510,7 @@ function renderLanc(cs){
    <td>${esc(String(catNova(c.cat)||"").split(" › ").pop())}<div class="sub">${esc([catGrupo(c.cat)!==String(catNova(c.cat)||"").split(" › ").pop()?catGrupo(c.cat):"",c.tipo].filter(Boolean).join(" · "))}${compDe(c)?" · comp. "+esc(compDe(c).split("-").reverse().join("/")):""}</div>${c.cc?`<div class="sub"><b>${esc(c.cc===RATEIO&&c.rateio?.length?"Rateio: "+c.rateio.map(x=>x.cc+" "+String(x.pct).replace(".",",")+"%").join(" · "):c.cc)}</b></div>`:""}</td>
    <td>${conta}</td>
    <td>${chipVenc(c)}<div class="chips">${chipNf(c)}</div></td>
-   <td class="num">${brl(c.valor)}</td>
+   <td class="num">${brl(c.valor)}${c._rat?`<div class="sub"><span class="chipRat" title="Parte desta loja no rateio de ${brl(c._valorTotal)}">rateio</span></div>`:""}</td>
    <td><div class="acts">${c.extratoFid?`<span class="chip ok" title="Conferida no extrato ${esc(contaNome(c.extratoBanco||c.conta))} em ${esc(dBR(c.extratoData))}${c.extratoDesc?": "+esc(c.extratoDesc):""}">✓ extrato</span>`:""}${chipsDocs(c)}${nfSt(c)==="pendente"?`<button class="btn sm" data-nfadd="${esc(c.id)}" title="Anexar a nota fiscal (XML, PDF ou foto)">+ Nota</button>`:""}${c.auto&&!c.revisado?`<button class="btn sm pri" data-ok="${esc(c.id)}">Confirmar</button>`:""}${c.situacao==="apagar"?`<button class="btn sm" data-pg="${esc(c.id)}">Marcar pago</button>`:""}<button class="btn sm" data-ed="${esc(c.id)}">Editar</button><button class="btn sm" data-del="${esc(c.id)}">Excluir</button></div></td></tr>`}).join("");
  $("#lVazio").innerHTML=v.length?"":`<div class="vazio">${cs.length?"Nada com esses filtros.":"Nenhuma despesa em "+esc(nomeMes(ym))+". Envie um comprovante ou lance à mão."}</div>`;
  $("#total").innerHTML=v.length?`<span>${v.length} lançamento(s)</span><span>${brl(soma(v))}</span>`:"";
@@ -1503,7 +1518,7 @@ function renderLanc(cs){
 
 function renderAp(ap){
  ap=ap.slice().sort((a,b)=>(a.venc||"").localeCompare(b.venc||""));
- $("#tAp tbody").innerHTML=ap.map(c=>`<tr><td>${esc(dBR(c.venc))}</td><td><div class="ds">${esc(c.fav||c.desc||"Boleto")}</div><div class="sub">${esc(c.desc&&c.desc!==c.fav?c.desc:"")}</div>${c.estoque||c.estoqueDesfeito?`<div class="chips">${chipEst(c)}</div>`:""}</td><td>${esc(dBR(c.emissao))}</td><td>${chipVenc(c)}</td><td class="num">${brl(c.valor)}</td>
+ $("#tAp tbody").innerHTML=ap.map(c=>`<tr><td>${esc(dBR(c.venc))}</td><td><div class="ds">${esc(c.fav||c.desc||"Boleto")}</div><div class="sub">${esc(c.desc&&c.desc!==c.fav?c.desc:"")}</div>${c.estoque||c.estoqueDesfeito?`<div class="chips">${chipEst(c)}</div>`:""}</td><td>${esc(dBR(c.emissao))}</td><td>${chipVenc(c)}</td><td class="num">${brl(c.valor)}${c._rat?`<div class="sub"><span class="chipRat" title="Parte desta loja no rateio de ${brl(c._valorTotal)}">rateio</span></div>`:""}</td>
   <td><div class="acts">${chipsDocs(c)}${nfSt(c)==="pendente"?`<button class="btn sm" data-nfadd="${esc(c.id)}" title="Anexar a nota fiscal (XML, PDF ou foto)">+ Nota</button>`:""}<button class="btn sm pri" data-pg="${esc(c.id)}">Marcar pago</button><button class="btn sm" data-ed="${esc(c.id)}">Editar</button></div></td></tr>`).join("");
  $("#apVazio").innerHTML=ap.length?"":`<div class="vazio">Nenhum boleto a pagar. Boletos enviados sem comprovante de pagamento aparecem aqui.</div>`;
  $("#apTot").innerHTML=ap.length?`<span>${ap.length} conta(s)</span><span>${brl(soma(ap))}</span>`:"";
@@ -1932,7 +1947,8 @@ const TIPOS_E={venda:"Venda – salão, delivery ou iFood",ifood:"Repasse do iFo
 const num=s=>{s=String(s??"").replace(/\s|R\$/g,"");if(!s)return 0;if(s.includes(","))s=s.replace(/\./g,"").replace(",",".");const n=parseFloat(s);return isFinite(n)?Math.round(n*100)/100:0};
 const fmtN=n=>n?String(n).replace(".",","):"";
 const entTodas=()=>Object.entries(ent).map(([id,e])=>({id,...e}));
-const entMes=t=>entTodas().filter(e=>(e.data||"").slice(0,7)===ym&&(!t||t.includes(e.tipo))).sort((a,b)=>(a.data||"").localeCompare(b.data||""));
+const entDaLojaG=e=>!lojaG||e.tipo==="transf"||(e.loja?e.loja===lojaGId()||mesmaLoja(e.lojaNome,lojaG):mesmaLoja(e.lojaNome||e.cc,lojaG));
+const entMes=t=>entTodas().filter(e=>(e.data||"").slice(0,7)===ym&&(!t||t.includes(e.tipo))&&entDaLojaG(e)).sort((a,b)=>(a.data||"").localeCompare(b.data||""));
 const aReceber=e=>e.tipo==="ifood"&&e.rec==="receber";
 const crE=e=>e.cred!=null||e.deb!=null||e.vale!=null?(+e.cred||0):(+e.cart||0);
 const cardE=e=>(+e.cred||0)+(+e.deb||0)+(+e.vale||0)+(+e.sem||0)||(+e.cart||0);
@@ -2303,7 +2319,7 @@ let rpAba="rep",cfDe="",cfAte="";
 function renderCf(){
  const H=hoje();if(!cfDe){cfDe=H.slice(0,8)+"01";cfAte=H}
  $("#cfDe").value=cfDe;$("#cfAte").value=cfAte;
- const L=entTodas().filter(e=>e.tipo==="ifood"&&e.dias&&(!rpLoja||rpChave(e)===rpLoja));
+ const L=entTodas().filter(e=>e.tipo==="ifood"&&e.dias&&entDaLojaG(e)&&(!rpLoja||rpChave(e)===rpLoja));
  const dias={};L.forEach(e=>Object.entries(e.dias).forEach(([d,v])=>{if(d<cfDe||d>cfAte||!v.cf)return;const o=dias[d]||(dias[d]={n:0,cf:{nProp:0,entProp:0,nIf:0,entIf:0,custoIf:0,nRet:0,nCup:0,cupIf:0,cupOk:0,cupLj:0,nOk:0,div:[]},lojas:[]});
   o.n+=+v.n||0;for(const k in v.cf)if(typeof v.cf[k]==="number")o.cf[k]+=v.cf[k];o.cf.div.push(...(v.cf.div||[]).map(x=>({...x,d,loja:e.nomeIfood||""})))}));
  const dl=Object.keys(dias).sort(),T=k=>dl.reduce((a,d)=>a+(dias[d].cf[k]||0),0),N=dl.reduce((a,d)=>a+dias[d].n,0);
@@ -2322,7 +2338,7 @@ function renderCf(){
 document.addEventListener("click",ev=>{const t=ev.target.closest("#v-ifood [data-rpaba]");if(!t)return;rpAba=t.dataset.rpaba;renderIfood()});
 ["#cfDe","#cfAte"].forEach(k=>document.getElementById(k.slice(1))?.addEventListener("change",()=>{cfDe=$("#cfDe").value;cfAte=$("#cfAte").value;if(cfDe&&cfAte&&cfDe>cfAte)[cfDe,cfAte]=[cfAte,cfDe];renderCf()}));
 function renderIfood(){
- const todos=entTodas().filter(e=>e.tipo==="ifood");
+ const todos=entTodas().filter(e=>e.tipo==="ifood"&&entDaLojaG(e));
  // lojas do iFood
  const lj={};todos.forEach(e=>{const k=rpChave(e);if(!lj[k])lj[k]=(e.nomeIfood||"Lançados à mão")+(e.lojaNome&&e.lojaNome!==e.nomeIfood?" · "+e.lojaNome:"")});
  if(rpLoja&&!lj[rpLoja])rpLoja="";
@@ -2412,7 +2428,7 @@ function renderTransf(){
 }
 function caixaDados(){
  const vs=entMes(["venda"]),ou=entMes(["outra"]),tr=entMes(["transf"]);
- const fi=entMes(["ifood"]).filter(e=>!aReceber(e)),pend=entTodas().filter(aReceber);
+ const fi=entMes(["ifood"]).filter(e=>!aReceber(e)),pend=entTodas().filter(e=>aReceber(e)&&entDaLojaG(e));
  const pagas=doMes().filter(c=>c.situacao!=="apagar");
  const direto=e=>e.canal==="ifood"?(+e.din||0)+cardE(e)+(+e.pix||0):valE(e);
  const bruto=sum(vs,valE)+sum(ou,e=>e.valor);
@@ -2640,7 +2656,7 @@ function renderNfEst(cs){
   const nf=st==="com"?`${chipNf(c)}<div class="sub">${c.nfNum?"nº "+esc(c.nfNum):""}${c.nfData?" · "+esc(dBR(c.nfData)):""}${c.nfValor?" · "+brl(c.nfValor):""}${c.nfArq&&!estLida(c)?' · <span class="neg">não lida</span>':""}</div>`:st==="sem"?`${chipNf(c)}<div class="sub">${esc(c.nfMotivo||"")}</div>`:chipNf(c);
   const pg=c.situacao==="apagar"?`<span class="chip w">A pagar</span><div class="sub">${c.venc?"vence "+esc(dBR(c.venc)):""}</div>`:`<span class="chip ok">Pago</span><div class="sub">${esc(dBR(c.data||""))}</div>`;
   const bol=c.arq||c.linha?`<div class="acts">${c.arq?`<a class="btn sm" href="${url(c.arq)}" target="_blank" rel="noopener">Ver boleto</a>`:""}${c.linha?`<button type="button" class="btn sm" data-cplinha="${esc(c.linha)}" title="${esc(c.linha)}">Copiar código</button>`:""}</div>`:c.forma==="boleto"?'<span class="chip w">Boleto não enviado</span>':'<span class="small mut">Sem boleto</span>';
-  return `<tr><td data-label="Recebida">${esc(quando(c))}<div class="sub">${esc(c.estoque.loja||c.cc||"")}${c.estoque.recebidoPor?" · "+esc(c.estoque.recebidoPor):""}</div></td><td data-label="Fornecedor"><div class="ds">${esc(c.fav||"—")}</div>${c.favDoc?`<div class="sub">${esc(fmtDoc(c.favDoc))}</div>`:""}</td><td data-label="Pedido">${esc(c.estoque.numero?"nº "+c.estoque.numero:"—")}</td><td data-label="Nota fiscal">${nf}</td><td data-label="Boleto">${bol}</td><td class="num" data-label="Valor">${brl(c.valor)}</td><td data-label="Pagamento">${pg}</td>
+  return `<tr><td data-label="Recebida">${esc(quando(c))}<div class="sub">${esc(c.estoque.loja||c.cc||"")}${c.estoque.recebidoPor?" · "+esc(c.estoque.recebidoPor):""}</div></td><td data-label="Fornecedor"><div class="ds">${esc(c.fav||"—")}</div>${c.favDoc?`<div class="sub">${esc(fmtDoc(c.favDoc))}</div>`:""}</td><td data-label="Pedido">${esc(c.estoque.numero?"nº "+c.estoque.numero:"—")}</td><td data-label="Nota fiscal">${nf}</td><td data-label="Boleto">${bol}</td><td class="num" data-label="Valor">${brl(c.valor)}${c._rat?`<div class="sub"><span class="chipRat" title="Parte desta loja no rateio de ${brl(c._valorTotal)}">rateio</span></div>`:""}</td><td data-label="Pagamento">${pg}</td>
    <td><div class="acts">${c.nfArq?`<a class="btn sm" href="${url(c.nfArq)}" target="_blank" rel="noopener">Ver nota</a>`:""}${c.nfArq&&!estLida(c)?`<button type="button" class="btn sm pri" data-nfest="${esc(c.id)}">Ler nota</button>`:""}${!c.nfArq&&st!=="sem"?`<button type="button" class="btn sm" data-nfadd="${esc(c.id)}">+ Nota</button>`:""}<button type="button" class="btn sm" data-nfe="${esc(c.id)}">Abrir</button></div></td></tr>`}).join(""):`<tr><td colspan="8" class="vazio">Nenhuma entrega do app de estoque em ${esc(nomeMes(ym))}.</td></tr>`;
 }
 async function lerNfEst(id,quieto){
@@ -2684,7 +2700,7 @@ function renderNotas(cs){
  $("#tNf tbody").innerHTML=v.map(c=>{
   const dif=nfSt(c)==="com"&&c.nfValor&&Math.abs(c.nfValor-(+c.valor||0))>.009?c.nfValor-(+c.valor||0):0;
   const dd=c.favDoc?`<span class="${docOk(c.favDoc)?"":"neg"}">${esc(tipoDoc(c.favDoc)||"Doc")} ${esc(fmtDoc(c.favDoc))}${docOk(c.favDoc)?"":" (inválido)"}</span>`:`<span class="neg">sem CNPJ/CPF</span>`;
-  return `<tr><td>${esc(dBR(dataRef(c)))}</td><td><div class="ds">${esc(c.fav||c.desc||"—")}</div><div class="sub">${dd}</div></td><td>${CAT_FOCO.includes(c.cat)?"<b>"+esc(c.cat)+"</b>":esc(c.cat||"")}</td><td class="num">${brl(c.valor)}</td>
+  return `<tr><td>${esc(dBR(dataRef(c)))}</td><td><div class="ds">${esc(c.fav||c.desc||"—")}</div><div class="sub">${dd}</div></td><td>${CAT_FOCO.includes(c.cat)?"<b>"+esc(c.cat)+"</b>":esc(c.cat||"")}</td><td class="num">${brl(c.valor)}${c._rat?`<div class="sub"><span class="chipRat" title="Parte desta loja no rateio de ${brl(c._valorTotal)}">rateio</span></div>`:""}</td>
    <td>${chipNf(c)}${nfSt(c)==="com"?`<div class="sub">${esc(dBR(c.nfData))}${c.nfValor?" · "+brl(c.nfValor):""}${dif?` · <span class="neg">diferença ${brl(dif)}</span>`:""}</div>`:nfSt(c)==="sem"?`<div class="sub">${esc(c.nfMotivo||"")}</div>`:""}</td>
    <td>${credito(c)?`<span class="chip ok">Pode gerar</span>`:`<span class="chip">Não</span>`}</td>
    <td><div class="acts">${c.nfArq?`<a class="btn sm" href="${url(c.nfArq)}" target="_blank" rel="noopener">Nota</a>`:""}${nfSt(c)!=="com"?`<button class="btn sm pri" data-nfa="${esc(c.id)}">Ligar nota</button>`:""}${nfSt(c)==="pendente"?`<button class="btn sm" data-nfs="${esc(c.id)}">Sem nota</button>`:""}<button class="btn sm" data-nfe="${esc(c.id)}">Editar</button></div></td></tr>`}).join("");
