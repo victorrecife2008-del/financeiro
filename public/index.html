@@ -1131,11 +1131,15 @@ const fcMini=v=>Math.abs(v)<0.005?`<span class="fcOk" title="Sem diferença">✓
 const fcChip=f=>!f?`<span class="chip no">Sem fechamento</span>`:f.status==="rascunho"?`<span class="chip no">Rascunho · iFood importado</span>`:f.status==="fechado"?`<span class="chip ok">Caixa fechado</span>`:f.status==="aprovado"?`<span class="chip" style="background:#dbeafe;color:#1e40af">Conferido · falta fechar</span>`:`<span class="chip pend">Aguardando conferência</span>`;
 const fcV=(f,k)=>f&&f[k]!=null&&f[k]!==""?(+f[k]).toFixed(2).replace(".",","):"";
 let fcPag=0;document.addEventListener("click",e=>{const b=e.target.closest("[data-fcpag]");if(!b)return;fcPag+=+b.dataset.fcpag;renderFech();document.getElementById("tFcHist")?.scrollIntoView({block:"nearest"})});
+let fcVerSeguir=false;
 let fcVer=(()=>{try{return localStorage.getItem("fin_fcVer")||""}catch(e){return ""}})();
 document.addEventListener("change",e=>{const b=e.target.closest("#fcVerSel");if(!b)return;fcVer=b.value;fcPag=0;try{localStorage.setItem("fin_fcVer",fcVer)}catch(x){}if(fcVer)fcLoja=fcVer;fcEditado=false;renderFech()});
 function renderFech(){
  if(!fcDia)fcDia=hoje();
- const lj=lojasConf();if(lj.length&&!lj.some(x=>x[0]===fcLoja))fcLoja=lj[0][0];$("#fcLoja").hidden=true;$("#fcConfInfo").textContent=confLojas.length?`Conferência só de: ${lj.map(x=>x[1]).join(", ")}`:"";$("#fcLoja").innerHTML=lj.map(([id,n])=>`<option value="${esc(id)}"${id===fcLoja?" selected":""}>${esc(n)}</option>`).join("");
+ const lj=lojasConf();if(lj.length&&!lj.some(x=>x[0]===fcLoja))fcLoja=lj[0][0];
+ // sempre uma loja escolhida (sem "todas"): a loja do seletor é a do caixa
+ if(lj.length>1){if(fcLoja!==fcVer&&lj.some(x=>x[0]===fcLoja)&&fcVerSeguir){fcVer=fcLoja}if(!lj.some(x=>x[0]===fcVer))fcVer=fcLoja;fcLoja=fcVer;try{localStorage.setItem("fin_fcVer",fcVer)}catch(x){}}
+ fcVerSeguir=false;$("#fcLoja").hidden=true;$("#fcConfInfo").textContent=confLojas.length?`Conferência só de: ${lj.map(x=>x[1]).join(", ")}`:"";$("#fcLoja").innerHTML=lj.map(([id,n])=>`<option value="${esc(id)}"${id===fcLoja?" selected":""}>${esc(n)}</option>`).join("");
  const id=fcId(fcDia),f=fech[id],esp=fcEsperado(fcDia),body=document.body;
  const verVendas=!body.classList.contains("no-entradas"),admin=body.classList.contains("admin"),podeEd=!body.classList.contains("ro-caixa");
  const trav=f&&(f.status==="aprovado"||f.status==="fechado"),dis=trav||!podeEd?"disabled":"";
@@ -1173,8 +1177,8 @@ function renderFech(){
  $("#fcObsConfBox").hidden=!(admin||f?.obsConf);
  // painel do dia: todas as lojas lado a lado
  {const L=lj.length?lj:[];$("#fcDiaBox").hidden=L.length<2;document.getElementById("v-fechamento").classList.toggle("multi",L.length>1);
-  if(fcVer&&!L.some(x=>x[0]===fcVer))fcVer="";
-  $("#fcVerBar").hidden=L.length<2;$("#fcVerSel").innerHTML=[["","Todas as lojas"],...L].map(([id,n])=>`<option value="${esc(id)}"${id===fcVer?" selected":""}>${esc(n)}</option>`).join("");
+
+  $("#fcVerBar").hidden=L.length<2;$("#fcVerSel").innerHTML=L.map(([id,n])=>`<option value="${esc(id)}"${id===fcVer?" selected":""}>${esc(n)}</option>`).join("");
   if(L.length>1){let tE=0,tC=0,tS=0,nOk=0;
    const ab={din:"Dinheiro",cred:"Crédito",deb:"Débito",sem:"Não cadastr.",onl:"Online",pix:"Pix",vale:"Vale",vpar:"Voucher parc."};
    // loja escolhida: os caixas dela, dia a dia (até o dia escolhido); todas: um caixa por loja no dia
@@ -1216,7 +1220,7 @@ function fcCalc(){
  FC_F.forEach(([k])=>{const td=document.querySelector(`[data-dif="${k}"]`);if(td)td.innerHTML=c[k]==null?"—":fcSaldo(r2c(c[k]-e[k]))});
  const tc=fcTot(c);$("#fcTotE").textContent=brl(e.tot);$("#fcTotC").textContent=brl(tc);$("#fcTotD").innerHTML=Object.values(c).some(v=>v!=null)?fcSaldo(r2c(tc-fcEspInf(c,e))):"—"}
 document.addEventListener("input",e=>{if(e.target.matches("[data-fc],[data-fx],#fcObs,#fcObsConf")){fcEditado=true;fcCalc()}});
-document.addEventListener("click",e=>{const b=e.target.closest("[data-fcabrir]");if(b){const x=fech[b.dataset.fcabrir];if(x){fcLoja=x.loja||"";fcDia=x.data;fcEditado=false;renderFech();if(document.getElementById("v-fechamento").classList.contains("multi"))abrirFc();else document.getElementById("fcCard").scrollIntoView({behavior:"smooth",block:"start"})}}});
+document.addEventListener("click",e=>{const b=e.target.closest("[data-fcabrir]");if(b){const x=fech[b.dataset.fcabrir];if(x){fcLoja=x.loja||"";fcVerSeguir=true;fcDia=x.data;fcEditado=false;renderFech();if(document.getElementById("v-fechamento").classList.contains("multi"))abrirFc();else document.getElementById("fcCard").scrollIntoView({behavior:"smooth",block:"start"})}}});
 document.addEventListener("click",e=>{const tr=e.target.closest("[data-fcdia]");if(tr){fcDia=tr.dataset.fcdia;fcEditado=false;renderFech();if(document.getElementById("v-fechamento").classList.contains("multi"))abrirFc();else scrollTo({top:0,behavior:"smooth"})}});
 function impCx(loja,dia){if(precisaDb())return;if(!loja||!dia){toast("Escolha a loja e o dia.",true);return}window.__ifAlvo={loja,dia,nome:(lojasVendas().find(x=>x[0]===loja)||[,""])[1]};const i=document.getElementById("ifArqCx");i.value="";i.click()}
 document.addEventListener("click",ev=>{const b=ev.target.closest("[data-fcimp]");if(b){ev.stopPropagation();ev.preventDefault();impCx(b.dataset.fcimp,b.dataset.fcimpd||fcDia);return}if(ev.target.closest("#fcImpCx"))impCx(fcLoja,fcDia)},true);
@@ -1225,7 +1229,7 @@ function fecharFc(){const d=document.getElementById("dlgFc");if(d?.open)d.close(
 document.getElementById("dlgFc")?.addEventListener("close",()=>{document.getElementById("fcCardHome")?.appendChild(document.getElementById("fcCard"))});
 document.getElementById("dlgFc")?.addEventListener("click",e=>{if(e.target.id==="dlgFc")fecharFc()});
 document.getElementById("fcFecharDlg")?.addEventListener("click",fecharFc);
-document.addEventListener("click",e=>{const c=e.target.closest("[data-fcloja]");if(c){fcLoja=c.dataset.fcloja;if(c.dataset.fcd)fcDia=c.dataset.fcd;fcEditado=false;renderFech();abrirFc()}});
+document.addEventListener("click",e=>{const c=e.target.closest("[data-fcloja]");if(c){fcLoja=c.dataset.fcloja;fcVerSeguir=true;if(c.dataset.fcd)fcDia=c.dataset.fcd;fcEditado=false;renderFech();abrirFc()}});
 document.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches?.("[data-fcloja]")){e.preventDefault();e.target.click()}});
 document.getElementById("fcLoja")?.addEventListener("change",e=>{fcLoja=e.target.value;fcEditado=false;renderFech()});
 document.getElementById("fcDia")?.addEventListener("change",e=>{fcDia=e.target.value||hoje();fcEditado=false;renderFech()});
@@ -2801,7 +2805,7 @@ let timer=0;
  db.collection("fechamentos").onSnapshot(s=>{fech={};s.docs.forEach(d=>fech[d.id]=d.data());render()},e=>{});
  db.collection("comprovantes").onSnapshot(s=>{comp={};s.docs.forEach(d=>comp[d.id]=d.data());ok();render()},e=>toast("Erro ao carregar despesas: "+e.message,true));
 })();
-window.__fin={get comp(){return comp},get fcEditado(){return fcEditado},get fech(){return fech},get vinc(){return vinc},lojasVendas:()=>lojasVendas(),setFc:(l,d)=>{fcLoja=l;fcDia=d;fcEditado=false;renderFech()},get db(){return db},get assets(){return assets},get ent(){return ent},get ym(){return ym},setMes,toast,paginas,precisaDb,esc,brl,dBR};
+window.__fin={get comp(){return comp},get fcEditado(){return fcEditado},get fech(){return fech},get vinc(){return vinc},lojasVendas:()=>lojasVendas(),setFc:(l,d)=>{fcLoja=l;fcVerSeguir=true;fcDia=d;fcEditado=false;renderFech()},get db(){return db},get assets(){return assets},get ent(){return ent},get ym(){return ym},setMes,toast,paginas,precisaDb,esc,brl,dBR};
 }
 </script>
 <script>
