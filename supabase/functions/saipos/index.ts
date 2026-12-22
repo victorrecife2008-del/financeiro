@@ -233,10 +233,17 @@ Deno.serve(async (req) => {
           try {
             const token = (tokenCfg || Deno.env.get("SAIPOS_TOKEN") || "").trim().replace(/^Bearer\s+/i, "");
             const h: Record<string, string> = modoAuth === "raw" ? { Authorization: token } : modoAuth === "token" ? { token } : { Authorization: "Bearer " + token };
-            const r = await fetch(BASE + "/", { headers: { ...h, accept: "application/openapi+json, application/json" } });
-            const t = await r.text();
-            try { const j = JSON.parse(t); return { status: r.status, rotas: Object.keys(j.paths || {}), tabelas: Object.keys(j.definitions || j.components?.schemas || {}).slice(0, 80) }; }
-            catch { return { status: r.status, texto: t.slice(0, 400) }; }
+            // a API não tem índice: testa nomes prováveis de rotas de caixa e devolve só o status e os nomes dos campos
+            const nomes = ["search_cash_registers", "search_cash_register", "search_cashiers", "search_cashier", "search_cash_flow", "search_cash_flows", "search_cash_movements", "search_cash_movement", "search_store_cash", "search_cash", "search_shifts", "search_shift", "search_withdrawals", "search_sangrias", "search_financial", "search_payments", "search_closures", "search_cash_closures", "search_box", "search_caixa"];
+            const q = new URLSearchParams({ p_date_column_filter: "shift_date", p_filter_date_start: fmt(de, false), p_filter_date_end: fmt(ate, true), p_limit: "2", p_offset: "0" });
+            const out: Record<string, unknown> = {};
+            for (const n of nomes) {
+              const r = await fetch(BASE + "/" + n + "?" + q, { headers: { ...h, accept: "application/json" } });
+              const t = await r.text(); let campos: unknown = null;
+              try { const j = JSON.parse(t); const a0 = Array.isArray(j) ? j[0] : (j.data || [])[0]; campos = a0 && typeof a0 === "object" ? Object.keys(a0) : (r.ok ? "vazio" : String(j.message || j.hint || "").slice(0, 160)); } catch { campos = t.slice(0, 120); }
+              out[n] = [r.status, campos];
+            }
+            return out;
           } catch (e) { return { erro: String((e as Error)?.message || e) }; }
         })(),
         // vendas com voucher do parceiro: como a Saipos monta o total (só números, sem dados de cliente)
