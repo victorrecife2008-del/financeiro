@@ -15,7 +15,7 @@
       ]
     },
     {
-      "source": "/(index.html|supabase.js|supabase-config.js|leitor.js|saipos.js|ifood.js|ficha.js|zip.js|permissoes.js)",
+      "source": "/(index.html|supabase.js|supabase-config.js|leitor.js|saipos.js|ifood.js|ficha.js|zip.js|permissoes.js|scan.js)",
       "headers": [
         {
           "key": "Cache-Control",

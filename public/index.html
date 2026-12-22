@@ -184,6 +184,7 @@ aside .sec{font-size:12px;color:#7f88a6;padding:16px 12px 6px}
     <div class="mes"><button id="prev" aria-label="Mês anterior">‹</button><input type="month" id="mesInput" aria-label="Mês"><button id="next" aria-label="Próximo mês">›</button></div>
     <select id="lojaG" class="lojaG" aria-label="Loja (filtra todo o app)" title="Loja: filtra despesas, notas, vendas, DRE e o resto do app"></select>
     <button class="btn" id="novo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg><span class="lbl">Despesa manual</span><span class="lbl-m">Despesa</span></button>
+    <button type="button" class="btn" id="scanBtn" title="Fotografar boleto, nota ou comprovante com a câmera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M7 12h10"/></svg><span class="lbl">Escanear</span><span class="lbl-m">Escanear</span></button>
     <label class="btn pri" for="auto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>Enviar comprovante</label>
   </div>
 
@@ -221,6 +222,11 @@ body:not(.admin) #fcAprovar,body:not(.admin) #fcReabrir,body:not(.admin) #fcFech
 .pedDlg h3{font-size:15px;margin:16px 0 6px}.pedDlg .tb td{vertical-align:top}.pedOk{color:#15803d}.pedX{color:#b91c1c}.pedW{color:#b45309}
 .lojaG{min-height:36px;border:1px solid var(--line,#e5e7eb);border-radius:10px;padding:0 10px;background:var(--card,#fff);font-weight:600;max-width:190px}.lojaG.on{border-color:var(--pri,#1d4ed8);color:var(--pri,#1d4ed8);background:#eef2ff}
 .dangerTxt{color:#b91c1c;border-color:#fecaca}
+.scanDlg{max-width:640px;width:96vw;padding:14px 16px 16px}.scanDlg h3{margin:0 0 6px}.scanBts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.scanBts .btn{flex:1 1 auto}
+.scanMini{display:flex;gap:6px;overflow-x:auto;margin:6px 0}.scanMini img{height:110px;border-radius:6px;border:1px solid var(--line,#e5e7eb)}
+.scArea{position:relative;touch-action:none;user-select:none;width:100%;margin-top:6px}.scArea canvas{width:100%;display:block;border-radius:8px}
+.scH{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;background:rgba(29,78,216,.3);border:3px solid #1d4ed8;touch-action:none}
+.scanChips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.scanChips .chip{cursor:pointer;border:1px solid var(--line,#e5e7eb);padding:6px 10px}.scanChips .chip.on{background:#1d4ed8;color:#fff}
 .chipRat{font-size:11px;padding:1px 6px;border-radius:6px;background:#fef3c7;color:#92400e;margin-left:4px}
 .fcRelBar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:0 16px 10px}.fcRelBar label{display:inline-flex;align-items:center;gap:6px;font-size:13px}.fcRelBar input{min-height:34px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--card)}
 @page rel{size:A4 landscape;margin:10mm}
@@ -1666,6 +1672,8 @@ async function processar(files){
 }
 document.addEventListener("click",e=>{if(e.target.closest("[data-lote-rev]")){setTimeout(()=>{const f=$("#fPend");if(f){f.value="rev";f.dispatchEvent(new Event("change"))}},50)}});
 const autoIn=$("#auto"),drop=$("#drop");
+document.getElementById("scanBtn")?.addEventListener("click",async()=>{if(precisaDb())return;if(!window.__escanear){toast("O scanner ainda está carregando. Tente de novo.",true);return}
+ const f=await window.__escanear("Escanear boleto, nota ou comprovante");if(f)processar([f])});
 autoIn.addEventListener("change",()=>{const fs=[...autoIn.files];autoIn.value="";if(fs.length)processar(fs)});
 drop.addEventListener("dragover",e=>{e.preventDefault();drop.classList.add("on")});
 drop.addEventListener("dragleave",()=>drop.classList.remove("on"));
@@ -2935,6 +2943,7 @@ setInterval(()=>{if(verNova&&verNova!==verAberta&&!ocupado()&&document.visibilit
 <script src="saipos.js"></script>
 <script src="ifood.js"></script>
 <script src="zip.js"></script>
+<script src="scan.js"></script>
 <script src="permissoes.js"></script>
 <script src="ficha.js"></script>
 <script type="module" src="supabase.js"></script>
