@@ -152,6 +152,7 @@ Deno.serve(async (req) => {
       const { data: ch } = await svc.from("config").select("valor").eq("chave", "agendamento").maybeSingle();
       agendado = !!ch?.valor && ch.valor.length >= 32 && req.headers.get("x-agendamento") === ch.valor;
     }
+    if (agendado && acao !== "sincronizar" && acao !== "diagnostico") return resp({ error: "Ação não permitida no agendamento." }, 403);
     let quemEmail = "agendamento diário";
     if (!agendado) {
       const quem = createClient(url, req.headers.get("apikey") ?? "", { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
@@ -212,6 +213,12 @@ Deno.serve(async (req) => {
         canais: cont(vendas.filter(v => String(v.canceled).toUpperCase() !== "Y").map(canal)),
         desc_partner_sale: cont(vendas.map(v => String(v.partner_sale?.desc_partner_sale ?? "(nenhum)"))),
         lojas: Object.values(vendas.reduce((m: any, v: any) => { const k = String(v.id_store); const o = m[k] || (m[k] = { id_store: k, nomes: {}, pedidos: 0, total: 0 }); if (String(v.canceled).toUpperCase() !== "Y") { o.pedidos++; o.total = r2(o.total + (+v.total_amount || 0)); } const n = v.partner_sale?.desc_store_partner; if (n) o.nomes[n] = (o.nomes[n] || 0) + 1; return m; }, {})),
+        // vendas com voucher do parceiro: como a Saipos monta o total (só números, sem dados de cliente)
+        amostra_voucher: vendas.filter(v => String(v.canceled).toUpperCase() !== "Y" && (v.payments || []).some((p: any) => ehDesconto(p.desc_store_payment_type)) && (!corpo.loja || String(v.id_store) === String(corpo.loja))).slice(0, 8).map(v => ({
+          loja: String(v.id_store), canal: canal(v),
+          numeros: Object.fromEntries(Object.entries(v).filter(([k, x]) => typeof x === "number" && !/^id_|^cod|phone|cpf|document/i.test(k))),
+          pagamentos: (v.payments || []).map((p: any) => [String(p.desc_store_payment_type), +p.payment_amount || 0]),
+        })),
         totais: { pedidos: r.ped, cancelados: r.canc, total: r.tot, por_dia: r.grupos.reduce((m: any, g: any) => (m[g.data] = r2((m[g.data] || 0) + g.din + g.cred + g.deb + g.vale + g.pix + g.onl + g.sem), m), {}) },
       });
     }
