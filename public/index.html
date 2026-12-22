@@ -1438,6 +1438,14 @@ let lojaG=(()=>{try{return localStorage.getItem("fin_lojaG")||""}catch(e){return
 const mesmaLoja=(a,b)=>!!a&&!!b&&(a===b||(!!cnpjLoja(a)&&cnpjLoja(a)===cnpjLoja(b)));
 const lojaGId=()=>lojaG?((lojasVendas().find(([,n])=>mesmaLoja(n,lojaG))||[""])[0]||""):"";
 // despesas: as da loja e a parte dela nas despesas com rateio (só para mostrar; nada é gravado com esse valor)
+const lojaCcG=()=>lojaG?(centrosEf().find(n=>mesmaLoja(n,lojaG))||lojaG):"";
+// nome do fornecedor pelo CNPJ: primeiro as despesas já lançadas, depois a consulta pública (BrasilAPI), guardada no aparelho
+async function nomePorCnpj(cnpj){const d=String(cnpj||"").replace(/\D/g,"");if(d.length!==14)return "";
+ const ja=Object.values(comp).find(c=>docLimpo(c.favDoc)===d&&c.fav&&!/^(boleto|preencher|nota fiscal)/i.test(c.fav));if(ja)return ja.fav;
+ let cache={};try{cache=JSON.parse(localStorage.getItem("fin_cnpjNomes")||"{}")}catch(e){}if(cache[d])return cache[d];
+ try{const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),6000);const r=await fetch("https://brasilapi.com.br/api/cnpj/v1/"+d,{signal:ctl.signal});clearTimeout(t);if(!r.ok)return "";
+  const j=await r.json();const n=String(j.nome_fantasia||j.razao_social||"").trim().slice(0,120);if(n){cache[d]=n;try{localStorage.setItem("fin_cnpjNomes",JSON.stringify(cache))}catch(e){}}return n}catch(e){return ""}}
+const nomeGenerico=t=>!t||/^(boleto|preencher|nota fiscal|pagamento|comprovante|\/?raz[aã]o social)/i.test(String(t).trim());
 const porLojaG=L=>!lojaG?L:L.flatMap(c=>{if(!c.cc&&(c.lerManual||(c.auto&&!c.revisado)))return[c];/* ainda sem loja e para revisar: aparece em todas, para não sumir */const p=partesCc(c).filter(([k])=>mesmaLoja(k,lojaG));if(!p.length)return[];if(c.cc===RATEIO){const v=r2c(p.reduce((a,x)=>a+x[1],0));return[{...c,valor:v,_rat:true,_valorTotal:c.valor}]}return[c]});
 function aplicarLojaG(){const id=lojaGId();venLoja=id;anLoja=id;rpLoja="";dreLoja=lojaG?(centrosEf().find(n=>mesmaLoja(n,lojaG))||lojaG):"";blLoja=dreLoja;if(id){fcVer=id;fcLoja=id;try{localStorage.setItem("fin_fcVer",id)}catch(e){}}const cl=$("#catLoja");if(cl)cl.value=dreLoja;lojaGAplicada=true}
 function renderLojaG(){const el=$("#lojaG");if(!el)return;const L=centrosEf();if(lojaG&&!L.some(n=>n===lojaG))lojaG=(L.find(n=>mesmaLoja(n,lojaG))||"");
@@ -1599,7 +1607,8 @@ function montar(r,arq,nome){
  if(r.e2e)doc.e2e=String(r.e2e).slice(0,40);
  doc.comp=/^\d{4}-\d{2}$/.test(r.competencia||"")?r.competencia:(mesDe(emissao)||mesDe(doc.data)||mesDe(doc.venc));
  {const m=memoria(doc.favDoc,doc.fav);if(m){if(m.tipo)doc.tipo=m.tipo;if(m.cat)doc.cat=m.cat;doc.cc=m.cc||"";doc.rateio=m.rateio||null;doc.memo=true}else doc.cc="";
-  const lj=lojaPorDoc([r.pagador_doc,...(r.cnpjs||[])].filter(x=>x&&x!==doc.favDoc),r.pagador_nome);if(lj){doc.cc=lj;doc.rateio=null;doc.lojaAuto=true}}
+  const lj=lojaPorDoc([r.pagador_doc,...(r.cnpjs||[])].filter(x=>x&&x!==doc.favDoc),r.pagador_nome);if(lj){doc.cc=lj;doc.rateio=null;doc.lojaAuto=true}
+  else if(lojaG){doc.cc=lojaCcG();doc.rateio=null;doc.lojaEscolhida=true}}
  const k=x=>String(x||"").toLowerCase().replace(/\W/g,"");
  doc.dup=Object.values(comp).some(c=>+c.valor===doc.valor&&dataRef(c)===dataRef(doc)&&k(c.fav)===k(doc.fav));
  return doc;
@@ -1652,6 +1661,7 @@ async function processar(files){
    const r=it.texto!=null?await sample.json(PROMPT+"\n\nTexto do documento:\n<<<\n"+it.texto+"\n>>>",{modelTier:"quick"}):await extrair(it.f);
    if(!r||typeof r!=="object"||!(parseFloat(String(r.valor).replace(",","."))>0))throw new Error("sem valor");
    const doc=montar(r,it.up.id,it.nome);if(it.pag)doc.arqPag=it.pag;
+   if(nomeGenerico(doc.fav)&&doc.favDoc){const n=await nomePorCnpj(doc.favDoc);if(n){doc.fav=n;if(nomeGenerico(doc.desc))doc.desc=n}}
    const nid=novoId();await db.doc("comprovantes/"+nid).set(doc);criados.add(nid);
    ultimo=dataRef(doc).slice(0,7);res.ok++;if(doc.dup)res.dup++;
    st.textContent=`✓ ${brl(doc.valor)} · ${doc.fav||doc.desc} · ${doc.situacao==="apagar"?"a pagar até "+dBR(doc.venc):"pago em "+dBR(doc.data)}${doc.cc?" · "+doc.cc:""}${doc.dup?" · possível duplicado":""}`;st.className="st ok";
@@ -1662,7 +1672,7 @@ async function processar(files){
   atualizarCab(false);
  };
  const salvarRevisar=async(it,st,motivo)=>{
-  try{await db.doc("comprovantes/"+novoId()).set({forma:"outro",situacao:"pago",data:"",emissao:"",venc:"",valor:0,fav:"",favDoc:"",desc:"Preencher: "+it.nome,tipo:"Despesa",cat:CAT_PADRAO,pessoal:false,conta:"outra",contaP:"",origem:"",origObs:"",obs:"",arq:it.up.id,arqNome:it.nome,arqPag:it.pag||null,auto:true,revisado:false,lerManual:true,criado:new Date().toLocaleString("pt-BR")});
+  try{await db.doc("comprovantes/"+novoId()).set({forma:"outro",situacao:"pago",data:"",emissao:"",venc:"",valor:0,fav:"",favDoc:"",desc:"Preencher: "+it.nome,tipo:"Despesa",cat:CAT_PADRAO,cc:lojaCcG(),pessoal:false,conta:"outra",contaP:"",origem:"",origObs:"",obs:"",arq:it.up.id,arqNome:it.nome,arqPag:it.pag||null,auto:true,revisado:false,lerManual:true,criado:new Date().toLocaleString("pt-BR")});
    res.rev++;st.textContent=`Arquivo salvo (${motivo}). Ficou em Despesas › Para revisar, para preencher à mão.`;st.className="st er"}
   catch(e){res.erro++;st.textContent="Não foi possível salvar: "+(e.message||e);st.className="st er"}
  };
@@ -2627,7 +2637,8 @@ async function ligarNota(r,up,nome,prefer){
  if(!nf.nfValor&&prefer&&prefer.size){const L=todos().filter(c=>prefer.has(c.id)&&nfSt(c)!=="com"&&(!doc||!c.favDoc||docLimpo(c.favDoc)===doc));cands=L.length===1?L:[]}
  const ordem=c=>(prefer&&prefer.has(c.id)?0:2)+(doc&&docLimpo(c.favDoc)===doc?0:1)+(c.forma==="boleto"||c.situacao==="apagar"?0:0.5);
  const best=cands.filter(c=>!doc||!c.favDoc||docLimpo(c.favDoc)===doc).sort((x,y)=>ordem(x)-ordem(y))[0]||null;
- if(best){const {id,...c}=best;const d={...c,...nf,favDoc:c.favDoc||doc,fav:c.fav||String(r.emitente||"").slice(0,120)};guardarAnterior(c,d,"nfArq");await db.doc("comprovantes/"+id).set(d);
+ if(best){const {id,...c}=best;let nomeF=String(r.emitente||"").trim().slice(0,120);if(nomeGenerico(nomeF)&&doc)nomeF=await nomePorCnpj(doc)||"";
+  const d={...c,...nf,favDoc:c.favDoc||doc,fav:nomeGenerico(c.fav)?(nomeF||c.fav):c.fav};if(nomeGenerico(d.desc)&&d.fav&&!nomeGenerico(d.fav))d.desc=d.fav+(nf.nfNum?" · NF "+nf.nfNum:"");if(!d.cc&&lojaG){d.cc=lojaCcG();d.rateio=null}guardarAnterior(c,d,"nfArq");await db.doc("comprovantes/"+id).set(d);
   return {ok:true,txt:`✓ Nota ${nf.nfNum||""} ligada ${c.situacao==="apagar"?"ao boleto":"ao pagamento"} de ${brl(c.valor)} (${c.fav||c.desc||""}, ${dBR(dataRef(c))})`}}
   await db.doc("comprovantes/"+novoId()).set({forma:"outro",situacao:"apagar",data:"",emissao:nf.nfData,venc:nf.nfData||hoje(),valor:nf.nfValor,fav:String(r.emitente||"").slice(0,120),favDoc:doc,desc:String(r.descricao||r.emitente||"Nota fiscal").slice(0,160),tipo:"Despesa",cat,pessoal:false,conta:"itau",contaP:"",origem:"",origObs:"",obs:"Nota sem pagamento encontrado: confira o vencimento",arq:"",arqNome:"",auto:true,revisado:false,dup:false,criado:new Date().toLocaleString("pt-BR"),...nf});
  return {ok:false,txt:`Nenhum boleto ou pagamento de ${brl(nf.nfValor)} encontrado: a nota foi lançada em A pagar para revisar.`};
