@@ -227,6 +227,7 @@ body:not(.admin) #fcAprovar,body:not(.admin) #fcReabrir,body:not(.admin) #fcFech
 .scArea{position:relative;touch-action:none;user-select:none;width:100%;margin-top:6px}.scArea canvas{width:100%;display:block;border-radius:8px}
 .scH{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;background:rgba(29,78,216,.3);border:3px solid #1d4ed8;touch-action:none}
 .scanChips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.scanChips .chip{cursor:pointer;border:1px solid var(--line,#e5e7eb);padding:6px 10px}.scanChips .chip.on{background:#1d4ed8;color:#fff}
+.nfBts{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.nfBts .btn{flex:1 1 180px;justify-content:center}
 .chipRat{font-size:11px;padding:1px 6px;border-radius:6px;background:#fef3c7;color:#92400e;margin-left:4px}
 .fcRelBar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:0 16px 10px}.fcRelBar label{display:inline-flex;align-items:center;gap:6px;font-size:13px}.fcRelBar input{min-height:34px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--card)}
 @page rel{size:A4 landscape;margin:10mm}
@@ -560,9 +561,10 @@ details summary{cursor:pointer;padding:10px 16px;font-size:13px;color:var(--mut)
       <p class="small mut" style="margin:8px 0 0">As notas conferidas na loja pelo app de estoque chegam aqui sozinhas, junto com a conta a pagar. "Ler nota" puxa número, data, valor, chave e CNPJ do arquivo da nota.</p>
     </div>
     <div class="grid2" style="margin-bottom:16px">
-      <div class="card"><div class="ph"><h2>Enviar notas fiscais</h2><span class="small mut">XML ou PDF</span></div><div class="pb">
+      <div class="card"><div class="ph"><h2>Enviar nota fiscal e boleto</h2><span class="small mut">foto, PDF ou XML</span></div><div class="pb">
+        <div class="nfBts"><button type="button" class="btn pri" id="nfScan">📷 Escanear nota e boleto</button><label class="btn" for="nfIn">📎 Escolher arquivos</label></div>
         <label class="drop" id="nfDrop" for="nfIn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 3H6a2 2 0 0 0-2 2v16l3-2 3 2 3-2 3 2 3-2V8z"/><path d="M14 3v5h5M12 17v-5M9.5 14.5 12 12l2.5 2.5"/></svg>
-          <b>Arraste ou toque para enviar notas</b><p>O app lê a nota (XML direto, PDF ou foto pela leitura automática) e liga ao pagamento com mesmo valor e CNPJ. Se não achar o pagamento, lança em Contas a pagar.</p></label>
+          <b>Ou arraste aqui a nota e o boleto</b><p>Mande os dois juntos: o app lê o código de barras do boleto (valor e vencimento) e o da nota (número e fornecedor), lança a conta a pagar na loja escolhida no topo e liga a nota a ela. Nota sozinha é ligada ao pagamento de mesmo valor e CNPJ.</p></label>
         <input type="file" id="nfIn" accept=".xml,text/xml,application/xml,application/pdf,image/*" multiple style="position:absolute;width:1px;height:1px;opacity:0">
         <div class="fila" id="nfFila"></div></div></div>
       <div class="card"><div class="ph"><h2>Sem nota por categoria</h2><span class="small mut">sem nota + pendentes</span></div><div class="pb rows" id="nfCat"></div></div>
@@ -1097,7 +1099,7 @@ const IC={
  permissoes:'<path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',
  usuarios:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>',
  mais:'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>'};
-const VIEWS=[["painel","Painel"],["caixa","Caixa"],["fechamento","Conferência de caixa"],["dre","DRE"],["analise","Análise de vendas"],["balancete","Balancete"],["entradas","Vendas"],["ifood","Repasses iFood"],["transferencias","Transferências"],["lancamentos","Despesas"],["apagar","A pagar"],["notas","Notas fiscais"],["conferencia","Conferência"],["extratos","Extratos"],["usuarios","Usuários"],["permissoes","Permissões do app"]];
+const VIEWS=[["painel","Painel"],["caixa","Caixa"],["fechamento","Conferência de caixa"],["dre","DRE"],["analise","Análise de vendas"],["balancete","Balancete"],["entradas","Vendas"],["ifood","Repasses iFood"],["transferencias","Transferências"],["lancamentos","Despesas"],["apagar","A pagar"],["notas","Notas fiscais e boletos"],["conferencia","Conferência"],["extratos","Extratos"],["usuarios","Usuários"],["permissoes","Permissões do app"]];
 const GRUPOS=[["Visão geral",["painel","analise","dre","balancete","caixa","fechamento"]],["Entradas",["entradas","ifood","transferencias"]],["Saídas",["lancamentos","notas"]],["Bancos",["conferencia","extratos"]],["Administração",["usuarios","permissoes"]]];
 const TABS=["painel","entradas","lancamentos","caixa"];
 const $=s=>document.querySelector(s);
@@ -1625,11 +1627,11 @@ async function dividirPdf(f){
   return boas.map(({t,i})=>({pag:i+1,texto:t.slice(0,12000),total:pdf.numPages}));
  }catch(e){return null}
 }
-async function processar(files){
+async function processar(files,o={}){
  if(precisaDb())return;
  if(!assets){toast("Só editores do app podem enviar arquivos.");return}
- if(view!=="painel")location.hash="painel";
- const fila=$("#fila"),res={ok:0,rev:0,dup:0,erro:0,n:0,nf:0};let ultimo=null;const notas=[],criados=new Set();
+ if(!o.fila&&view!=="painel")location.hash="painel";
+ const fila=o.fila||$("#fila"),res={ok:0,rev:0,dup:0,erro:0,n:0,nf:0};let ultimo=null;const notas=[],criados=new Set();
  const cab=document.createElement("div");cab.className="lote";fila.prepend(cab);
  const atualizarCab=(fim)=>{cab.innerHTML=`<b>${fim?"Lote concluído":"Lendo lote…"}</b> ${res.ok+res.rev+res.erro+res.nf} de ${res.n||files.length} · <span class="ok">${res.ok} lançada(s)</span>${res.nf?` · ${res.nf} nota(s) fiscal(is) ligada(s)`:""}${res.dup?` · ${res.dup} possível(is) duplicada(s)`:""}${res.rev?` · <span class="er">${res.rev} para preencher</span>`:""}${res.erro?` · <span class="er">${res.erro} não enviado(s)</span>`:""}${fim&&(res.ok||res.rev)?` · <a href="#lancamentos" data-lote-rev>Revisar</a>`:""}`};
  atualizarCab(false);
@@ -1686,8 +1688,10 @@ async function processar(files){
 }
 document.addEventListener("click",e=>{if(e.target.closest("[data-lote-rev]")){setTimeout(()=>{const f=$("#fPend");if(f){f.value="rev";f.dispatchEvent(new Event("change"))}},50)}});
 const autoIn=$("#auto"),drop=$("#drop");
+document.getElementById("nfScan")?.addEventListener("click",async()=>{if(precisaDb())return;if(!window.__escanear){toast("O scanner ainda está carregando. Tente de novo.",true);return}
+ const fs=await window.__escanear("Escanear nota fiscal e boleto (uma página de cada vez)");if(fs&&fs.length)processar(fs,{fila:$("#nfFila")})});
 document.getElementById("scanBtn")?.addEventListener("click",async()=>{if(precisaDb())return;if(!window.__escanear){toast("O scanner ainda está carregando. Tente de novo.",true);return}
- const fs=await window.__escanear("Escanear boleto, nota ou comprovante");if(fs&&fs.length){processar(fs);if(view!=="lancamentos")location.hash="#lancamentos"}});
+ const fs=await window.__escanear("Escanear boleto, nota ou comprovante");if(fs&&fs.length){if(view==="notas")processar(fs,{fila:$("#nfFila")});else processar(fs)}});
 autoIn.addEventListener("change",()=>{const fs=[...autoIn.files];autoIn.value="";if(fs.length)processar(fs)});
 drop.addEventListener("dragover",e=>{e.preventDefault();drop.classList.add("on")});
 drop.addEventListener("dragleave",()=>drop.classList.remove("on"));
@@ -2665,11 +2669,11 @@ async function anexarNotaEm(id,f){
 }
 {const i=document.createElement("input");i.type="file";i.id="nfLinha";i.accept=".xml,text/xml,application/xml,application/pdf,image/*";i.hidden=true;document.body.appendChild(i);
  i.addEventListener("change",()=>{const f=i.files[0];i.value="";if(f&&nfAlvo)anexarNotaEm(nfAlvo,f)})}
-const nfIn=$("#nfIn");nfIn.addEventListener("change",()=>{const fs=[...nfIn.files];nfIn.value="";if(fs.length)enviarNotas(fs)});
+const nfIn=$("#nfIn");nfIn.addEventListener("change",()=>{const fs=[...nfIn.files];nfIn.value="";if(fs.length)processar(fs,{fila:$("#nfFila")})});
 const nfDrop=$("#nfDrop");
 nfDrop.addEventListener("dragover",e=>{e.preventDefault();nfDrop.classList.add("on")});
 nfDrop.addEventListener("dragleave",()=>nfDrop.classList.remove("on"));
-nfDrop.addEventListener("drop",e=>{e.preventDefault();nfDrop.classList.remove("on");if(e.dataTransfer.files.length)enviarNotas([...e.dataTransfer.files])});
+nfDrop.addEventListener("drop",e=>{e.preventDefault();nfDrop.classList.remove("on");if(e.dataTransfer.files.length)processar([...e.dataTransfer.files],{fila:$("#nfFila")})});
 
 // ===== notas que chegam do app de estoque =====
 const estLida=c=>!!(c.nfData||c.nfLida);
