@@ -1839,13 +1839,13 @@ const entMes=t=>entTodas().filter(e=>(e.data||"").slice(0,7)===ym&&(!t||t.includ
 const aReceber=e=>e.tipo==="ifood"&&e.rec==="receber";
 const crE=e=>e.cred!=null||e.deb!=null||e.vale!=null?(+e.cred||0):(+e.cart||0);
 const cardE=e=>(+e.cred||0)+(+e.deb||0)+(+e.vale||0)+(+e.sem||0)||(+e.cart||0);
-const valE=e=>e.tipo==="venda"?(+e.din||0)+cardE(e)+(+e.pix||0)+(+e.onl||0):e.tipo==="ifood"?(+e.liquido||0):(+e.valor||0);
+const valE=e=>e.tipo==="venda"?(+e.din||0)+cardE(e)+(+e.pix||0)+(+e.onl||0)+(+e.vpar||0):e.tipo==="ifood"?(+e.liquido||0):(+e.valor||0);
 const retIf=e=>(+e.comissao||0)+(+e.taxas||0)+(+e.promo||0);
 const sum=(a,f)=>a.reduce((s,x)=>s+(+f(x)||0),0);
 const acts=(e,arqLbl)=>`<div class="acts">${e.arq?`<a class="btn sm" href="${url(e.arq)}" target="_blank" rel="noopener">${arqLbl||"Arquivo"}</a>`:""}<button class="btn sm" data-ee="${esc(e.id)}">Editar</button><button class="btn sm" data-ed2="${esc(e.id)}">Excluir</button></div>`;
 
 let venDe="",venAte="",venYm="",venLoja="",venDia="",venModo="canal",venForma="";
-const VD_F=[["din","Dinheiro","#10a36b"],["cred","Crédito","#1f5cff"],["deb","Débito","#7c5cff"],["vale","Voucher","#e09b0f"],["pix","Pix","#0ea5b7"],["onl","Pago online","#ea1d2c"],["sem","Não cadastrado","#94a0b8"]];
+const VD_F=[["din","Dinheiro","#10a36b"],["cred","Crédito","#1f5cff"],["deb","Débito","#7c5cff"],["vale","Voucher","#e09b0f"],["pix","Pix","#0ea5b7"],["onl","Pago online","#ea1d2c"],["vpar","Cupom iFood","#f97316"],["sem","Não cadastrado","#94a0b8"]];
 const VD_C=[["salao","Salão / balcão","#1f5cff"],["delivery","Delivery próprio","#10a36b"],["ifood","iFood","#ea1d2c"]];
 const vdF=(e,k)=>k==="cred"?crE(e):(+e[k]||0);
 const vdAdd=(iso,n)=>{const d=new Date(iso+"T12:00:00");d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)};
@@ -2154,7 +2154,7 @@ function renderEntradas(){
  $("#vdFormaSub").textContent=venModo==="forma"?"toque para destacar no gráfico":"";
  const vpar=sum(vs,e=>e.vpar),ifOnl=sum(vs.filter(e=>e.canal==="ifood"),e=>e.onl);
  $("#vdFormas").innerHTML=tf.length?tf.map(([k,n,c,x])=>`<button type="button" class="vd-fr${venForma===k?" on":""}" data-vf="${k}"><span class="n"><i style="background:${c}"></i>${n}</span><span class="v">${brl(x)}<small>${(x/totF*100).toFixed(1).replace(".",",")}%</small></span><span class="vd-trk"><i style="width:${x/totF*100}%;background:${c}"></i></span></button>`).join("")
-  +`<p class="small mut" style="margin:8px 6px 0">${ifOnl?`${brl(ifOnl)} pagos no app do iFood entram no repasse. `:""}${vpar?`Voucher do parceiro (pago pelo iFood): ${brl(vpar)}, fora do total.`:""}</p>`:`<div class="vazio">Sem vendas.</div>`;
+  +`<p class="small mut" style="margin:8px 6px 0">${ifOnl?`${brl(ifOnl)} pagos no app do iFood entram no repasse. `:""}${vpar?`Cupom iFood (voucher do parceiro, pago pelo iFood): ${brl(vpar)}, já incluído no total.`:""}</p>`:`<div class="vazio">Sem vendas.</div>`;
  // canais
  const tc=VD_C.map(([k,n,c])=>[k,n,c,sum(vs.filter(e=>(e.canal||"salao")===k),valE),sum(vs.filter(e=>(e.canal||"salao")===k),e=>e.pedidos)]).filter(x=>x[3]);
  const totC=tc.reduce((a,x)=>a+x[3],0)||1;
@@ -2334,7 +2334,7 @@ function renderCaixa(d){
  ].map(([l,v,s,c])=>`<div class="card kpi ${c}"><span>${esc(l)}</span><b>${esc(v)}</b><small>${esc(s)}</small></div>`).join("");
  const bars=(rows)=>{const mx=Math.max(1,...rows.map(r=>r[1]));const tot=rows.reduce((s,r)=>s+r[1],0)||1;return rows.map(([k,v,sub])=>`<div><span class="gr">${esc(k)}${sub?` <span class="small mut">${esc(sub)}</span>`:""}<div class="bar"><i style="width:${Math.max(v?2:0,v/mx*100).toFixed(1)}%"></i></div></span><span class="small mut">${(v/tot*100).toFixed(0)}%</span><span class="v">${brl(v)}</span></div>`).join("")};
  const nIf=vs.filter(e=>e.canal!=="ifood"),sIf=vs.filter(e=>e.canal==="ifood");
- $("#cxForma").innerHTML=bars([["Dinheiro",sum(vs,e=>e.din)],["Crédito",sum(vs,crE)],["Débito",sum(vs,e=>e.deb)],["Voucher",sum(vs,e=>e.vale),"vale-refeição"],["PIX",sum(vs,e=>e.pix)],["Pagamento online",sum(nIf,e=>e.onl),"delivery próprio / link"],["Pago no app do iFood",sum(sIf,e=>e.onl),"vem no repasse"]]);
+ $("#cxForma").innerHTML=bars([["Dinheiro",sum(vs,e=>e.din)],["Crédito",sum(vs,crE)],["Débito",sum(vs,e=>e.deb)],["Voucher",sum(vs,e=>e.vale),"vale-refeição"],["PIX",sum(vs,e=>e.pix)],["Pagamento online",sum(nIf,e=>e.onl),"delivery próprio / link"],["Pago no app do iFood",sum(sIf,e=>e.onl),"vem no repasse"],["Cupom iFood",sum(vs,e=>e.vpar),"pago pelo iFood, vem no repasse"]]);
  $("#cxCanal").innerHTML=bars([["Salão",sum(vs.filter(e=>e.canal==="salao"),valE)],["Delivery próprio",sum(vs.filter(e=>e.canal==="delivery"),valE)],["iFood",sum(sIf,valE)],...(ou.length?[["Outras entradas",sum(ou,e=>e.valor)]]:[])]);
  const b=sum(fi,e=>e.bruto);
  $("#cxIf").innerHTML=fi.length?[["Vendas brutas",b],["Comissão",-sum(fi,e=>e.comissao)],["Taxas retidas",-sum(fi,e=>e.taxas)],["Promoções",-sum(fi,e=>e.promo)],["Líquido repassado",sum(fi,e=>e.liquido)]].map(([k,v],i)=>`<div><span class="gr">${i===4?"<b>"+k+"</b>":k}</span><span class="v ${v<0?"neg":""}">${brl(v)}</span></div>`).join("")+(d.pend.length?`<div><span class="gr"><a href="#ifood">Ainda a receber</a></span><span class="v">${brl(d.areceber)}</span></div>`:""):`<div class="vazio">Nenhum repasse recebido no mês.${d.pend.length?` A receber: <a href="#ifood">${brl(d.areceber)}</a>`:""}</div>`;
