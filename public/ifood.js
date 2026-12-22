@@ -51,7 +51,11 @@ function lerPedidos(linhas) {
     const id = String(l[C.id] ?? "").trim(), nome = String(l[C.loja] ?? "").trim();
     const k = id + "|" + data;
     const o = g[k] || (g[k] = { fonte: "ifood", chave: "ifood:" + (id || sem(nome)), nome, idLoja: id, data, n: 0, tot: 0, onl: 0, incIf: 0, incLj: 0, itens: 0, ent: 0, serv: 0, com: 0, liq: 0, entCred: 0, entDeb: 0, entVale: 0, entPix: 0, entDin: 0, entOut: 0 });
-    const tot = num(l[C.tot]), fp = sem(l[C.fp]);
+    const tot = num(l[C.tot]), fp0 = sem(l[C.fp]);
+    // entrega feita pelo iFood (sob demanda, flex, parceira): mesmo "pago na entrega", quem recebe é o entregador do iFood → entra como Pago Online
+    const prod0 = sem(l[C.prod]) + " " + sem(l[C.tipoEnt]), retira0 = /retir|takeout|balcao/.test(prod0);
+    const entIf = !retira0 && !/self/.test(prod0) && /demanda|flex|ifood|marketplace|full|on$/.test(prod0);
+    const fp = entIf && /entrega/.test(fp0) ? "pgto via app (motoboy do ifood) " + fp0.replace(/entrega/g, "") : fp0;
     if (!concl) { o.cancN = (o.cancN || 0) + 1; o.cancV = (o.cancV || 0) + (num(l[C.itens]) || tot); o.cancLiq = (o.cancLiq || 0) + num(l[C.liq]); continue; }
     if (!/entrega/.test(fp)) { o.nApp = (o.nApp || 0) + 1; o.liqApp = (o.liqApp || 0) + num(l[C.liq]); } else { o.nEnt = (o.nEnt || 0) + 1; o.liqEnt = (o.liqEnt || 0) + num(l[C.liq]); }
     o.n++; o.tot += tot; o.incIf += num(l[C.incIf]); o.incLj += num(l[C.incLj]) + (C.incRd >= 0 ? num(l[C.incRd]) : 0);
@@ -73,7 +77,8 @@ function lerPedidos(linhas) {
       }
     }
     o.itens += num(l[C.itens]); o.ent += num(l[C.ent]); o.serv += num(l[C.serv]); o.com += num(l[C.com]); o.liq += num(l[C.liq]);
-    if (!/entrega/.test(fp)) o.onl += tot; // pago pelo iFood (app, vales e carteiras); "Pgto na Entrega" fica com a loja
+    if (entIf && /entrega/.test(fp0)) { o.entIfN = (o.entIfN || 0) + 1; o.entIfV = (o.entIfV || 0) + tot; }
+    if (!/entrega/.test(fp)) o.onl += tot; // pago pelo iFood (app, vales, carteiras e entregador do iFood); "Pgto na Entrega" com entregador da loja fica com a loja
     else if (/credito/.test(fp)) o.entCred += tot;
     else if (/debito/.test(fp)) o.entDeb += tot;
     else if (/vale|refeic|alimenta/.test(fp)) o.entVale += tot;
