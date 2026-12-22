@@ -34,6 +34,23 @@ function lerPago(linhas) {
   return out.map(o => { for (const k of ["cred", "deb", "pix", "vale", "outro", "bruto", "taxa", "liq"]) o[k] = r2(o[k]); return o; });
 }
 
+// aba "Transações" do relatório do iFood Pago: uma linha por passada na maquininha
+function lerTransacoes(linhas) {
+  const hi = linhas.findIndex(l => l && l.some(v => /^data da venda$/i.test(String(v || "").trim())) && l.some(v => /valor bruto/i.test(String(v || ""))));
+  if (hi < 0) return [];
+  const h = linhas[hi].map(v => sem(v)), c = n => h.findIndex(x => x.startsWith(sem(n)));
+  const C = { data: c("data da venda"), hora: c("hora da venda"), canal: c("canal de captura"), met: c("metodo de pagamento"), band: c("bandeira"), bruto: c("valor bruto"), cnpj: c("cnpj"), id: c("id da transacao") };
+  const out = [];
+  for (const l of linhas.slice(hi + 1)) {
+    if (!l || !l[C.data]) continue;
+    const data = isoBR(l[C.data]); if (!data) continue;
+    const m = sem(l[C.met]);
+    out.push({ data, hora: String(l[C.hora] || "").slice(0, 5), f: /pix/.test(m) ? "pix" : /deb/.test(m) ? "deb" : /vou|vale|refei|alime/.test(m) ? "vale" : /cred/.test(m) ? "cred" : "sem",
+      band: String(l[C.band] ?? "").slice(0, 30), v: r2(num(l[C.bruto])), canal: String(l[C.canal] ?? "").slice(0, 30), cnpj: String(l[C.cnpj] ?? "").replace(/\D/g, ""), id: String(l[C.id] ?? "").slice(0, 40) });
+  }
+  return out;
+}
+
 function lerPedidos(linhas) {
   const hi = linhas.findIndex(l => l && l.some(v => /ID COMPLETO DO PEDIDO/i.test(String(v || ""))));
   if (hi < 0) return [];
@@ -56,6 +73,8 @@ function lerPedidos(linhas) {
     const prod0 = sem(l[C.prod]) + " " + sem(l[C.tipoEnt]), retira0 = /retir|takeout|balcao/.test(prod0);
     const entIf = !retira0 && !/self/.test(prod0) && /demanda|flex|ifood|marketplace|full|on$/.test(prod0);
     const fp = entIf && /entrega/.test(fp0) ? "pgto via app (motoboy do ifood) " + fp0.replace(/entrega/g, "") : fp0;
+    (o.lista || (o.lista = [])).push({ id: String(l[C.curto] ?? "").trim(), hora: String(l[C.data] || "").slice(11, 16), tot: r2(tot), it: r2(num(l[C.itens])), iif: r2(num(l[C.incIf])), sv: r2(num(l[C.serv])),
+      pag: !/entrega/.test(fp) ? (entIf && /entrega/.test(fp0) ? "motoboy" : "app") : "loja", fp: String(l[C.fp] ?? "").trim().slice(0, 80), ok: concl });
     if (!concl) { o.cancN = (o.cancN || 0) + 1; o.cancV = (o.cancV || 0) + (num(l[C.itens]) || tot); o.cancLiq = (o.cancLiq || 0) + num(l[C.liq]); continue; }
     if (!/entrega/.test(fp)) { o.nApp = (o.nApp || 0) + 1; o.liqApp = (o.liqApp || 0) + num(l[C.liq]); } else { o.nEnt = (o.nEnt || 0) + 1; o.liqEnt = (o.liqEnt || 0) + num(l[C.liq]); }
     o.n++; o.tot += tot; o.incIf += num(l[C.incIf]); o.incLj += num(l[C.incLj]) + (C.incRd >= 0 ? num(l[C.incRd]) : 0);
@@ -146,8 +165,9 @@ async function abrir(files, alvo) {
   dados = { pago: [], ifood: [] }; alvoCx = alvo || null;
   try {
     for (const f of files) {
-      const linhas = await window.__saipos.lerXlsx(await f.arrayBuffer());
-      const p = lerPago(linhas), q = lerPedidos(linhas);
+      const abas = await window.__saipos.lerXlsx(await f.arrayBuffer(), true), linhas = abas[0] || [];
+      const p = lerPago(linhas), q = lerPedidos(linhas), tr = abas.flatMap(a => lerTransacoes(a));
+      if (tr.length) for (const x of p) x.trans = tr.filter(t => !x.cnpj || !t.cnpj || t.cnpj === x.cnpj);
       if (!p.length && !q.length) throw new Error(`"${f.name}" não parece o relatório do iFood Pago nem o relatório de pedidos do iFood.`);
       dados.pago.push(...p); dados.ifood.push(...q);
     }
@@ -157,6 +177,7 @@ async function abrir(files, alvo) {
     const diasArq = [...new Set([...dados.ifood.map(x => x.data), ...dados.pago.filter(x => x.de).map(x => x.de === x.ate ? x.de : dBR(x.de) + " a " + dBR(x.ate))])];
     dados.ifood = dados.ifood.filter(x => x.data === alvo.dia);
     dados.pago = dados.pago.filter(x => x.de === alvo.dia && x.ate === alvo.dia);
+    dados.pago.forEach(x => { if (x.trans) x.trans = x.trans.filter(t => t.data === alvo.dia); });
     if (!dados.ifood.length && !dados.pago.length) { toast(`As planilhas não têm o dia ${dBR(alvo.dia)} (têm: ${diasArq.map(d => /-/.test(d) && d.length === 10 ? dBR(d) : d).join(", ") || "nenhum dia"}). Exporte o relatório do iFood só desse dia.`, true); return; }
   }
   const lojas = F.lojasVendas(), v = F.vinc || {};
@@ -183,8 +204,8 @@ async function aplicar() {
   const g = {};
   const alvo = (unid, data) => { const k = unid + "|" + data; return g[k] || (g[k] = { unid, data, pago: null, ped: null }); };
   const somar = (a, b) => { if (!a) return { ...b }; const o = { ...a }; for (const k in b) if (typeof b[k] === "number") o[k] = r2((+o[k] || 0) + b[k]); return o; };
-  for (const p of dados.pago) { const u = mapa[p.chave]; if (!u || !p.de || p.de !== p.ate) continue; const t = alvo(u, p.de); t.pago = somar(t.pago, p); t.pagoLojas = [...(t.pagoLojas || []), p.nome]; }
-  for (const q of dados.ifood) { const u = mapa[q.chave]; if (!u) continue; const t = alvo(u, q.data); t.ped = somar(t.ped, q); t.pedLojas = [...new Set([...(t.pedLojas || []), q.nome])]; }
+  for (const p of dados.pago) { const u = mapa[p.chave]; if (!u || !p.de || p.de !== p.ate) continue; const t = alvo(u, p.de); t.pago = somar(t.pago, p); t.pagoLojas = [...(t.pagoLojas || []), p.nome]; t.trans = [...(t.trans || []), ...(p.trans || [])]; }
+  for (const q of dados.ifood) { const u = mapa[q.chave]; if (!u) continue; const t = alvo(u, q.data); t.ped = somar(t.ped, q); t.pedLojas = [...new Set([...(t.pedLojas || []), q.nome])]; t.lista = [...(t.lista || []), ...(q.lista || []).map(x => ({ ...x, loja: q.nome }))]; }
   const itens = Object.values(g);
   if (!itens.length) { $i("#ifErro").textContent = "Nada para aplicar: ligue as lojas às unidades (e use relatórios de um dia)."; return; }
   const btn = $i("#ifOk"); btn.disabled = true; btn.textContent = "Aplicando…";
@@ -196,8 +217,8 @@ async function aplicar() {
       if (old.status === "aprovado" || old.status === "fechado") { travados.push(dBR(t.data)); continue; }
       const doc = { ...old, data: t.data, loja: t.unid, lojaNome: (lojas.find(x => x[0] === t.unid) || [, ""])[1], status: old.status || "rascunho", ifood: { ...(old.ifood || {}), quando: agora } };
       const por = (k, v) => { if (v == null) return; if (subst || doc[k] == null || doc[k] === "") doc[k] = r2(v); };
-      if (t.pago) { doc.ifood.pago = { ...t.pago, lojas: t.pagoLojas }; por("cred", t.pago.cred); por("deb", t.pago.deb); por("pix", t.pago.pix); por("vale", t.pago.vale); }
-      if (t.ped) { doc.ifood.pedidos = { ...t.ped, lojas: t.pedLojas }; por("onl", t.ped.onl); por("vpar", t.ped.incIf); }
+      if (t.pago) { doc.ifood.pago = { ...t.pago, lojas: t.pagoLojas, trans: t.trans || [] }; por("cred", t.pago.cred); por("deb", t.pago.deb); por("pix", t.pago.pix); por("vale", t.pago.vale); }
+      if (t.ped) { doc.ifood.pedidos = { ...t.ped, lojas: t.pedLojas, lista: t.lista || [] }; por("onl", t.ped.onl); por("vpar", t.ped.incIf); }
       await F.db.doc("fechamentos/" + id).set(doc); feitos++;
     }
     let rep = null;

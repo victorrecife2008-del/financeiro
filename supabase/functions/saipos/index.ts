@@ -164,7 +164,8 @@ Deno.serve(async (req) => {
       if (!u || !u.user) return resp({ error: "Entre com sua conta." }, 401);
       quemEmail = u.user.email || "";
       const soAdmin = acao === "diagnostico" || acao === "token" || acao === "status" || acao === "lojas";
-      const { data: ok } = soAdmin ? await quem.rpc("eh_admin") : await quem.rpc("pode", { col: "entradas", acao: "editar" });
+      let { data: ok } = soAdmin ? await quem.rpc("eh_admin") : await quem.rpc("pode", { col: "entradas", acao: "editar" });
+      if (!ok && acao === "pedidos") ok = (await quem.rpc("eh_admin")).data || (await quem.rpc("pode", { col: "fechamentos", acao: "editar" })).data;
       if (!ok) return resp({ error: soAdmin ? "Só administradores." : "Você não tem permissão para editar Vendas." }, 403);
     }
 
@@ -203,6 +204,16 @@ Deno.serve(async (req) => {
     const todasVendas = await buscarVendas(de, ate);
     const vendas = acao === "diagnostico" || !lojas.length ? todasVendas : todasVendas.filter(v => lojas.includes(String(v.id_store)));
 
+    if (acao === "pedidos") {
+      // pedido a pedido de uma loja num dia (conferência de caixa): só números, forma de pagamento e código do parceiro, sem dados de clientes
+      const lj = String(corpo.loja || "");
+      const L = vendas.filter(v => String(v.id_store) === lj && String(v.shift_date || v.created_at || "").slice(0, 10) === de).map(v => ({
+        n: v.sale_number ?? null, quando: String(v.created_at || v.sale_date || ""), total: r2(+v.total_amount || 0), canal: canal(v),
+        parc: String(v.partner_sale?.desc_partner_sale || ""), cod: String(v.partner_sale?.cod_sale1 || ""), canc: String(v.canceled).toUpperCase() === "Y",
+        pags: (v.payments || []).map((p: any) => [ehDesconto(p.desc_store_payment_type) ? "vpar" : (forma(p.desc_store_payment_type) || "sem"), String(p.desc_store_payment_type || ""), r2(+p.payment_amount || 0)]),
+      }));
+      return resp({ ok: true, dia: de, loja: lj, pedidos: L });
+    }
     if (acao === "diagnostico") {
       const chaves = (o: any) => o && typeof o === "object" ? Object.keys(o) : [];
       const cont = (arr: string[]) => arr.reduce((m: Record<string, number>, k) => (m[k] = (m[k] || 0) + 1, m), {});

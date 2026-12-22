@@ -36,13 +36,19 @@ async function unzip(buf) {
   return { nomes: Object.keys(arq), ler };
 }
 const colIdx = ref => { let n = 0; for (const c of ref.replace(/\d+/g, "")) n = n * 26 + (c.charCodeAt(0) - 64); return n - 1; };
-async function lerXlsx(buf) {
+async function lerXlsx(buf, todas) {
   const z = await unzip(buf), xml = s => new DOMParser().parseFromString(s, "application/xml");
   const ss = [];
   const tss = await z.ler("xl/sharedStrings.xml");
   if (tss) for (const si of xml(tss).getElementsByTagName("si")) ss.push([...si.getElementsByTagName("t")].map(t => t.textContent).join(""));
   const nome = z.nomes.find(n => n === "xl/worksheets/sheet1.xml") || z.nomes.find(n => /^xl\/worksheets\/[^/]+\.xml$/.test(n));
   if (!nome) throw new Error("planilha vazia");
+  if (todas) { // todas as abas, cada uma com as suas linhas
+    const abas = z.nomes.filter(n => /^xl\/worksheets\/sheet\d+\.xml$/.test(n)).sort((a, b) => +a.match(/(\d+)\.xml$/)[1] - +b.match(/(\d+)\.xml$/)[1]);
+    const out = []; for (const n of abas) out.push(await lerAba(n)); return out;
+  }
+  return lerAba(nome);
+  async function lerAba(nome) {
   const linhas = [];
   for (const row of xml(await z.ler(nome)).getElementsByTagName("row")) {
     const l = [];
@@ -56,6 +62,7 @@ async function lerXlsx(buf) {
     linhas.push(l);
   }
   return linhas;
+  }
 }
 function lerCsv(txt) {
   const sep = (txt.split("\n")[0].match(/;/g) || []).length > (txt.split("\n")[0].match(/,/g) || []).length ? ";" : ",";

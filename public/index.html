@@ -215,6 +215,9 @@ body.no-entradas .fcEsp{display:none}
 body.ro-caixa #fcEnviar,body.ro-caixa #fcReabrir,body.ro-caixa #fcAprovar{display:none}
 body:not(.admin) #fcAprovar,body:not(.admin) #fcReabrir,body:not(.admin) #fcFechar{display:none!important}
 #fcPrint{display:none}
+.pedDlg{max-width:980px;width:96vw;padding:0}.pedDlg .ph{position:sticky;top:0;background:var(--card,#fff);z-index:2}.pedDlg .pb{padding:12px 16px 18px}
+.pedRes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:8px;margin-bottom:12px}.pedRes div{border:1px solid var(--line,#e5e7eb);border-radius:10px;padding:8px 10px;font-size:13px}.pedRes b{display:block;font-size:17px}
+.pedDlg h3{font-size:15px;margin:16px 0 6px}.pedDlg .tb td{vertical-align:top}.pedOk{color:#15803d}.pedX{color:#b91c1c}.pedW{color:#b45309}
 .fcRelBar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:0 16px 10px}.fcRelBar label{display:inline-flex;align-items:center;gap:6px;font-size:13px}.fcRelBar input{min-height:34px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--card)}
 @page rel{size:A4 landscape;margin:10mm}
 @media print{#fcPrint.rel{page:rel;font-size:10.5px!important}#fcPrint.rel table{margin:8px 0}#fcPrint.rel th,#fcPrint.rel td{padding:4px 3px}#fcPrint.rel h2{font-size:14px;margin:14px 0 0}}
@@ -373,7 +376,7 @@ details summary{cursor:pointer;padding:10px 16px;font-size:13px;color:var(--mut)
       <div class="fcGrid" id="fcGrid"></div>
     </div>
     <div id="fcCardHome"><div class="card" id="fcCard">
-      <div class="ph"><h2 id="fcTit">Fechamento de Frente de Caixa</h2><span class="small mut" id="fcSub"></span><button type="button" class="btn sm" id="fcImpCx" title="Importar as planilhas do iFood deste dia só para esta loja">📥 Importar planilhas do dia</button><button type="button" class="btn sm fcX" id="fcFecharDlg" aria-label="Fechar">✕</button></div>
+      <div class="ph"><h2 id="fcTit">Fechamento de Frente de Caixa</h2><span class="small mut" id="fcSub"></span><button type="button" class="btn sm" id="fcPedBtn" title="Cruza cada pedido da Saipos com a planilha do iFood e com a maquininha">🔎 Pedido a pedido</button><button type="button" class="btn sm" id="fcImpCx" title="Importar as planilhas do iFood deste dia só para esta loja">📥 Importar planilhas do dia</button><button type="button" class="btn sm fcX" id="fcFecharDlg" aria-label="Fechar">✕</button></div>
       <div class="pb">
         <p class="small mut" id="fcAviso" style="margin-top:0"></p>
         <div class="scroll"><table class="tb" id="tFc"><thead><tr><th>Forma pgto.</th><th class="num fcEsp">Esperado</th><th class="num">Em caixa</th><th class="num fcEsp">Saldo</th></tr></thead><tbody></tbody></table></div>
@@ -769,6 +772,7 @@ fieldset{border:1px solid var(--line);border-radius:10px;padding:12px;margin:0;d
 </form>
 </dialog>
 
+<dialog id="dlgPed" class="pedDlg" aria-labelledby="pedTit"><div class="ph"><h2 id="pedTit">Pedido a pedido</h2><button type="button" class="btn sm" id="pedFechar" aria-label="Fechar">✕</button></div><div id="pedBox" class="pb"></div></dialog>
 <dialog id="dlgDesc">
 <form id="frmDesc" novalidate>
   <h3>Descontos do iFood neste repasse</h3>
@@ -1287,6 +1291,61 @@ document.getElementById("fcAnxArq")?.addEventListener("change",async e=>{const f
  try{toast("Enviando "+fs.length+" arquivo(s)…",true);const ax=[...(old.anexos||[])];for(const f of fs){const r=await assets.upload(f);ax.push({id:r.id,nome:f.name,por:quem0(),quando:new Date().toLocaleString("pt-BR")})}
   await db.doc("fechamentos/"+id).set({...old,data:fcDia,loja:fcLoja,lojaNome:old.lojaNome||(lojasVendas().find(y=>y[0]===fcLoja)||[,""])[1],status:old.status||"rascunho",anexos:ax});toast(fs.length+" anexo(s) no caixa.")}
  catch(er){toast("Não foi possível anexar: "+(er.message||er),true)}});
+
+// ===== conferência pedido a pedido: Saipos × planilha do iFood × maquininha =====
+const PED_N={din:"Dinheiro",cred:"Crédito",deb:"Débito",pix:"Pix",vale:"Vale",onl:"Pago Online",vpar:"Cupom iFood",sem:"Não cadastrado"};
+const pedHora=q=>{const s=String(q||"");if(/[zZ]|[+-]\d{2}:?\d{2}$/.test(s)){const d=new Date(s);if(!isNaN(d))return d.toLocaleTimeString("pt-BR",{timeZone:"America/Recife",hour:"2-digit",minute:"2-digit"})}const m=s.match(/[T ](\d{2}:\d{2})/);return m?m[1]:""};
+const pedMin=h=>{const m=String(h||"").match(/(\d{1,2}):(\d{2})/);if(!m)return null;let x=+m[1]*60+ +m[2];if(x<300)x+=1440;return x};
+const ifFp=t=>{const s=String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();return /pix/.test(s)?"pix":/debito/.test(s)?"deb":/dinheiro/.test(s)?"din":/vale|refeic|alimenta/.test(s)?"vale":/credito/.test(s)?"cred":"sem"};
+async function conferirPedidos(){
+ const f=fech[fcId(fcDia)],box=$("#pedBox"),dlg=$("#dlgPed");
+ const lista=f?.ifood?.pedidos?.lista,trans=f?.ifood?.pago?.trans;
+ $("#pedTit").textContent="Pedido a pedido · "+((lojasVendas().find(x=>x[0]===fcLoja)||[,""])[1])+" · "+dBR(fcDia);
+ box.innerHTML=`<div class="vazio">Buscando os pedidos do dia na Saipos…</div>`;dlg.showModal();
+ let S;try{S=(await window.__fn("saipos",{acao:"pedidos",de:fcDia,ate:fcDia,loja:fcLoja})).pedidos||[]}catch(e){box.innerHTML=`<p class="erro">Não foi possível buscar os pedidos na Saipos: ${esc(e.message||e)}</p>`;return}
+ const ativos=S.filter(x=>!x.canc),nb=v=>brl(v),out=[];
+ const avisoImp=!lista&&!trans?`<p class="pedW">Este caixa ainda não tem as planilhas do iFood com os pedidos e as transações (importe de novo pelo <b>📥 Importar planilhas do dia</b> para trazer a lista). Abaixo aparecem só os pedidos da Saipos.</p>`:"";
+ // ---- iFood: planilha × Saipos ----
+ let secIf="";const probIf=[];
+ if(lista){
+  const sIf=ativos.filter(x=>x.canal==="ifood").map(x=>({...x,h:pedHora(x.quando),usado:false}));
+  const dig=v=>String(v||"").replace(/\D/g,"");
+  const acha=o=>{const id=dig(o.id);let s=id?sIf.find(x=>!x.usado&&dig(x.cod)&&(dig(x.cod)===id||dig(x.cod).endsWith(id))):null;
+   if(!s){const alvoV=r2c((o.tot||0)-(o.sv||0)+(o.iif||0)),m=pedMin(o.hora);s=sIf.filter(x=>!x.usado&&Math.abs(x.total-alvoV)<=0.05).sort((a,b)=>Math.abs((pedMin(a.h)??0)-(m??0))-Math.abs((pedMin(b.h)??0)-(m??0)))[0]}
+   if(s)s.usado=true;return s};
+  for(const o of lista.filter(x=>x.ok)){const s=acha(o);const quem=`#${esc(o.id)} · ${esc(o.hora)} · ${esc(o.loja||"")}`;
+   if(!s){probIf.push([quem,"Está no iFood, mas não achei na Saipos",`iFood: ${nb(o.tot)} (${o.pag==="loja"?esc(o.fp):"pago pelo app"})`,"x"]);continue}
+   const fs=s.pags.filter(p=>p[0]!=="vpar").map(p=>p[0]),fSai=[...new Set(fs)];
+   if(o.pag!=="loja"){const naoOnl=s.pags.filter(p=>p[0]!=="onl"&&p[0]!=="vpar");if(naoOnl.length)probIf.push([quem,`Pago pelo app${o.pag==="motoboy"?" (motoboy do iFood)":""}, mas na Saipos está como ${naoOnl.map(p=>PED_N[p[0]]+" "+nb(p[2])).join(" + ")}`,"Na Saipos deveria ser Pago Online: isso infla o esperado dessa forma e baixa o do Pago Online","w"])}
+   else{const fi=ifFp(o.fp);if(!fSai.includes(fi))probIf.push([quem,`Pago na entrega em ${PED_N[fi]||o.fp}, mas na Saipos está como ${fSai.map(k=>PED_N[k]).join(" + ")||"—"}`,esc(o.fp),"w"])}
+   const alvoV=r2c((o.tot||0)-(o.sv||0)+(o.iif||0));if(Math.abs(alvoV-s.total)>0.05)probIf.push([quem,`Valor diferente: Saipos ${nb(s.total)} · iFood ${nb(alvoV)}`,"(iFood: total pago − taxa de serviço + cupom)","w"]);
+  }
+  for(const s of sIf.filter(x=>!x.usado)){const canc=lista.find(o=>!o.ok&&dig(o.id)&&dig(s.cod).endsWith(dig(o.id)));
+   probIf.push([`Saipos nº ${esc(s.n??"")} · ${esc(s.h)}${s.cod?" · #"+esc(s.cod):""}`,canc?"Cancelado no iFood, mas ativo na Saipos":"Está na Saipos como iFood, mas não está na planilha do iFood",`Saipos: ${s.pags.map(p=>PED_N[p[0]]+" "+nb(p[2])).join(" + ")}`,"x"])}
+  secIf=`<h3>iFood: planilha × Saipos</h3><p class="small mut">${lista.filter(x=>x.ok).length} pedido(s) na planilha · ${sIf.length} na Saipos · ${probIf.length?probIf.length+" com diferença":"todos batem ✓"}</p>`+(probIf.length?`<div class="scroll"><table class="tb stack lab"><thead><tr><th>Pedido</th><th>O que aconteceu</th><th>Detalhe</th></tr></thead><tbody>${probIf.map(([a,b,c,k])=>`<tr><td data-label="Pedido">${a}</td><td data-label="O que aconteceu" class="${k==="x"?"pedX":"pedW"}">${b}</td><td data-label="Detalhe" class="small">${c}</td></tr>`).join("")}</tbody></table></div>`:"");
+ }
+ // ---- maquininha × Saipos ----
+ let secMq="";const probMq=[];
+ if(trans){
+  const P=[];ativos.forEach(x=>x.pags.forEach(p=>{if(["cred","deb","pix","vale","din"].includes(p[0])&&p[2]>0)P.push({f:p[0],v:p[2],h:pedHora(x.quando),n:x.n,canal:x.canal,usado:false})}));
+  const T=trans.map(t=>({...t,usado:false,m:pedMin(t.hora)}));
+  const perto=(a,b)=>Math.abs((pedMin(a.h)??0)-(b.m??0));
+  const casar=(cond)=>{for(const t of T.filter(x=>!x.usado)){const c=P.filter(p=>!p.usado&&Math.abs(p.v-t.v)<=0.02&&cond(p,t)).sort((a,b)=>perto(a,t)-perto(b,t))[0];if(c){c.usado=t.usado=true;t.par=c}}};
+  casar((p,t)=>p.f===t.f);casar((p,t)=>p.f!=="din");casar((p,t)=>p.f==="din");
+  for(const t of T.filter(x=>x.par&&x.par.f!==x.f))probMq.push([`${esc(t.hora)} · ${esc(PED_N[t.f])} ${esc(t.band)}`,t.par.f==="din"?`Passou na maquininha, mas na Saipos está como Dinheiro`:`Forma trocada: maquininha ${PED_N[t.f]}, Saipos ${PED_N[t.par.f]}`,`${nb(t.v)} · pedido Saipos nº ${esc(t.par.n??"")} (${esc(t.par.h)})`,t.par.f==="din"?"x":"w"]);
+  for(const t of T.filter(x=>!x.usado))probMq.push([`${esc(t.hora)} · ${esc(PED_N[t.f])} ${esc(t.band)}`,"Passou na maquininha, sem pagamento igual na Saipos",nb(t.v),"x"]);
+  for(const p of P.filter(x=>!x.usado&&x.f!=="din"))probMq.push([`Saipos nº ${esc(p.n??"")} · ${esc(p.h)} · ${esc({salao:"Salão",delivery:"Delivery",ifood:"iFood"}[p.canal]||p.canal)}`,`Saipos diz ${PED_N[p.f]}, mas não passou nesta maquininha`,`${nb(p.v)} · outra maquininha, Pix direto na conta ou pago em dinheiro?`,"x"]);
+  const tT=T.reduce((a,t)=>a+t.v,0),tP=P.filter(p=>p.f!=="din").reduce((a,p)=>a+p.v,0);
+  secMq=`<h3>Maquininha (iFood Pago) × Saipos</h3><p class="small mut">${T.length} transação(ões) · ${nb(tT)} na maquininha · ${nb(tP)} em cartão, Pix e vale na Saipos · ${probMq.length?probMq.length+" com diferença":"todos batem ✓"}</p>`+(probMq.length?`<div class="scroll"><table class="tb stack lab"><thead><tr><th>Transação / pedido</th><th>O que aconteceu</th><th>Detalhe</th></tr></thead><tbody>${probMq.map(([a,b,c,k])=>`<tr><td data-label="Transação">${a}</td><td data-label="O que aconteceu" class="${k==="x"?"pedX":"pedW"}">${b}</td><td data-label="Detalhe" class="small">${c}</td></tr>`).join("")}</tbody></table></div>`:"");
+ }
+ const canc=S.filter(x=>x.canc);
+ const secCanc=canc.length?`<h3>Cancelados na Saipos</h3><p class="small mut">Não entram no esperado. Se algum foi pago e não estornado, aparece como sobra na maquininha.</p><div class="scroll"><table class="tb stack lab"><thead><tr><th>Pedido</th><th>Hora</th><th>Canal</th><th>Pagamento</th><th class="num">Valor</th></tr></thead><tbody>${canc.map(x=>`<tr><td data-label="Pedido">nº ${esc(x.n??"")}${x.cod?" · #"+esc(x.cod):""}</td><td data-label="Hora">${esc(pedHora(x.quando))}</td><td data-label="Canal">${esc(x.parc||x.canal)}</td><td data-label="Pagamento">${esc(x.pags.map(p=>p[1]).join(", "))}</td><td class="num" data-label="Valor">${nb(x.total)}</td></tr>`).join("")}</tbody></table></div>`:"";
+ const nX=probIf.length+probMq.length;
+ box.innerHTML=avisoImp+`<div class="pedRes"><div>Pedidos na Saipos<b>${ativos.length}</b><span class="small mut">${canc.length} cancelado(s)</span></div><div>Diferenças no iFood<b class="${probIf.length?"pedX":"pedOk"}">${lista?probIf.length:"—"}</b></div><div>Diferenças na maquininha<b class="${probMq.length?"pedX":"pedOk"}">${trans?probMq.length:"—"}</b></div></div>`
+  +(lista||trans?(nX?"":`<p class="pedOk"><b>Tudo bate pedido a pedido.</b></p>`):"")+secIf+secMq+secCanc
+  +`<p class="small mut" style="margin-top:12px">Cruzamento: iFood pelo código do pedido (ou valor e horário); maquininha pelo valor exato e horário mais próximo. Dinheiro não tem como cruzar com a maquininha: confira na contagem da gaveta.</p>`;
+}
+document.addEventListener("click",e=>{if(e.target.closest("#fcPedBtn")){if(precisaDb())return;conferirPedidos()}if(e.target.closest("#pedFechar"))$("#dlgPed").close()});
 function fcRelatorio(){
  const de=$("#fcRelDe").value,ate=$("#fcRelAte").value;
  if(!de||!ate||de>ate){toast("Escolha o período (de / até).",true);return}
