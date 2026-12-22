@@ -220,6 +220,7 @@ body:not(.admin) #fcAprovar,body:not(.admin) #fcReabrir,body:not(.admin) #fcFech
 .pedRes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:8px;margin-bottom:12px}.pedRes div{border:1px solid var(--line,#e5e7eb);border-radius:10px;padding:8px 10px;font-size:13px}.pedRes b{display:block;font-size:17px}
 .pedDlg h3{font-size:15px;margin:16px 0 6px}.pedDlg .tb td{vertical-align:top}.pedOk{color:#15803d}.pedX{color:#b91c1c}.pedW{color:#b45309}
 .lojaG{min-height:36px;border:1px solid var(--line,#e5e7eb);border-radius:10px;padding:0 10px;background:var(--card,#fff);font-weight:600;max-width:190px}.lojaG.on{border-color:var(--pri,#1d4ed8);color:var(--pri,#1d4ed8);background:#eef2ff}
+.dangerTxt{color:#b91c1c;border-color:#fecaca}
 .chipRat{font-size:11px;padding:1px 6px;border-radius:6px;background:#fef3c7;color:#92400e;margin-left:4px}
 .fcRelBar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:0 16px 10px}.fcRelBar label{display:inline-flex;align-items:center;gap:6px;font-size:13px}.fcRelBar input{min-height:34px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--card)}
 @page rel{size:A4 landscape;margin:10mm}
@@ -1047,7 +1048,7 @@ table.bl tr.ds{cursor:pointer}table.bl tr.ds td:first-child::before{content:"▸
     <div id="cDocsLista" class="docsLista"></div></div>
   <div class="f"><label for="cObs">Observação</label><textarea id="cObs" rows="2"></textarea></div>
   <p class="erro" id="cErro"></p>
-  <div class="fim"><button type="button" class="btn" id="cancelar">Cancelar</button><button class="btn pri" type="submit" id="salvar">Salvar</button></div>
+  <div class="fim"><button type="button" class="btn dangerTxt" id="cExcluir" hidden style="margin-right:auto">Excluir despesa</button><button type="button" class="btn" id="cancelar">Cancelar</button><button class="btn pri" type="submit" id="salvar">Salvar</button></div>
 </form>
 </dialog>
 
@@ -1519,7 +1520,7 @@ function renderLanc(cs){
 function renderAp(ap){
  ap=ap.slice().sort((a,b)=>(a.venc||"").localeCompare(b.venc||""));
  $("#tAp tbody").innerHTML=ap.map(c=>`<tr><td>${esc(dBR(c.venc))}</td><td><div class="ds">${esc(c.fav||c.desc||"Boleto")}</div><div class="sub">${esc(c.desc&&c.desc!==c.fav?c.desc:"")}</div>${c.estoque||c.estoqueDesfeito?`<div class="chips">${chipEst(c)}</div>`:""}</td><td>${esc(dBR(c.emissao))}</td><td>${chipVenc(c)}</td><td class="num">${brl(c.valor)}${c._rat?`<div class="sub"><span class="chipRat" title="Parte desta loja no rateio de ${brl(c._valorTotal)}">rateio</span></div>`:""}</td>
-  <td><div class="acts">${chipsDocs(c)}${nfSt(c)==="pendente"?`<button class="btn sm" data-nfadd="${esc(c.id)}" title="Anexar a nota fiscal (XML, PDF ou foto)">+ Nota</button>`:""}<button class="btn sm pri" data-pg="${esc(c.id)}">Marcar pago</button><button class="btn sm" data-ed="${esc(c.id)}">Editar</button></div></td></tr>`).join("");
+  <td><div class="acts">${chipsDocs(c)}${nfSt(c)==="pendente"?`<button class="btn sm" data-nfadd="${esc(c.id)}" title="Anexar a nota fiscal (XML, PDF ou foto)">+ Nota</button>`:""}<button class="btn sm pri" data-pg="${esc(c.id)}">Marcar pago</button><button class="btn sm" data-ed="${esc(c.id)}">Editar</button><button class="btn sm" data-del="${esc(c.id)}">Excluir</button></div></td></tr>`).join("");
  $("#apVazio").innerHTML=ap.length?"":`<div class="vazio">Nenhum boleto a pagar. Boletos enviados sem comprovante de pagamento aparecem aqui.</div>`;
  $("#apTot").innerHTML=ap.length?`<span>${ap.length} conta(s)</span><span>${brl(soma(ap))}</span>`:"";
  {const v=ap.filter(c=>dias(c.venc,hoje())<0).length,s7=ap.filter(c=>{const d=dias(c.venc,hoje());return d>=0&&d<=7}).length;
@@ -1751,7 +1752,7 @@ function aplicarMemo(){
 }
 function abrir(id,base){
  if(precisaDb())return;
- editId=id||null;const c=id?comp[id]:(base||{});arqPend=base||null;
+ editId=id||null;const c=id?comp[id]:(base||{});arqPend=base||null;{const x=$("#cExcluir");if(x){x.hidden=!editId;delete x.dataset.c;x.textContent="Excluir despesa"}}
  $("#dlgTit").textContent=id?"Editar despesa":"Lançar despesa manual";
  $("#cForma").value=c.forma||"pix";$("#cSit").value=c.situacao||"pago";
  $("#cData").value=c.data||(id?"":(hoje().slice(0,7)===ym?hoje():ym+"-01"));
@@ -1816,6 +1817,7 @@ $("#frm").addEventListener("submit",async ev=>{
 });
 
 const confirma=(b,fn)=>{if(b.dataset.c){fn();return}b.dataset.c=1;const t=b.textContent;b.textContent="Confirmar?";setTimeout(()=>{if(b.isConnected){delete b.dataset.c;b.textContent=t}},3000)};
+document.getElementById("cExcluir")?.addEventListener("click",e=>{const b=e.currentTarget,id=editId;if(!id||!db)return;confirma(b,async()=>{try{await db.doc("comprovantes/"+id).delete();$("#dlg").close();toast("Despesa excluída.")}catch(x){toast("Erro ao excluir: "+x.message)}})});
 const atualizar=(id,patch)=>{const c=comp[id];if(c&&db)db.doc("comprovantes/"+id).set({...c,...patch}).catch(x=>toast("Erro: "+x.message))};
 document.addEventListener("click",e=>{
  const b=e.target.closest("#tLanc button,#tAp button");if(!b)return;const d=b.dataset;
