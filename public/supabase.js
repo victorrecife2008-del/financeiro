@@ -370,7 +370,7 @@ sb.auth.onAuthStateChange((ev, s) => { if (ev === "SIGNED_OUT") { tela.hidden = 
       if (chaveRetomar) try { localStorage.removeItem(chaveRetomar); } catch { }
       window.__fin && window.__fin.toast(`Saipos: ${ped} pedidos (${brl(tot)}) em ${lanc} lançamento(s)${canc ? `; ${canc} cancelado(s) fora` : ""}.`);
     } catch (e) { window.__fin && window.__fin.toast("Parou de buscar na Saipos: " + (e.message || e) + (chaveRetomar ? ` (${ok} de ${blocos.length} blocos já estão no app; toque de novo para continuar de onde parou)` : ""), true); }
-    finally { try { await trava?.release(); } catch { } rodando = false; botao.disabled = false; btn.disabled = false; if (b3) b3.disabled = false; botao.textContent = txt; }
+    finally { try { await trava?.release(); } catch { } rodando = false; botao.disabled = false; btn.disabled = false; if (b3) b3.disabled = false; if (document.body.contains(botao)) botao.textContent = txt; }
   }
   // atualização automática: ao abrir o app, quem pode editar Vendas traz ontem e hoje da Saipos (no máximo a cada 3 horas por aparelho)
   const auto = async () => {
@@ -385,10 +385,17 @@ sb.auth.onAuthStateChange((ev, s) => { if (ev === "SIGNED_OUT") { tela.hidden = 
   };
   setTimeout(auto, 8000); setInterval(auto, 10 * 60e3); document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(auto, 3000); });
   btn.addEventListener("click", () => { const de = document.getElementById("venDe").value, ate = document.getElementById("venAte").value; if (de && ate) sincronizar(de, ate, btn, null); });
-  b3?.addEventListener("click", () => {
-    const h = new Date(Date.now() - 3 * 3600e3), ate = h.toISOString().slice(0, 10), d = new Date(Date.UTC(h.getUTCFullYear(), h.getUTCMonth() - 2, 1)), de = d.toISOString().slice(0, 10);
-    sincronizar(de, ate, b3, "fin_sync3m_" + de);
-  });
+  // buscar um mês inteiro na Saipos (Vendas › "Buscar mês" e Análise › "Buscar na Saipos")
+  const hojeR = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+  const mesIn = document.getElementById("syncMesIn");
+  if (mesIn) { mesIn.value = hojeR().slice(0, 7); mesIn.max = hojeR().slice(0, 7); }
+  window.__buscarMes = (ym, botao) => {
+    if (!/^\d{4}-\d{2}$/.test(ym || "")) return;
+    const h = hojeR(), de = ym + "-01", fim = new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7), 0)).toISOString().slice(0, 10), ate = fim > h ? h : fim;
+    if (de > h) return;
+    return sincronizar(de, ate, botao || b3, "fin_syncMes_" + ym);
+  };
+  b3?.addEventListener("click", () => window.__buscarMes(mesIn && mesIn.value, b3));
 })();
 
 // ---------- token da Saipos (só administradores; guardado no servidor) ----------

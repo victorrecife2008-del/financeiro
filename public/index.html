@@ -385,16 +385,19 @@ details summary{cursor:pointer;padding:10px 16px;font-size:13px;color:var(--mut)
   </section>
 
   <section class="view" id="v-analise">
+    <div class="vd-top"><label class="small" for="anAno">Ano</label><select id="anAno" style="min-height:36px;border:1px solid var(--line);border-radius:10px;padding:0 8px;background:var(--card)"></select></div>
     <div class="vd-chips" id="anLojas" role="group" aria-label="Loja" style="margin-bottom:8px"></div>
     <p class="small mut" id="anInfo" style="margin:0 0 10px"></p>
-    <div class="an-meses" id="anMeses"></div>
-    <div class="card"><div class="ph"><h2>Por loja</h2><span class="small mut">faturamento de cada mês e variação do último mês completo</span></div><div class="scroll"><table class="tb" id="anLojaT"></table></div></div>
+    <div class="rp-kpis" id="anAnoK"></div>
+    <div class="card"><div class="ph"><h2>Faturamento mês a mês</h2><span class="small mut">toque num mês para comparar · cinza = sem dados no app (toque para buscar na Saipos)</span></div><div class="pb"><div class="an-ano" id="anGraf"></div></div></div>
+    <div class="card"><div class="ph"><h2>Comparar meses</h2>
+      <div class="vd-top" style="margin:0"><input type="month" id="anA" aria-label="Primeiro mês"><span class="small mut">×</span><input type="month" id="anB" aria-label="Segundo mês"></div></div>
+      <div class="pb"><div class="an-cmp" id="anCmp"></div></div></div>
+    <div class="card"><div class="ph"><h2>Lojas mês a mês</h2></div><div class="scroll"><table class="tb an-tab" id="anLojaT"></table></div></div>
     <div class="vd-duo">
-      <div class="card"><div class="ph"><h2>Canais</h2></div><div class="pb" id="anCanais"></div></div>
-      <div class="card"><div class="ph"><h2>Formas de pagamento</h2></div><div class="pb" id="anFormas"></div></div>
+      <div class="card"><div class="ph"><h2>Canais por mês</h2></div><div class="pb" id="anCanais"></div></div>
+      <div class="card"><div class="ph"><h2>Dia da semana</h2><span class="small mut">média por dia no ano</span></div><div class="pb"><div class="an-sem" id="anSem"></div></div></div>
     </div>
-    <div class="card"><div class="ph"><h2>Dia da semana</h2><span class="small mut">média de faturamento por dia, nos 3 meses</span></div><div class="pb"><div class="an-sem" id="anSem"></div></div></div>
-    <div class="card" id="anIfBox"><div class="ph"><h2>iFood</h2></div><div class="pb" id="anIf"></div></div>
   </section>
   <section class="view" id="v-dre">
     <div class="vd-top">
@@ -428,7 +431,7 @@ details summary{cursor:pointer;padding:10px 16px;font-size:13px;color:var(--mut)
         <button type="button" data-p="hoje">Hoje</button><button type="button" data-p="ontem">Ontem</button><button type="button" data-p="7">7 dias</button><button type="button" data-p="mes">Este mês</button><button type="button" data-p="mesant">Mês passado</button>
       </div>
       <span class="venPer"><label for="venDe">De</label><input type="date" id="venDe"><label for="venAte">até</label><input type="date" id="venAte"></span>
-      <div class="acts" style="margin-left:auto"><button type="button" class="btn sm pri" id="syncBtn" title="Busca as vendas do período direto na Saipos">Atualizar da Saipos</button><button type="button" class="btn sm" id="sync3m" title="Busca os últimos 3 meses na Saipos (pode levar alguns minutos; se fechar, continua de onde parou)">Buscar 3 meses</button><label class="btn sm" id="impBtn" for="impArq" title="Planilha (.xlsx/.csv) ou PDF do relatório Vendas por período">Importar da Saipos</label><input type="file" id="impArq" accept=".xlsx,.csv,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden></div>
+      <div class="acts" style="margin-left:auto"><button type="button" class="btn sm pri" id="syncBtn" title="Busca as vendas do período direto na Saipos">Atualizar da Saipos</button><span class="syncMes"><input type="month" id="syncMesIn" aria-label="Mês para buscar na Saipos"><button type="button" class="btn sm" id="sync3m" title="Busca o mês escolhido na Saipos (se fechar, continua de onde parou)">Buscar mês</button></span><label class="btn sm" id="impBtn" for="impArq" title="Planilha (.xlsx/.csv) ou PDF do relatório Vendas por período">Importar da Saipos</label><input type="file" id="impArq" accept=".xlsx,.csv,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden></div>
     </div>
     <select id="venLoja" hidden aria-label="Loja"></select>
     <div class="vd-chips vd-lojas" id="vdLojasChips" role="group" aria-label="Loja"></div>
@@ -921,6 +924,20 @@ body{-webkit-tap-highlight-color:transparent}
 .an-sem i{display:block;width:100%;max-width:56px;border-radius:6px 6px 2px 2px;background:var(--blue)}
 .an-sem small{font-size:11px;color:var(--mut);text-align:center}.an-sem b{font-size:11.5px}
 #anLojaT td,#anLojaT th{white-space:nowrap}
+
+.syncMes{display:inline-flex;gap:4px;align-items:center}.syncMes input{min-height:32px;border:1px solid var(--line);border-radius:8px;padding:0 6px;background:var(--card);font:inherit;font-size:13px}
+.an-m .busca{justify-self:start}
+
+.an-ano{display:flex;align-items:flex-end;gap:6px;height:200px;overflow-x:auto}
+.an-col{flex:1 0 34px;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;border:0;background:none;padding:0;cursor:pointer;font:inherit}
+.an-col i{display:block;width:100%;max-width:54px;border-radius:6px 6px 2px 2px;background:var(--blue);min-height:3px}
+.an-col.vazio i{background:var(--line);height:12px!important}.an-col.sel i{background:var(--ok)}.an-col.selA i{background:#7c5cff}
+.an-col small{font-size:11px;color:var(--mut)}.an-col b{font-size:11px;white-space:nowrap}
+.an-cmp{display:grid;gap:8px}
+.an-cmp table{width:100%;border-collapse:collapse;font-size:14px}.an-cmp td,.an-cmp th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}.an-cmp td:first-child,.an-cmp th:first-child{text-align:left}
+.an-cmp th{font-size:12px;color:var(--mut);font-weight:600}
+#anA,#anB{min-height:34px;border:1px solid var(--line);border-radius:8px;padding:0 6px;background:var(--card);font:inherit;font-size:13px}
+.an-tab td,.an-tab th{white-space:nowrap;font-size:13px}
 </style>
 
 <dialog id="dlg">
@@ -1857,45 +1874,67 @@ document.addEventListener("click",ev=>{const t=ev.target.closest("#v-dre [data-d
  renderDre()});
 document.getElementById("dreAdm")?.addEventListener("change",()=>renderDre());
 
-// ===== Análise de vendas: últimos 3 meses =====
-let anLoja="";
+// ===== Análise de vendas: o ano mês a mês + comparação entre dois meses =====
+let anLoja="",anAno="",anA="",anB="";
+const AN_M=["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
+function anEst(V,m,H){const a=V.filter(e=>e.data.slice(0,7)===m),t=sum(a,valE),p=sum(a,e=>e.pedidos),dd=new Set(a.map(e=>e.data)).size,nd=new Date(+m.slice(0,4),+m.slice(5,7),0).getDate(),atual=m===H.slice(0,7),dPass=atual?+H.slice(8):m>H.slice(0,7)?0:nd;
+ return {m,t,p,dd,nd,dPass,atual,tk:p?t/p:0,md:dd?t/dd:0,proj:atual&&dd?t/dPass*nd:t,canal:Object.fromEntries(VD_C.map(([k])=>[k,sum(a.filter(e=>(e.canal||"salao")===k),valE)])),forma:Object.fromEntries(VD_F.map(([k])=>[k,sum(a,e=>vdF(e,k))]))}}
 function renderAnalise(){
- if(!$("#anMeses"))return;
- const H=hoje(),mAt=H.slice(0,7),ms=[dreMesAnt(mAt,2),dreMesAnt(mAt,1),mAt];
+ if(!$("#anGraf"))return;
+ const H=hoje(),Y=H.slice(0,4),todas=entTodas().filter(e=>e.tipo==="venda"&&e.data);
+ const anos=[...new Set([Y,String(+Y-1),...todas.map(e=>e.data.slice(0,4))])].sort().reverse();
+ if(!anAno)anAno=Y;$("#anAno").innerHTML=anos.map(a=>`<option${a===anAno?" selected":""}>${a}</option>`).join("");
  const lj=lojasVendas();if(anLoja&&!lj.some(x=>x[0]===anLoja))anLoja="";
  $("#anLojas").hidden=lj.length<2;
  $("#anLojas").innerHTML=[["","Todas as lojas"],...lj].map(([id,n])=>`<button type="button" data-anl="${esc(id)}" class="${id===anLoja?"on":""}">${esc(n)}</button>`).join("");
- const V=entTodas().filter(e=>e.tipo==="venda"&&e.data&&e.data.slice(0,7)>=ms[0]&&e.data<=H);
- const VL=V.filter(e=>!anLoja||e.loja===anLoja);
- const diasMes=m=>new Date(+m.slice(0,4),+m.slice(5,7),0).getDate();
- const est=m=>{const a=VL.filter(e=>e.data.slice(0,7)===m),t=sum(a,valE),p=sum(a,e=>e.pedidos),dd=new Set(a.map(e=>e.data)).size,atual=m===mAt,dPass=atual?+H.slice(8):diasMes(m);
-  return {t,p,dd,tk:p?t/p:0,md:dd?t/dd:0,proj:atual&&dd?t/dPass*diasMes(m):t,atual,dPass,canal:Object.fromEntries(VD_C.map(([k])=>[k,sum(a.filter(e=>(e.canal||"salao")===k),valE)])),forma:Object.fromEntries(VD_F.map(([k])=>[k,sum(a,e=>vdF(e,k))]))}};
- const E=ms.map(est);
- const semDados=!E.some(x=>x.t);
- $("#anInfo").innerHTML=semDados?`Ainda não há vendas da Saipos nos últimos 3 meses no app. Em <a href="#entradas">Vendas</a>, toque em <b>Buscar 3 meses</b>.`:`Dados da Saipos de ${dBR(ms[0]+"-01")} até hoje. ${E.map((x,i)=>x.dd&&x.dd<(x.atual?x.dPass:diasMes(ms[i]))-1?`${nomeMes(ms[i])}: ${x.dd} dia(s) com venda no app.`:"").filter(Boolean).join(" ")}`;
- const vr=(a,b)=>b?`<span class="an-var ${a>=b?"up":"dn"}">${a>=b?"▲":"▼"} ${Math.abs((a-b)/b*100).toFixed(1).replace(".",",")}%</span>`:"";
- $("#anMeses").innerHTML=E.map((x,i)=>`<div class="card an-m"><h3>${esc(nomeMes(ms[i]))}${x.atual?` · até dia ${x.dPass}`:""}</h3><b class="t">${brl(x.t)}</b>
-  ${x.atual&&x.t?`<span class="proj">projeção do mês: <b>${brl(x.proj)}</b> ${vr(x.proj,E[i-1]?.t)}</span>`:i?`<span>${vr(x.t,E[i-1].t)} <span class="small mut">vs mês anterior</span></span>`:`<span class="small mut">&nbsp;</span>`}
-  <div class="an-g"><span>Pedidos</span><b>${x.p?x.p.toLocaleString("pt-BR"):"—"}</b><span>Ticket médio</span><b>${x.tk?brl(x.tk):"—"}</b><span>Média por dia</span><b>${x.md?brl(x.md):"—"}</b><span>iFood</span><b>${x.t?(x.canal.ifood/x.t*100).toFixed(0)+"%":"—"}</b></div></div>`).join("");
- // por loja (sempre todas)
- const porL=lj.map(([id,n])=>{const v=ms.map(m=>sum(V.filter(e=>e.loja===id&&e.data.slice(0,7)===m),valE));const p=sum(V.filter(e=>e.loja===id&&e.data.slice(0,7)===ms[1]),e=>e.pedidos);return {id,n,v,p}}).filter(x=>x.v.some(Boolean)).sort((a,b)=>b.v[1]-a.v[1]||b.v[2]-a.v[2]);
- const totM=ms.map(m=>sum(V.filter(e=>e.data.slice(0,7)===m),valE));
- $("#anLojaT").innerHTML=porL.length?`<thead><tr><th>Loja</th>${ms.map((m,i)=>`<th class="num">${esc(nomeMes(m).replace(/ de \d{4}/,""))}${i===2?" (parcial)":""}</th>`).join("")}<th class="num">Variação</th><th class="num">% do grupo</th></tr></thead><tbody>${porL.map(x=>`<tr${x.id===anLoja?' style="background:var(--soft)"':""}><td><b>${esc(x.n)}</b></td>${x.v.map(v=>`<td class="num">${v?brl(v):"—"}</td>`).join("")}<td class="num">${vr(x.v[1],x.v[0])||"—"}</td><td class="num">${totM[1]?(x.v[1]/totM[1]*100).toFixed(1).replace(".",",")+"%":"—"}</td></tr>`).join("")}<tr><td><b>Total</b></td>${totM.map(v=>`<td class="num"><b>${brl(v)}</b></td>`).join("")}<td class="num">${vr(totM[1],totM[0])}</td><td></td></tr></tbody>`:`<tbody><tr><td class="vazio">Sem vendas no período.</td></tr></tbody>`;
- // canais e formas por mês
- const barras=(lista,get)=>E.map((x,i)=>{const T=lista.reduce((a,[k])=>a+get(x,k),0)||1;return `<div style="margin-bottom:10px"><div class="small"><b>${esc(nomeMes(ms[i]).replace(/ de \d{4}/,""))}</b></div><div class="an-bar">${lista.map(([k,,c])=>{const v=get(x,k);return v?`<i title="${esc(k)}" style="flex:${v};background:${c}"></i>`:""}).join("")}</div><div class="small mut">${lista.filter(([k])=>get(x,k)).map(([k,n])=>`${n} ${(get(x,k)/T*100).toFixed(0)}%`).join(" · ")}</div></div>`}).join("");
- $("#anCanais").innerHTML=semDados?'<div class="vazio">Sem vendas.</div>':barras(VD_C,(x,k)=>x.canal[k]);
- $("#anFormas").innerHTML=semDados?'<div class="vazio">Sem vendas.</div>':barras(VD_F,(x,k)=>x.forma[k]);
- // dia da semana
- const SEM=["dom","seg","ter","qua","qui","sex","sáb"],porD={};VL.forEach(e=>{porD[e.data]=(porD[e.data]||0)+valE(e)});
- const ws=SEM.map((n,i)=>{const ds=Object.entries(porD).filter(([d])=>new Date(d+"T12:00:00").getDay()===i);return [n,ds.length?ds.reduce((a,[,v])=>a+v,0)/ds.length:0]}),mx=Math.max(1,...ws.map(x=>x[1]));
- $("#anSem").innerHTML=ws.map(([n,v])=>`<div><b>${v?vdK(v):""}</b><i style="height:${v/mx*100}%${v===mx?";background:var(--ok)":""}"></i><small>${n}</small></div>`).join("");
- // iFood
- const R=entTodas().filter(e=>e.tipo==="ifood"&&e.ini&&e.ini.slice(0,7)>=ms[0]&&(!anLoja||e.loja===anLoja));
- const ifT=sum(E,x=>x.canal.ifood),com=sum(R,e=>(+e.comissao||0)+(+e.taxas||0)+rpDesc(e));
- $("#anIfBox").hidden=!ifT;
- $("#anIf").innerHTML=`<div class="an-if"><span>Vendido no iFood (3 meses)</span><b>${brl(ifT)}</b><span>Parte do faturamento total</span><b>${(ifT/(sum(E,x=>x.t)||1)*100).toFixed(1).replace(".",",")}%</b>${R.length?`<span>Ficou com o iFood (comissão, taxas e descontos, pelas planilhas importadas)</span><b>${brl(com)}</b>`:`<span class="mut" style="grid-column:1/-1">Importe as planilhas de pedidos do iFood para ver quanto ficou com o iFood.</span>`}</div>`;
+ const VL=todas.filter(e=>(!anLoja||e.loja===anLoja)&&e.data<=H);
+ const meses=AN_M.map((_,i)=>anAno+"-"+String(i+1).padStart(2,"0")),E=meses.map(m=>anEst(VL,m,H));
+ const comDados=E.filter(x=>x.t);
+ if(!anB){const ult=[...comDados].pop();anB=ult?ult.m:H.slice(0,7)}if(!anA)anA=dreMesAnt(anB,1);
+ $("#anA").value=anA;$("#anB").value=anB;$("#anA").max=$("#anB").max=H.slice(0,7);
+ // resumo do ano
+ const tAno=sum(E,x=>x.t),pAno=sum(E,x=>x.p),dAno=sum(E,x=>x.dd),Eant=meses.map(m=>anEst(VL,String(+anAno-1)+m.slice(4),H)),tAntMesmo=sum(Eant.filter((x,i)=>E[i].t),x=>x.t);
+ $("#anInfo").innerHTML=comDados.length?"":`Ainda não há vendas de ${anAno} no app. Toque num mês do gráfico para buscar na Saipos.`;
+ const melhor=[...comDados].sort((a,b)=>b.t-a.t)[0];
+ $("#anAnoK").innerHTML=[["dest",`Faturamento ${anAno}`,brl(tAno),tAntMesmo?`${tAno>=tAntMesmo?"▲":"▼"} ${Math.abs((tAno-tAntMesmo)/tAntMesmo*100).toFixed(1).replace(".",",")}% vs os mesmos meses de ${+anAno-1}`:`${comDados.length} mês(es) com dados`],
+  ["","Média por mês",comDados.length?brl(tAno/comDados.length):"—",`${pAno?pAno.toLocaleString("pt-BR")+" pedidos no ano":""}`],
+  ["","Ticket médio do ano",pAno?brl(tAno/pAno):"—",dAno?`média por dia ${brl(tAno/dAno)}`:""],
+  ["","Melhor mês",melhor?nomeMes(melhor.m).replace(/ de \d{4}/,""):"—",melhor?brl(melhor.t):""]
+ ].map(([c,l,v,sub])=>`<div class="card rp-k ${c}"><span>${l}</span><b>${v}</b><small>${sub}</small></div>`).join("");
+ // gráfico do ano
+ const mx=Math.max(1,...E.map(x=>Math.max(x.t,x.atual?x.proj:0)));
+ $("#anGraf").innerHTML=E.map((x,i)=>{const fut=x.m>H.slice(0,7),vaz=!x.t&&!fut;const tip=fut?"":x.t?`${nomeMes(x.m)}: ${brl(x.t)}${x.atual?` (projeção ${brl(x.proj)})`:""}${x.dd<x.dPass-1?` · ${x.dd} de ${x.dPass} dias no app`:""}`:`${nomeMes(x.m)}: sem dados no app. Toque para buscar na Saipos.`;
+  return `<button type="button" class="an-col${vaz?" vazio":""}${x.m===anB?" sel":x.m===anA?" selA":""}" ${fut?"disabled":vaz?`data-anbusca="${x.m}"`:`data-anm="${x.m}"`} title="${esc(tip)}" aria-label="${esc(tip)}"><b>${x.t?vdK(x.t):""}</b><i style="height:${x.t?Math.max(3,x.t/mx*100):0}%${x.dd&&x.dd<x.dPass-1?";opacity:.6":""}"></i><small>${AN_M[i]}</small></button>`}).join("");
+ // comparação A × B
+ const VA=anEst(VL,anA,H),VB=anEst(VL,anB,H);
+ const vr=(a,b)=>b?`<span class="an-var ${a>=b?"up":"dn"}">${a>=b?"▲":"▼"} ${Math.abs((a-b)/b*100).toFixed(1).replace(".",",")}%</span>`:"—";
+ const linha=(r,a,b,f)=>`<tr><td>${r}</td><td>${a?f(a):"—"}</td><td>${b?f(b):"—"}</td><td>${a&&b?vr(b,a):"—"}</td></tr>`;
+ const nm=x=>esc(nomeMes(x.m).replace(/ de (\d{4})/," $1"))+(x.atual?" (até dia "+x.dPass+")":"");
+ const porLoja=lj.map(([id,n])=>{const a=sum(todas.filter(e=>e.loja===id&&e.data.slice(0,7)===anA),valE),b=sum(todas.filter(e=>e.loja===id&&e.data.slice(0,7)===anB),valE);return [n,a,b]}).filter(x=>x[1]||x[2]);
+ $("#anCmp").innerHTML=`<table><thead><tr><th></th><th>${nm(VA)}</th><th>${nm(VB)}</th><th>Variação</th></tr></thead><tbody>
+  ${linha("<b>Faturamento</b>",VA.t,VB.t,brl)}${VB.atual&&VB.t?linha("Projeção do mês",VA.t,VB.proj,brl):""}${linha("Pedidos",VA.p,VB.p,v=>v.toLocaleString("pt-BR"))}${linha("Ticket médio",VA.tk,VB.tk,brl)}${linha("Média por dia",VA.md,VB.md,brl)}
+  ${VD_C.map(([k,n])=>linha(n,VA.canal[k],VB.canal[k],brl)).join("")}
+  ${!anLoja&&porLoja.length?`<tr><td colspan="4" class="small mut" style="text-align:left;padding-top:14px">Por loja</td></tr>`+porLoja.map(([n,a,b])=>linha(esc(n),a,b,brl)).join(""):""}
+ </tbody></table>${!VA.t||!VB.t?`<p class="small mut">${[VA,VB].filter(x=>!x.t&&x.m<=H.slice(0,7)).map(x=>`${nomeMes(x.m)} está sem dados no app. <button type="button" class="btn sm" data-anbusca="${x.m}">Buscar na Saipos</button>`).join(" ")}</p>`:""}`;
+ // lojas × meses
+ const mesesCom=E.filter(x=>x.m<=H.slice(0,7)).map(x=>x.m);
+ const rowL=lj.map(([id,n])=>[n,mesesCom.map(m=>sum(todas.filter(e=>e.loja===id&&e.data.slice(0,7)===m),valE))]).filter(r=>r[1].some(Boolean));
+ const totM=mesesCom.map(m=>sum(todas.filter(e=>e.data.slice(0,7)===m),valE));
+ $("#anLojaT").innerHTML=rowL.length?`<thead><tr><th>Loja</th>${mesesCom.map(m=>`<th class="num">${AN_M[+m.slice(5)-1]}</th>`).join("")}<th class="num">Total</th></tr></thead><tbody>${rowL.map(([n,v])=>`<tr><td><b>${esc(n)}</b></td>${v.map(x=>`<td class="num">${x?vdK(x):"—"}</td>`).join("")}<td class="num"><b>${brl(v.reduce((a,b)=>a+b,0))}</b></td></tr>`).join("")}<tr><td><b>Total</b></td>${totM.map(x=>`<td class="num"><b>${x?vdK(x):"—"}</b></td>`).join("")}<td class="num"><b>${brl(totM.reduce((a,b)=>a+b,0))}</b></td></tr></tbody>`:`<tbody><tr><td class="vazio">Sem vendas no ano.</td></tr></tbody>`;
+ // canais por mês
+ $("#anCanais").innerHTML=comDados.length?comDados.map(x=>{const T=x.t||1;return `<div style="margin-bottom:8px"><div class="small"><b>${AN_M[+x.m.slice(5)-1]}</b> <span class="mut">${VD_C.filter(([k])=>x.canal[k]).map(([k,n])=>`${n} ${(x.canal[k]/T*100).toFixed(0)}%`).join(" · ")}</span></div><div class="an-bar">${VD_C.map(([k,,c])=>x.canal[k]?`<i style="flex:${x.canal[k]};background:${c}"></i>`:"").join("")}</div></div>`}).join(""):'<div class="vazio">Sem vendas.</div>';
+ // dia da semana (ano)
+ const SEM=["dom","seg","ter","qua","qui","sex","sáb"],porD={};VL.filter(e=>e.data.slice(0,4)===anAno).forEach(e=>{porD[e.data]=(porD[e.data]||0)+valE(e)});
+ const ws=SEM.map((n,i)=>{const ds=Object.entries(porD).filter(([d])=>new Date(d+"T12:00:00").getDay()===i);return [n,ds.length?ds.reduce((a,[,v])=>a+v,0)/ds.length:0]}),mxs=Math.max(1,...ws.map(x=>x[1]));
+ $("#anSem").innerHTML=ws.map(([n,v])=>`<div><b>${v?vdK(v):""}</b><i style="height:${v/mxs*100}%${v===mxs?";background:var(--ok)":""}"></i><small>${n}</small></div>`).join("");
 }
-document.addEventListener("click",ev=>{const t=ev.target.closest("#v-analise [data-anl]");if(!t)return;anLoja=t.dataset.anl;renderAnalise()});
+document.addEventListener("click",ev=>{
+ const b=ev.target.closest("#v-analise [data-anbusca]");if(b){const m=b.dataset.anbusca;if(confirm(`Buscar as vendas de ${nomeMes(m)} na Saipos? Pode levar alguns minutos.`)&&window.__buscarMes)window.__buscarMes(m,b.tagName==="BUTTON"&&b.classList.contains("btn")?b:null);return}
+ const c=ev.target.closest("#v-analise [data-anm]");if(c){const m=c.dataset.anm;if(m!==anB){anA=anB;anB=m}if(anA>anB)[anA,anB]=[anB,anA];renderAnalise();$("#anCmp").scrollIntoView({behavior:"smooth",block:"nearest"});return}
+ const t=ev.target.closest("#v-analise [data-anl]");if(!t)return;anLoja=t.dataset.anl;renderAnalise()});
+document.getElementById("anAno")?.addEventListener("change",e=>{anAno=e.target.value;anA=anB="";renderAnalise()});
+document.getElementById("anA")?.addEventListener("change",e=>{if(e.target.value)anA=e.target.value;renderAnalise()});
+document.getElementById("anB")?.addEventListener("change",e=>{if(e.target.value)anB=e.target.value;renderAnalise()});
 function renderEntradas(){
  const fimMes=ym+"-"+String(new Date(+ym.slice(0,4),+ym.slice(5,7),0).getDate()).padStart(2,"0");
  if(venYm!==ym){venYm=ym;venDe=ym+"-01";venAte=fimMes;venDia=""}
