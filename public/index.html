@@ -1118,7 +1118,8 @@ function guardarAnterior(old,doc,campo){const id=old[campo];if(!id||doc[campo]==
 const chipsDocs=c=>docsDe(c).map(d=>`<a class="btn sm" href="${url(d.id)}"${d.pag?` data-pag="${+d.pag}"`:""} target="_blank" rel="noopener" title="${esc(d.nome)}">${esc(d.tipo)}${d.pag?" (pág. "+(+d.pag)+")":""}</a>`).join("");
 const url=id=>!id?"":/^https:\/\//.test(id)?id:/^sb:/.test(id)?"#arq:"+encodeURIComponent(id.slice(3)):"/_blob/"+encodeURIComponent(id);
 const novoId=()=>crypto.randomUUID?crypto.randomUUID():Date.now()+"_"+Math.random().toString(36).slice(2);
-const dataRef=c=>c.data||(c.situacao==="apagar"?c.venc:"")||c.emissao||"";
+const dataCriado=t=>{const m=String(t||"").match(/(\d{2})\/(\d{2})\/(\d{4})/);return m?`${m[3]}-${m[2]}-${m[1]}`:""};
+const dataRef=c=>c.data||(c.situacao==="apagar"?c.venc:"")||c.emissao||(c.lerManual||c.auto?dataCriado(c.criado):"")||"";
 const dias=(a,b)=>Math.round((new Date(a+"T12:00")-new Date(b+"T12:00"))/864e5);
 
 let ym; try{ym=localStorage.getItem("fin_mes")}catch(e){}
@@ -1676,7 +1677,7 @@ async function processar(files){
 document.addEventListener("click",e=>{if(e.target.closest("[data-lote-rev]")){setTimeout(()=>{const f=$("#fPend");if(f){f.value="rev";f.dispatchEvent(new Event("change"))}},50)}});
 const autoIn=$("#auto"),drop=$("#drop");
 document.getElementById("scanBtn")?.addEventListener("click",async()=>{if(precisaDb())return;if(!window.__escanear){toast("O scanner ainda está carregando. Tente de novo.",true);return}
- const f=await window.__escanear("Escanear boleto, nota ou comprovante");if(f)processar([f])});
+ const fs=await window.__escanear("Escanear boleto, nota ou comprovante");if(fs&&fs.length){processar(fs);if(view!=="lancamentos")location.hash="#lancamentos"}});
 autoIn.addEventListener("change",()=>{const fs=[...autoIn.files];autoIn.value="";if(fs.length)processar(fs)});
 drop.addEventListener("dragover",e=>{e.preventDefault();drop.classList.add("on")});
 drop.addEventListener("dragleave",()=>drop.classList.remove("on"));

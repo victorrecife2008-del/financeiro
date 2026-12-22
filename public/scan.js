@@ -202,8 +202,8 @@ function escanear(titulo) {
       else if (a === "fim") {
         b.disabled = true; b.textContent = "Preparando…";
         const nome = "escaneado-" + new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
-        if (pags.length === 1) pags[0].toBlob((bl) => sair(new File([bl], nome + ".jpg", { type: "image/jpeg" })), "image/jpeg", 0.85);
-        else { const bl = Scan.pdf(pags); sair(new File([bl], nome + ".pdf", { type: "application/pdf" })); }
+        // cada página vira uma foto (boleto numa, nota na outra): o app lê uma a uma e liga a nota ao boleto
+        Promise.all(pags.map((c, i) => new Promise((ok) => c.toBlob((bl) => ok(new File([bl], nome + (pags.length > 1 ? "-pag" + (i + 1) : "") + ".jpg", { type: "image/jpeg" })), "image/jpeg", 0.88)))).then(sair);
       }
     };
     tela(); pedirFoto();
