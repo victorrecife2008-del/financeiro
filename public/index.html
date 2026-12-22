@@ -1323,12 +1323,15 @@ async function conferirPedidos(){
  if(lista){
   const sIf=ativos.filter(x=>x.canal==="ifood").map(x=>({...x,h:pedHora(x.quando),usado:false}));
   const dig=v=>String(v||"").replace(/\D/g,"");
-  const acha=o=>{const id=dig(o.id);let s=id?sIf.find(x=>!x.usado&&dig(x.cod)&&(dig(x.cod)===id||dig(x.cod).endsWith(id))):null;
-   if(!s&&o.uid)s=sIf.find(x=>!x.usado&&String(x.cod).toLowerCase()===String(o.uid).toLowerCase());
-   if(!s){const alvoV=r2c((o.tot||0)+(o.iif||0)),m=pedMin(o.hora);const perto=x=>Math.abs((pedMin(x.h)??0)-(m??0));
-    s=sIf.filter(x=>!x.usado&&Math.abs(x.total-alvoV)<=0.05&&perto(x)<=90).sort((a,b)=>perto(a)-perto(b))[0]
-     ||sIf.filter(x=>!x.usado&&perto(x)<=1).sort((a,b)=>Math.abs(a.total-alvoV)-Math.abs(b.total-alvoV))[0]}
-   if(s)s.usado=true;return s};
+  // casamento em etapas, para dois pedidos parecidos não trocarem de par: ID completo → mesmo valor e mesmo minuto → mesmo valor perto → mesmo minuto
+  const par=new Map(),Lok=lista.filter(x=>x.ok),alvo=o=>r2c((o.tot||0)+(o.iif||0)),dt=(o,x)=>Math.abs((pedMin(x.h)??0)-(pedMin(o.hora)??0));
+  const etapa=(cond,ord)=>{for(const o of Lok){if(par.has(o))continue;const c=sIf.filter(x=>!x.usado&&cond(o,x)).sort((a,b)=>ord(o,a)-ord(o,b))[0];if(c){c.usado=true;par.set(o,c)}}};
+  etapa((o,x)=>o.uid&&String(x.cod).toLowerCase()===String(o.uid).toLowerCase(),()=>0);
+  etapa((o,x)=>{const id=dig(o.id);return id&&dig(x.cod)&&dig(x.cod).length<=8&&dig(x.cod).endsWith(id)},()=>0);
+  etapa((o,x)=>Math.abs(x.total-alvo(o))<=0.05&&dt(o,x)<=2,dt);
+  etapa((o,x)=>Math.abs(x.total-alvo(o))<=0.05&&dt(o,x)<=90,dt);
+  etapa((o,x)=>dt(o,x)<=1,(o,x)=>Math.abs(x.total-alvo(o)));
+  const acha=o=>par.get(o);
   for(const o of lista.filter(x=>x.ok)){const s=acha(o);const quem=`#${esc(o.id)} · ${esc(o.hora)} · ${esc(o.loja||"")}`;
    if(!s){probIf.push([quem,"Está no iFood, mas não achei na Saipos",`iFood: ${nb(o.tot)} (${o.pag==="loja"?esc(o.fp):"pago pelo app"})`,"x"]);continue}
    const fs=s.pags.filter(p=>p[0]!=="vpar").map(p=>p[0]),fSai=[...new Set(fs)];
