@@ -296,6 +296,8 @@
   }
   function girar(c) { const o = document.createElement("canvas"); o.width = c.height; o.height = c.width; const x = o.getContext("2d"); x.translate(o.width, 0); x.rotate(Math.PI / 2); x.drawImage(c, 0, 0); return o; }
   async function codigos(img) {
+    // foto que passou pelo scanner: o código de barras se lê melhor na foto original (sem o realce)
+    if (img && img._orig) { const r = await codigos(img._orig); if (r.length) return r; }
     const achados = new Set();
     try {
       if ("BarcodeDetector" in window) {
@@ -309,9 +311,53 @@
         const hints = new Map([[Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.ITF, Z.BarcodeFormat.CODE_128, Z.BarcodeFormat.QR_CODE]], [Z.DecodeHintType.TRY_HARDER, true]]);
         const leitor = new Z.MultiFormatReader(); leitor.setHints(hints);
         const tentar = (c) => { try { const r = leitor.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(c)))); return r && r.getText(); } catch (e) { return ""; } };
-        fora: for (const tam of [2000, 1400, 2800]) {
-          let c = await paraCanvas(img, tam);
-          for (let g = 0; g < 2; g++) { const t = tentar(c); if (t) { achados.add(t); break fora; } c = girar(c); }
+        // 1) a imagem inteira; 2) faixas horizontais (o código costuma ser pequeno na foto), ampliadas; nos dois sentidos
+        var recorte = (c, x, y, w, h, alvoW) => { const k = Math.max(1, alvoW / w), o = document.createElement("canvas"); o.width = Math.round(w * k); o.height = Math.round(h * k); const g = o.getContext("2d"); g.imageSmoothingEnabled = true; g.drawImage(c, x, y, w, h, 0, 0, o.width, o.height); return o; };
+        const base = await paraCanvas(img, 2600);
+        // acha as áreas com cara de código de barras (muitas listras verticais) e tenta cada uma recortada bem justa
+        const areas = (c) => {
+          const k = Math.min(1, 900 / Math.max(c.width, c.height)), W = Math.round(c.width * k), H = Math.round(c.height * k);
+          const o = document.createElement("canvas"); o.width = W; o.height = H; const g = o.getContext("2d"); g.drawImage(c, 0, 0, W, H);
+          const px = g.getImageData(0, 0, W, H).data, L = new Float32Array(W * H);
+          for (let i = 0; i < W * H; i++) L[i] = px[i * 4] * 0.3 + px[i * 4 + 1] * 0.59 + px[i * 4 + 2] * 0.11;
+          const D = new Float32Array(W * H);
+          for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x, gx = Math.abs(L[i + 1] - L[i - 1]), gy = Math.abs(L[i + W] - L[i - W]); D[i] = Math.max(0, gx - gy); }
+          // média numa janela larga (integral)
+          const I = new Float64Array((W + 1) * (H + 1));
+          for (let y = 0; y < H; y++) { let r = 0; for (let x = 0; x < W; x++) { r += D[y * W + x]; I[(y + 1) * (W + 1) + x + 1] = I[y * (W + 1) + x + 1] + r; } }
+          const rx = 10, ry = 4, M = new Float32Array(W * H); let mx = 0;
+          for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const x0 = Math.max(0, x - rx), x1 = Math.min(W, x + rx + 1), y0 = Math.max(0, y - ry), y1 = Math.min(H, y + ry + 1);
+            const v = (I[y1 * (W + 1) + x1] - I[y0 * (W + 1) + x1] - I[y1 * (W + 1) + x0] + I[y0 * (W + 1) + x0]) / ((x1 - x0) * (y1 - y0)); M[y * W + x] = v; if (v > mx) mx = v; }
+          const lim = mx * 0.45, vis = new Uint8Array(W * H), caixas = [];
+          for (let i = 0; i < W * H; i++) {
+            if (vis[i] || M[i] < lim) continue;
+            let x0 = W, x1 = 0, y0 = H, y1 = 0, n = 0; const pilha = [i]; vis[i] = 1;
+            while (pilha.length) { const j = pilha.pop(), x = j % W, y = (j - x) / W; n++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+              for (const q of [j - 1, j + 1, j - W, j + W]) if (q >= 0 && q < W * H && !vis[q] && M[q] >= lim && Math.abs((q % W) - x) <= 1) { vis[q] = 1; pilha.push(q); } }
+            const w = x1 - x0 + 1, h = y1 - y0 + 1; if (w >= 40 && w >= h * 1.5 && n > 200) caixas.push({ x: x0 / k, y: y0 / k, w: w / k, h: h / k, n });
+          }
+          return caixas.sort((a, b) => b.n - a.n).slice(0, 5);
+        };
+        const tentarAreas = (c) => {
+          for (const a of areas(c)) for (const m of [0.01, 0.05, 0.12]) {
+            const mx = a.w * m, my = a.h * 0.25, x = Math.max(0, a.x - mx), y = Math.max(0, a.y - my), w = Math.min(c.width - x, a.w + 2 * mx), h = Math.min(c.height - y, a.h + 2 * my);
+            for (const z of [1, 2]) { const t = tentar(recorte(c, x, y, w, h, w * z)); if (t) return t; }
+          }
+          return "";
+        };
+        const giradas = [base, girar(base)];
+        for (const c of giradas) { const t = tentar(await paraCanvas(c, 2000)) || tentarAreas(c); if (t) { achados.add(t); break; } }
+        if (!achados.size) fora: for (let g = 0; g < 2; g++) {
+          const c = giradas[g]; let t = "";
+          for (const fr of [0.1, 0.16]) {
+            const h = Math.max(40, Math.round(c.height * fr)), passo = Math.round(h / 2);
+            for (let y = 0; y + h <= c.height + passo; y += passo) {
+              const yy = Math.min(y, c.height - h);
+              for (const [x0, w0] of [[0, c.width], [0, Math.round(c.width * 0.6)], [Math.round(c.width * 0.4), Math.round(c.width * 0.6)]]) {
+                t = tentar(recorte(c, x0, yy, w0, h, Math.min(4200, w0 * 3))); if (t) { achados.add(t); break fora; }
+              }
+            }
+          }
         }
       } catch (e) { /* sem leitor de código: fica só o OCR */ }
     }

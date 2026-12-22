@@ -154,12 +154,12 @@ function escanear(titulo) {
   return new Promise((fim) => {
     let dlg = document.getElementById("dlgScan");
     if (!dlg) { dlg = document.createElement("dialog"); dlg.id = "dlgScan"; dlg.className = "scanDlg"; document.body.appendChild(dlg); }
-    const pags = []; let foto = null, q = null, modo = "auto", pronto = false;
+    const pags = [], origs = []; let foto = null, q = null, modo = "auto", pronto = false, fotoArq = null;
     const sair = (r) => { if (pronto) return; pronto = true; dlg.close(); fim(r); };
     dlg.onclose = () => { if (!pronto) { pronto = true; fim(null); } };
     const pedirFoto = () => {
       const i = document.createElement("input"); i.type = "file"; i.accept = "image/*"; i.setAttribute("capture", "environment");
-      i.onchange = async () => { const f = i.files && i.files[0]; if (!f) return; try { toast("Procurando as bordas do documento…"); foto = Scan.paraCanvas(await Scan.carregar(f), 4096); q = Scan.cantos(foto); tela(); } catch (e) { toast(e.message || String(e)); } };
+      i.onchange = async () => { const f = i.files && i.files[0]; if (!f) return; fotoArq = f; try { toast("Procurando as bordas do documento…"); foto = Scan.paraCanvas(await Scan.carregar(f), 4096); q = Scan.cantos(foto); tela(); } catch (e) { toast(e.message || String(e)); } };
       i.click();
     };
     const tela = () => {
@@ -198,12 +198,12 @@ function escanear(titulo) {
       else if (a === "modo") { modo = b.dataset.v; dlg.querySelectorAll('[data-sc="modo"]').forEach((x) => x.classList.toggle("on", x === b)); }
       else if (a === "girar") { const o = foto; foto = Scan.girar(o); q = q.map((p) => [o.height - p[1], p[0]]); q = [q[3], q[0], q[1], q[2]]; tela(); }
       else if (a === "denovo") { foto = null; q = null; tela(); pedirFoto(); }
-      else if (a === "ok") { b.disabled = true; b.textContent = "Ajustando…"; setTimeout(() => { try { pags.push(Scan.pagina(Scan.endireitar(foto, q, 3400), modo)); } catch (err) { toast("Não consegui ajustar: " + (err.message || err)); } foto = null; q = null; tela(); }, 30); }
+      else if (a === "ok") { b.disabled = true; b.textContent = "Ajustando…"; setTimeout(() => { try { pags.push(Scan.pagina(Scan.endireitar(foto, q, 3400), modo)); origs.push(fotoArq); } catch (err) { toast("Não consegui ajustar: " + (err.message || err)); } foto = null; q = null; tela(); }, 30); }
       else if (a === "fim") {
         b.disabled = true; b.textContent = "Preparando…";
         const nome = "escaneado-" + new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
         // cada página vira uma foto (boleto numa, nota na outra): o app lê uma a uma e liga a nota ao boleto
-        Promise.all(pags.map((c, i) => new Promise((ok) => c.toBlob((bl) => ok(new File([bl], nome + (pags.length > 1 ? "-pag" + (i + 1) : "") + ".jpg", { type: "image/jpeg" })), "image/jpeg", 0.88)))).then(sair);
+        Promise.all(pags.map((c, i) => new Promise((ok) => c.toBlob((bl) => { const f = new File([bl], nome + (pags.length > 1 ? "-pag" + (i + 1) : "") + ".jpg", { type: "image/jpeg" }); f._orig = origs[i] || null; ok(f); }, "image/jpeg", 0.88)))).then(sair);
       }
     };
     tela(); pedirFoto();
