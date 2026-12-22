@@ -228,6 +228,17 @@ Deno.serve(async (req) => {
         canais: cont(vendas.filter(v => String(v.canceled).toUpperCase() !== "Y").map(canal)),
         desc_partner_sale: cont(vendas.map(v => String(v.partner_sale?.desc_partner_sale ?? "(nenhum)"))),
         lojas: Object.values(vendas.reduce((m: any, v: any) => { const k = String(v.id_store); const o = m[k] || (m[k] = { id_store: k, nomes: {}, pedidos: 0, total: 0 }); if (String(v.canceled).toUpperCase() !== "Y") { o.pedidos++; o.total = r2(o.total + (+v.total_amount || 0)); } const n = v.partner_sale?.desc_store_partner; if (n) o.nomes[n] = (o.nomes[n] || 0) + 1; return m; }, {})),
+        // o que mais a API de dados oferece (lista de rotas, sem dados)
+        endpoints: await (async () => {
+          try {
+            const token = (tokenCfg || Deno.env.get("SAIPOS_TOKEN") || "").trim().replace(/^Bearer\s+/i, "");
+            const h: Record<string, string> = modoAuth === "raw" ? { Authorization: token } : modoAuth === "token" ? { token } : { Authorization: "Bearer " + token };
+            const r = await fetch(BASE + "/", { headers: { ...h, accept: "application/openapi+json, application/json" } });
+            const t = await r.text();
+            try { const j = JSON.parse(t); return { status: r.status, rotas: Object.keys(j.paths || {}), tabelas: Object.keys(j.definitions || j.components?.schemas || {}).slice(0, 80) }; }
+            catch { return { status: r.status, texto: t.slice(0, 400) }; }
+          } catch (e) { return { erro: String((e as Error)?.message || e) }; }
+        })(),
         // vendas com voucher do parceiro: como a Saipos monta o total (só números, sem dados de cliente)
         amostra_voucher: vendas.filter(v => String(v.canceled).toUpperCase() !== "Y" && (v.payments || []).some((p: any) => ehDesconto(p.desc_store_payment_type)) && (!corpo.loja || String(v.id_store) === String(corpo.loja))).slice(0, 8).map(v => ({
           loja: String(v.id_store), canal: canal(v),
