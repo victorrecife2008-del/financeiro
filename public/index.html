@@ -534,6 +534,11 @@ details summary{cursor:pointer;padding:10px 16px;font-size:13px;color:var(--mut)
 
   <section class="view" id="v-notas">
     <div class="kpis" id="nfKpis"></div>
+    <div class="card" id="nfEstCard" style="margin-bottom:16px">
+      <div class="ph"><h2>📦 Notas do app de estoque</h2><span class="small mut" id="nfEstSub"></span><button type="button" class="btn sm pri" id="nfEstLer" hidden>Ler todas</button></div>
+      <div class="scroll"><table class="tb stack lab" id="tNfEst"><thead><tr><th>Recebida</th><th>Fornecedor</th><th>Pedido</th><th>Nota fiscal</th><th class="num">Valor</th><th>Pagamento</th><th></th></tr></thead><tbody></tbody></table></div>
+      <p class="small mut" style="margin:8px 0 0">As notas conferidas na loja pelo app de estoque chegam aqui sozinhas, junto com a conta a pagar. "Ler nota" puxa número, data, valor, chave e CNPJ do arquivo da nota.</p>
+    </div>
     <div class="grid2" style="margin-bottom:16px">
       <div class="card"><div class="ph"><h2>Enviar notas fiscais</h2><span class="small mut">XML ou PDF</span></div><div class="pb">
         <label class="drop" id="nfDrop" for="nfIn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 3H6a2 2 0 0 0-2 2v16l3-2 3 2 3-2 3 2 3-2V8z"/><path d="M14 3v5h5M12 17v-5M9.5 14.5 12 12l2.5 2.5"/></svg>
@@ -2511,7 +2516,40 @@ nfDrop.addEventListener("dragover",e=>{e.preventDefault();nfDrop.classList.add("
 nfDrop.addEventListener("dragleave",()=>nfDrop.classList.remove("on"));
 nfDrop.addEventListener("drop",e=>{e.preventDefault();nfDrop.classList.remove("on");if(e.dataTransfer.files.length)enviarNotas([...e.dataTransfer.files])});
 
+// ===== notas que chegam do app de estoque =====
+const estLida=c=>!!(c.nfData||c.nfLida);
+function renderNfEst(cs){
+ const L=cs.filter(c=>c.estoque&&!c.estoqueDesfeito).sort((a,b)=>String(b.estoque.recebidoEm||b.criado||"").localeCompare(String(a.estoque.recebidoEm||a.criado||"")));
+ const pend=L.filter(c=>c.nfArq&&!estLida(c));
+ $("#nfEstSub").textContent=L.length?`${L.length} entrega(s) em ${nomeMes(ym)} · ${L.filter(c=>c.nfArq).length} com arquivo da nota${pend.length?` · ${pend.length} para ler`:""}`:"";
+ $("#nfEstLer").hidden=!pend.length;$("#nfEstLer").textContent=`Ler ${pend.length>1?"todas ("+pend.length+")":"nota"}`;
+ const quando=c=>{const r=c.estoque.recebidoEm;const d=r?new Date(isNaN(+r)?r:+r):null;return d&&!isNaN(d)?d.toLocaleDateString("pt-BR",{timeZone:"America/Recife"}):String(c.estoque.em||c.criado||"").slice(0,10)};
+ $("#tNfEst tbody").innerHTML=L.length?L.map(c=>{const st=nfSt(c);
+  const nf=st==="com"?`${chipNf(c)}<div class="sub">${c.nfNum?"nº "+esc(c.nfNum):""}${c.nfData?" · "+esc(dBR(c.nfData)):""}${c.nfValor?" · "+brl(c.nfValor):""}${c.nfArq&&!estLida(c)?' · <span class="neg">não lida</span>':""}</div>`:st==="sem"?`${chipNf(c)}<div class="sub">${esc(c.nfMotivo||"")}</div>`:chipNf(c);
+  const pg=c.situacao==="apagar"?`<span class="chip w">A pagar</span><div class="sub">${c.venc?"vence "+esc(dBR(c.venc)):""}</div>`:`<span class="chip ok">Pago</span><div class="sub">${esc(dBR(c.data||""))}</div>`;
+  return `<tr><td data-label="Recebida">${esc(quando(c))}<div class="sub">${esc(c.estoque.loja||c.cc||"")}${c.estoque.recebidoPor?" · "+esc(c.estoque.recebidoPor):""}</div></td><td data-label="Fornecedor"><div class="ds">${esc(c.fav||"—")}</div>${c.favDoc?`<div class="sub">${esc(fmtDoc(c.favDoc))}</div>`:""}</td><td data-label="Pedido">${esc(c.estoque.numero?"nº "+c.estoque.numero:"—")}</td><td data-label="Nota fiscal">${nf}</td><td class="num" data-label="Valor">${brl(c.valor)}</td><td data-label="Pagamento">${pg}</td>
+   <td><div class="acts">${c.nfArq?`<a class="btn sm" href="${url(c.nfArq)}" target="_blank" rel="noopener">Ver nota</a>`:""}${c.nfArq&&!estLida(c)?`<button type="button" class="btn sm pri" data-nfest="${esc(c.id)}">Ler nota</button>`:""}${!c.nfArq&&st!=="sem"?`<button type="button" class="btn sm" data-nfadd="${esc(c.id)}">+ Nota</button>`:""}<button type="button" class="btn sm" data-nfe="${esc(c.id)}">Abrir</button></div></td></tr>`}).join(""):`<tr><td colspan="7" class="vazio">Nenhuma entrega do app de estoque em ${esc(nomeMes(ym))}.</td></tr>`;
+}
+async function lerNfEst(id,quieto){
+ const c=comp[id];if(!c||!c.nfArq)return false;
+ const blob=await window.__baixar(c.nfArq);const nome=c.nfArqNome||"nota";
+ const f=new File([blob],/\.\w{2,4}$/.test(nome)?nome:nome+(/xml/.test(blob.type)?".xml":/pdf/.test(blob.type)?".pdf":""),{type:blob.type||""});
+ let r=null;try{r=await lerNota(f)}catch(e){}
+ const d={...c,nfLida:true};
+ if(r){const n=nfCampos(r,c.nfArq,nome);for(const k of ["nfTipo","nfNum","nfChave","nfData","nfValor"])if(n[k]&&!(k==="nfNum"&&c.nfNum&&c.nfNum!==n.nfNum&&!n.nfNum))d[k]=n[k];d.nfStatus="com";if(!d.favDoc)d.favDoc=docLimpo(r.emitente_doc)||"";}
+ await db.doc("comprovantes/"+id).set(d);
+ if(!quieto)toast(r?`Nota${d.nfNum?" "+d.nfNum:""} de ${c.fav||"fornecedor"} lida${d.nfValor&&Math.abs(d.nfValor-(+c.valor||0))>0.01?`. Atenção: valor da nota ${brl(d.nfValor)} diferente da conta ${brl(c.valor)}`:""}.`:"Não consegui ler os dados dessa nota; o arquivo continua guardado.");
+ return !!r;
+}
+document.addEventListener("click",async ev=>{
+ const b=ev.target.closest("[data-nfest]");
+ if(b){if(precisaDb())return;b.disabled=true;b.textContent="Lendo…";try{await lerNfEst(b.dataset.nfest)}catch(e){toast("Não foi possível ler: "+(e.message||e),true)}finally{b.disabled=false;b.textContent="Ler nota"}return}
+ if(ev.target.closest("#nfEstLer")){if(precisaDb())return;const x=$("#nfEstLer"),ids=doMes().filter(c=>c.estoque&&!c.estoqueDesfeito&&c.nfArq&&!estLida(c)).map(c=>c.id);x.disabled=true;let ok=0;
+  for(let i=0;i<ids.length;i++){x.textContent=`Lendo ${i+1} de ${ids.length}…`;try{if(await lerNfEst(ids[i],true))ok++}catch(e){console.warn(e)}}
+  x.disabled=false;toast(`${ok} de ${ids.length} nota(s) lida(s).`+(ok<ids.length?" As outras ficaram com o arquivo guardado; dá para preencher abrindo a despesa.":""));render()}
+});
 function renderNotas(cs){
+ try{renderNfEst(cs)}catch(e){console.error(e)}
  const pg=cs.filter(c=>c.situacao!=="apagar");
  const com=pg.filter(c=>nfSt(c)==="com"),sem=pg.filter(c=>nfSt(c)==="sem"),pe=pg.filter(c=>nfSt(c)==="pendente");
  const tot=soma(pg)||0,cr=pg.filter(credito),semDoc=pg.filter(c=>!c.favDoc||!docOk(c.favDoc));
