@@ -236,7 +236,7 @@ function aplicarPermissoes(row) {
   const b = document.body;
   b.classList.toggle("admin", row.papel !== "responsavel");
   MODS.forEach(([m]) => { const n = nivel(m); b.classList.toggle("no-" + m, n === "nenhum"); b.classList.toggle("ro-" + m, n === "ver"); });
-  const checar = () => { const v = location.hash.slice(1); if (((v === "usuarios" || v === "dre") && row.papel === "responsavel") || (VIEW_MOD[v] && nivel(VIEW_MOD[v]) === "nenhum")) location.hash = "painel"; };
+  const checar = () => { const v = location.hash.slice(1); if (((v === "usuarios" || v === "dre" || v === "balancete") && row.papel === "responsavel") || (VIEW_MOD[v] && nivel(VIEW_MOD[v]) === "nenhum")) location.hash = "painel"; };
   addEventListener("hashchange", checar); checar();
   document.querySelectorAll("aside nav .sec").forEach(sec => {
     let el = sec.nextElementSibling, algum = false;

@@ -223,6 +223,7 @@ body[data-view=dre] .top :is(#novo,label[for=auto]){display:none}
 body[data-view=ifood] .top :is(.mes,#novo,label[for=auto]){display:none}
 body[data-view=permissoes] .top :is(.mes,#novo,label[for=auto]){display:none}
 body[data-view=analise] .top :is(.mes,#novo,label[for=auto]){display:none}
+body[data-view=balancete] .top :is(#novo,label[for=auto]){display:none}
 :is(body[data-view=painel],body[data-view=caixa]) .top :is(.mes,#novo,label[for=auto]){display:none}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px;margin-bottom:18px}
@@ -399,6 +400,17 @@ details summary{cursor:pointer;padding:10px 16px;font-size:13px;color:var(--mut)
       <div class="card"><div class="ph"><h2>Dia da semana</h2><span class="small mut">média por dia no ano</span></div><div class="pb"><div class="an-sem" id="anSem"></div></div></div>
     </div>
   </section>
+  <section class="view" id="v-balancete">
+    <div class="vd-chips" id="blLojas" role="group" aria-label="Loja"></div>
+    <div class="vd-top" style="margin-top:6px">
+      <div class="vd-seg" role="group" aria-label="Regime"><button type="button" data-blr="comp">Competência</button><button type="button" data-blr="caixa">Caixa (pago)</button></div>
+      <button type="button" class="btn sm" id="blCsv" style="margin-left:auto">Baixar planilha (.csv)</button>
+    </div>
+    <div class="rp-kpis" id="blKpis"></div>
+    <div class="card"><div class="ph"><h2 id="blTit">Balancete</h2><span class="small mut">toque num grupo para abrir as categorias e numa categoria para ver os lançamentos</span></div>
+      <div class="dre-wrap"><table class="dre bl" id="tBl"></table></div></div>
+    <p class="small mut" id="blNota"></p>
+  </section>
   <section class="view" id="v-dre">
     <div class="vd-top">
       <div class="vd-chips" id="dreLojas" role="group" aria-label="Loja"></div>
@@ -528,7 +540,7 @@ details summary{cursor:pointer;padding:10px 16px;font-size:13px;color:var(--mut)
 
 <style>
 /* permissões: o app esconde o que a pessoa não pode ver ou editar (o banco também bloqueia) */
-body:not(.admin) [data-v=usuarios],body:not(.admin) [data-v=dre],body:not(.admin) .sec-adm{display:none!important}
+body:not(.admin) [data-v=usuarios],body:not(.admin) [data-v=dre],body:not(.admin) [data-v=balancete],body:not(.admin) .sec-adm{display:none!important}
 body.no-entradas :is([data-v=entradas],[data-v=ifood],[data-v=transferencias]),
 body.no-despesas :is([data-v=lancamentos],[data-v=apagar],[data-v=notas]),
 body.no-bancos :is([data-v=conferencia],[data-v=extratos]),
@@ -938,6 +950,11 @@ body{-webkit-tap-highlight-color:transparent}
 .an-cmp th{font-size:12px;color:var(--mut);font-weight:600}
 #anA,#anB{min-height:34px;border:1px solid var(--line);border-radius:8px;padding:0 6px;background:var(--card);font:inherit;font-size:13px}
 .an-tab td,.an-tab th{white-space:nowrap;font-size:13px}
+
+table.bl td.n{color:var(--mut);font-size:12px}
+table.bl tr.dl td{font-size:12.5px;background:color-mix(in srgb,var(--soft) 25%,var(--card))}table.bl tr.dl td:first-child{padding-left:52px;white-space:normal}
+table.bl tr.ds{cursor:pointer}table.bl tr.ds td:first-child::before{content:"▸ ";color:var(--mut)}table.bl tr.ds.open td:first-child::before{content:"▾ "}
+@media(max-width:700px){table.bl .old,table.bl .xs{display:none}}
 </style>
 
 <dialog id="dlg">
@@ -1023,6 +1040,7 @@ const CATS=new Proxy({},{get:()=>CAT_LISTA});
 const CAT_PADRAO="Insumos e mercadorias › Mercadorias e insumos";
 const catGrupo=c=>String(catNova(c)||"").split(" › ")[0];
 const IC={
+ balancete:'<path d="M4 4h16v16H4z"/><path d="M4 9h16M4 14h16M10 9v11"/>',
  analise:'<path d="M3 20h18"/><path d="M6 16l4-5 3 3 5-7"/><circle cx="18" cy="7" r="1.5"/>',
  dre:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
  painel:'<path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z"/>',
@@ -1039,8 +1057,8 @@ const IC={
  permissoes:'<path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',
  usuarios:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>',
  mais:'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>'};
-const VIEWS=[["painel","Painel"],["caixa","Caixa"],["fechamento","Conferência de caixa"],["dre","DRE"],["analise","Análise de vendas"],["entradas","Vendas"],["ifood","Repasses iFood"],["transferencias","Transferências"],["lancamentos","Despesas"],["apagar","A pagar"],["notas","Notas fiscais"],["conferencia","Conferência"],["extratos","Extratos"],["usuarios","Usuários"],["permissoes","Permissões do app"]];
-const GRUPOS=[["Visão geral",["painel","analise","dre","caixa","fechamento"]],["Entradas",["entradas","ifood","transferencias"]],["Saídas",["lancamentos","notas"]],["Bancos",["conferencia","extratos"]],["Administração",["usuarios","permissoes"]]];
+const VIEWS=[["painel","Painel"],["caixa","Caixa"],["fechamento","Conferência de caixa"],["dre","DRE"],["analise","Análise de vendas"],["balancete","Balancete"],["entradas","Vendas"],["ifood","Repasses iFood"],["transferencias","Transferências"],["lancamentos","Despesas"],["apagar","A pagar"],["notas","Notas fiscais"],["conferencia","Conferência"],["extratos","Extratos"],["usuarios","Usuários"],["permissoes","Permissões do app"]];
+const GRUPOS=[["Visão geral",["painel","analise","dre","balancete","caixa","fechamento"]],["Entradas",["entradas","ifood","transferencias"]],["Saídas",["lancamentos","notas"]],["Bancos",["conferencia","extratos"]],["Administração",["usuarios","permissoes"]]];
 const TABS=["painel","entradas","lancamentos","caixa"];
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -1271,6 +1289,7 @@ function render(){
  try{renderLojas()}catch(e){}
  try{renderDre()}catch(e){console.error(e)}
  try{renderAnalise()}catch(e){console.error(e)}
+ try{renderBalancete()}catch(e){console.error(e)}
  const cs=doMes();
  const ok=BANCOS.filter(b=>extr[ym+"_"+b.id]?.arq).length;
  const rev=cs.filter(c=>c.auto&&!c.revisado);
@@ -1935,6 +1954,79 @@ document.addEventListener("click",ev=>{
 document.getElementById("anAno")?.addEventListener("change",e=>{anAno=e.target.value;anA=anB="";renderAnalise()});
 document.getElementById("anA")?.addEventListener("change",e=>{if(e.target.value)anA=e.target.value;renderAnalise()});
 document.getElementById("anB")?.addEventListener("change",e=>{if(e.target.value)anB=e.target.value;renderAnalise()});
+
+// ===== Balancete por categoria (mês do seletor do topo) =====
+let blLoja="",blReg="comp",blAbG=new Set(),blAbS=new Set();
+function blDados(m){
+ const lj=lojasVendas(),idDe=n=>{const h=lj.find(([,x])=>x===n)||lj.find(([,x])=>semAc(x)===semAc(n));return h?h[0]:null},selId=blLoja?idDe(blLoja):null;
+ const vendas=entTodas().filter(e=>(e.tipo==="venda"||e.tipo==="outra")&&(e.data||"").slice(0,7)===m&&(!blLoja||(selId&&e.loja===selId)));
+ const rec={};vendas.forEach(e=>{const k=e.tipo==="outra"?"Outras receitas":({salao:"Salão / balcão",delivery:"Delivery próprio",ifood:"iFood"}[e.canal||"salao"]||"Vendas");rec[k]=(rec[k]||0)+valE(e)});
+ const g={};let nL=0;
+ todos().forEach(c=>{
+  if(c.pessoal)return;
+  if(blReg==="comp"){if(compDe(c)!==m)return}else{if(c.situacao==="apagar"||dataRef(c).slice(0,7)!==m)return}
+  const v=blLoja?partesCc(c).filter(([k])=>k===blLoja).reduce((a,[,x])=>a+x,0):(+c.valor||0);if(!v)return;
+  const nova=catNova(c.cat)||"",gr=catGrupo(c.cat)||"Sem categoria",sub=nova.split(" › ")[1]||nova||c.tipo||"Sem categoria";
+  const o=g[gr]||(g[gr]={t:0,pago:0,aberto:0,n:0,s:{}});const so=o.s[sub]||(o.s[sub]={t:0,pago:0,aberto:0,n:0,itens:[]});
+  const ab=c.situacao==="apagar";o.t+=v;so.t+=v;o.n++;so.n++;nL++;if(ab){o.aberto+=v;so.aberto+=v}else{o.pago+=v;so.pago+=v}
+  so.itens.push({c,v})});
+ // custos do iFood que vêm dos repasses (mesma regra da DRE)
+ const addR=(gr,sk,v,pago)=>{if(!v)return;const o=g[gr]||(g[gr]={t:0,pago:0,aberto:0,n:0,s:{}});const so=o.s[sk]||(o.s[sk]={t:0,pago:0,aberto:0,n:0,itens:[]});o.t+=v;so.t+=v;o.n++;so.n++;if(pago){o.pago+=v;so.pago+=v}else{o.aberto+=v;so.aberto+=v}};
+ entTodas().filter(e=>e.tipo==="ifood"&&(!blLoja||(selId&&e.loja===selId))).forEach(e=>{const pg=!aReceber(e);
+  Object.entries(e.dias||{}).forEach(([d,x])=>{if(d.slice(0,7)===m)addR("Taxas de venda e financeiras","Comissão iFood (repasses)",+x.com||0,pg)});
+  if((e.ini?vdAdd(e.ini,3):e.data||"").slice(0,7)===m){addR("Marketing e vendas","Anúncios iFood",+e.anuncios||0,pg);addR("Entregas","Entregas sob demanda iFood",+e.entregaSD||0,pg);addR("Taxas de venda e financeiras","Mensalidade iFood",+e.mensal||0,pg);addR("Taxas de venda e financeiras","Outros descontos iFood",(+e.ajustes||0)+rpNaoId(e),pg)}});
+ const recT=Object.values(rec).reduce((a,b)=>a+b,0),fora=["Investimentos (fora do resultado)","Movimentações (fora do resultado)"];
+ const desp=Object.entries(g).filter(([k])=>!fora.includes(k)).reduce((a,[,o])=>a+o.t,0),foraT=fora.reduce((a,k)=>a+(g[k]?.t||0),0);
+ return {rec,recT,g,desp,foraT,nL};
+}
+function renderBalancete(){
+ if(!$("#tBl"))return;
+ const cs=centrosEf();if(blLoja&&!cs.includes(blLoja))blLoja="";
+ $("#blLojas").innerHTML=[["","Grupo (todas)"],...cs.map(x=>[x,x])].map(([v,n])=>`<button type="button" data-bll="${esc(v)}" class="${v===blLoja?"on":""}">${esc(n)}</button>`).join("");
+ document.querySelectorAll("[data-blr]").forEach(b=>b.classList.toggle("on",b.dataset.blr===blReg));
+ const m=ym,ma=dreMesAnt(ym,1),A=blDados(m),B=blDados(ma);
+ const pct=(x,b)=>b?(x/b*100).toFixed(1).replace(".",",")+"%":"—";
+ const vr=(a,b)=>b?`<span class="an-var ${a<=b?"up":"dn"}">${a>=b?"▲":"▼"} ${Math.abs((a-b)/b*100).toFixed(0)}%</span>`:"";
+ const vrR=(a,b)=>b?`<span class="an-var ${a>=b?"up":"dn"}">${a>=b?"▲":"▼"} ${Math.abs((a-b)/b*100).toFixed(0)}%</span>`:"";
+ const curto=x=>nomeMes(x).replace(/ de (\d{4})/," $1");
+ $("#blTit").textContent="Balancete · "+nomeMes(m)+(blLoja?" · "+blLoja:"");
+ const res=A.recT-A.desp;
+ $("#blKpis").innerHTML=[["","Receitas",brl(A.recT),vrR(A.recT,B.recT)+` <span>vs ${esc(curto(ma))}</span>`],["","Despesas",brl(A.desp),`${A.nL} lançamento(s) · ${pct(A.desp,A.recT)} da receita`],[res>=0?"pos":"neg","Resultado",brl(res),`margem ${pct(res,A.recT)}`],["","Fora do resultado",brl(A.foraT),"investimentos, retiradas e outros"]]
+  .map(([c,l,v,sub])=>`<div class="card dre-k ${c}"><span>${l}</span><b>${v}</b><small>${sub}</small></div>`).join("");
+ const th=`<tr><th>Categoria</th><th class="old">${esc(curto(ma))}</th><th>${esc(curto(m))}</th><th class="xs">Var.</th><th>% receita</th><th class="xs">Pago</th><th class="xs">A pagar</th><th class="xs">Qtd.</th></tr>`;
+ const lin=(rot,a,b,o={})=>`<tr class="${o.c||""}"${o.d?` data-${o.d}="${esc(o.k)}"`:""}><td>${rot}</td><td class="old">${b?brl(b):"—"}</td><td>${a?brl(a):"—"}</td><td class="xs">${o.rec?vrR(a,b):vr(a,b)}</td><td class="p">${pct(a,A.recT)}</td><td class="xs">${o.pg!=null?brl(o.pg):""}</td><td class="xs">${o.ab?brl(o.ab):o.pg!=null?"—":""}</td><td class="xs n">${o.n||""}</td></tr>`;
+ let h=th;
+ h+=`<tr class="dsep"><td colspan="8">Receitas</td></tr>`;
+ const recK=[...new Set([...Object.keys(A.rec),...Object.keys(B.rec)])];
+ h+=recK.map(k=>lin(esc(k),A.rec[k]||0,B.rec[k]||0,{rec:1})).join("")+lin("<b>Total de receitas</b>",A.recT,B.recT,{c:"dt",rec:1});
+ const ordem=[...DRE_DED,...DRE_CMV,...DRE_OP,"Sem categoria",...DRE_FORA];
+ const grupos=[...new Set([...ordem.filter(x=>A.g[x]||B.g[x]),...Object.keys(A.g),...Object.keys(B.g)])];
+ const bloco=(lista,tit)=>{if(!lista.length)return "";let x=`<tr class="dsep"><td colspan="8">${tit}</td></tr>`;
+  for(const gr of lista){const a=A.g[gr]||{t:0,pago:0,aberto:0,n:0,s:{}},b=B.g[gr]||{t:0,s:{}};const ab=blAbG.has(gr);
+   x+=lin(esc(gr),a.t,b.t,{c:"dg"+(ab?" open":""),d:"blg",k:gr,pg:a.pago,ab:a.aberto,n:a.n});
+   if(ab){const subs=[...new Set([...Object.keys(a.s),...Object.keys(b.s)])].sort((p,q)=>((a.s[q]||{}).t||0)-((a.s[p]||{}).t||0));
+    for(const sk of subs){const sa=a.s[sk]||{t:0,pago:0,aberto:0,n:0,itens:[]},sb=b.s[sk]||{t:0};const key=gr+"|"+sk,abS=blAbS.has(key);
+     x+=lin(esc(sk),sa.t,sb.t,{c:"ds"+(abS?" open":""),d:"bls",k:key,pg:sa.pago,ab:sa.aberto,n:sa.n});
+     if(abS)x+=sa.itens.sort((p,q)=>q.v-p.v).map(({c,v})=>`<tr class="dl"><td>${esc(c.fav||c.desc||"Despesa")} <span class="mut">· ${esc(dBR(dataRef(c)||c.venc))}${c.cc&&!blLoja?" · "+esc(c.cc===RATEIO?"rateio":c.cc):""}${c.situacao==="apagar"?" · a pagar":""}</span></td><td class="old"></td><td>${brl(v)}</td><td class="xs"></td><td class="p">${pct(v,A.recT)}</td><td class="xs"></td><td class="xs"></td><td class="xs"></td></tr>`).join("")||`<tr class="dl"><td colspan="8">Nada neste mês.</td></tr>`}}}
+  return x};
+ const fora=grupos.filter(x=>DRE_FORA.includes(x)),dentro=grupos.filter(x=>!DRE_FORA.includes(x));
+ h+=bloco(dentro,"Despesas")+lin("<b>Total de despesas</b>",A.desp,B.desp,{c:"dt"});
+ h+=lin("<b>Resultado (receitas − despesas)</b>",A.recT-A.desp,B.recT-B.desp,{c:"dt dfim",rec:1});
+ h+=bloco(fora,"Fora do resultado");
+ $("#tBl").innerHTML=h;
+ $("#blNota").textContent=(blReg==="comp"?"Competência: despesas pelo mês a que se referem, pagas ou a pagar.":"Caixa: só despesas pagas, pela data do pagamento.")+" Receitas: vendas da Saipos do mês."+(blLoja?" Mostrando só a parte desta loja (rateios divididos; o Administrativo aparece só na loja Administrativo / Central).":"");
+}
+document.addEventListener("click",ev=>{const t=ev.target.closest("#v-balancete [data-bll],#v-balancete [data-blr],#v-balancete [data-blg],#v-balancete [data-bls]");if(!t)return;
+ if(t.dataset.bll!==undefined)blLoja=t.dataset.bll;else if(t.dataset.blr)blReg=t.dataset.blr;
+ else if(t.dataset.blg){const k=t.dataset.blg;blAbG.has(k)?blAbG.delete(k):blAbG.add(k)}else{const k=t.dataset.bls;blAbS.has(k)?blAbS.delete(k):blAbS.add(k)}
+ renderBalancete()});
+document.getElementById("blCsv")?.addEventListener("click",()=>{
+ const A=blDados(ym),L=[["Balancete",nomeMes(ym),blLoja||"Todas as lojas",blReg==="comp"?"Competência":"Caixa"],[],["Tipo","Grupo","Categoria","Favorecido","Data","Situação","Valor"]];
+ Object.entries(A.rec).forEach(([k,v])=>L.push(["Receita","Vendas",k,"","","",v]));
+ Object.entries(A.g).forEach(([gr,o])=>Object.entries(o.s).forEach(([sk,so])=>so.itens.forEach(({c,v})=>L.push(["Despesa",gr,sk,c.fav||c.desc||"",dBR(dataRef(c)||c.venc),c.situacao==="apagar"?"A pagar":"Pago",v]))));
+ L.push([],["","","","","","Receitas",A.recT],["","","","","","Despesas",A.desp],["","","","","","Resultado",A.recT-A.desp]);
+ const csv="\ufeff"+L.map(r=>r.map(x=>typeof x==="number"?x.toFixed(2).replace(".",","):`"${String(x??"").replace(/"/g,'""')}"`).join(";")).join("\r\n");
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download=`Balancete ${ym}${blLoja?" "+blLoja:""}.csv`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},3000)});
 function renderEntradas(){
  const fimMes=ym+"-"+String(new Date(+ym.slice(0,4),+ym.slice(5,7),0).getDate()).padStart(2,"0");
  if(venYm!==ym){venYm=ym;venDe=ym+"-01";venAte=fimMes;venDia=""}
