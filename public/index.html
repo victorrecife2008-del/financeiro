@@ -356,11 +356,13 @@ details summary{cursor:pointer;padding:10px 16px;font-size:13px;color:var(--mut)
 .cx3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px;margin-bottom:16px}
 </style>
   <section class="view" id="v-fechamento">
+    <p class="small" id="fcConfInfo" style="margin:0 0 8px;color:var(--warn);font-weight:600"></p>
+    <dialog id="dlgConfL"><form method="dialog" id="frmConfL"><h3>Lojas na conferência de caixa</h3><p class="small mut" style="margin:0">Marque as lojas que devem aparecer. Para testar com uma loja só, deixe só ela marcada. Desmarcar todas = mostrar todas.</p><div id="confLLista" style="display:grid;gap:8px;margin:10px 0"></div><p class="erro" id="confLErro"></p><div class="fim"><button type="button" class="btn" id="confLCanc">Cancelar</button><button class="btn pri" type="submit">Salvar</button></div></form></dialog>
     <div class="card" id="fcPendBox" style="margin-bottom:14px" hidden>
       <div class="ph"><h2>Caixas aguardando</h2><span class="small mut" id="fcPendN"></span></div>
       <div class="scroll"><table class="tb stack lab" id="tFcPend"><thead><tr><th>Loja</th><th>Dia</th><th class="num">Em caixa</th><th class="num fcEsp">Saldo</th><th>Situação</th><th></th></tr></thead><tbody></tbody></table></div>
     </div>
-    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap"><select id="fcLoja" hidden aria-label="Loja" style="min-height:34px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--card)"></select><b style="font-size:14px">Dia</b><input type="date" id="fcDia" style="min-height:34px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--card)"><span id="fcSt"></span><label class="btn sm" id="ifBtn" for="ifArq" style="margin-left:auto" title="Relatório de transações do iFood Pago e/ou relatório de pedidos do iFood">Importar iFood</label><input type="file" id="ifArq" accept=".xlsx" multiple hidden></div>
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap"><select id="fcLoja" hidden aria-label="Loja" style="min-height:34px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--card)"></select><b style="font-size:14px">Dia</b><input type="date" id="fcDia" style="min-height:34px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--card)"><span id="fcSt"></span><button type="button" class="btn sm" id="fcBuscarDia" title="Traz as vendas deste dia direto da Saipos">Buscar dia na Saipos</button><button type="button" class="btn sm" id="fcLojasBtn" data-admin title="Escolher quais lojas aparecem na conferência">Lojas</button><label class="btn sm" id="ifBtn" for="ifArq" style="margin-left:auto" title="Relatório de transações do iFood Pago e/ou relatório de pedidos do iFood">Importar iFood</label><input type="file" id="ifArq" accept=".xlsx" multiple hidden></div>
     <div id="fcDiaBox" hidden>
       <div class="fcDiaHead"><h2 id="fcDiaTit">Caixas do dia</h2><span id="fcDiaRes" class="small mut"></span></div>
       <div class="fcGrid" id="fcGrid"></div>
@@ -540,7 +542,7 @@ details summary{cursor:pointer;padding:10px 16px;font-size:13px;color:var(--mut)
 
 <style>
 /* permissões: o app esconde o que a pessoa não pode ver ou editar (o banco também bloqueia) */
-body:not(.admin) [data-v=usuarios],body:not(.admin) [data-v=dre],body:not(.admin) [data-v=balancete],body:not(.admin) .sec-adm{display:none!important}
+body:not(.admin) [data-v=usuarios],body:not(.admin) #fcLojasBtn,body:not(.admin) [data-v=dre],body:not(.admin) [data-v=balancete],body:not(.admin) .sec-adm{display:none!important}
 body.no-entradas :is([data-v=entradas],[data-v=ifood],[data-v=transferencias]),
 body.no-despesas :is([data-v=lancamentos],[data-v=apagar],[data-v=notas]),
 body.no-bancos :is([data-v=conferencia],[data-v=extratos]),
@@ -1083,7 +1085,7 @@ const dias=(a,b)=>Math.round((new Date(a+"T12:00")-new Date(b+"T12:00"))/864e5);
 
 let ym; try{ym=localStorage.getItem("fin_mes")}catch(e){}
 if(!/^\d{4}-\d{2}$/.test(ym||""))ym=hoje().slice(0,7);
-let db=null,assets=null,sample=null,podeImg=false,extr={},comp={},said={},ent={},fech={},centros=[],vinc={},lojaCnpj={},pronto=false,editId=null,arqPend=null,view="painel";
+let db=null,assets=null,sample=null,podeImg=false,extr={},comp={},said={},ent={},fech={},centros=[],vinc={},lojaCnpj={},confLojas=[],pronto=false,editId=null,arqPend=null,view="painel";
 const lendo={};
 
 /* ---------- conferência de caixa (modelo "Fechamento de Frente de Caixa" da Saipos) ---------- */
@@ -1106,7 +1108,7 @@ const fcChip=f=>!f?`<span class="chip no">Sem fechamento</span>`:f.status==="ras
 const fcV=(f,k)=>f&&f[k]!=null&&f[k]!==""?(+f[k]).toFixed(2).replace(".",","):"";
 function renderFech(){
  if(!fcDia)fcDia=hoje();
- const lj=lojasVendas();if(lj.length&&!lj.some(x=>x[0]===fcLoja))fcLoja=lj[0][0];$("#fcLoja").hidden=lj.length<2;$("#fcLoja").innerHTML=optLojas(fcLoja);
+ const lj=lojasConf();if(lj.length&&!lj.some(x=>x[0]===fcLoja))fcLoja=lj[0][0];$("#fcLoja").hidden=lj.length<2;$("#fcConfInfo").textContent=confLojas.length?`Conferência só de: ${lj.map(x=>x[1]).join(", ")}`:"";$("#fcLoja").innerHTML=lj.map(([id,n])=>`<option value="${esc(id)}"${id===fcLoja?" selected":""}>${esc(n)}</option>`).join("");
  const id=fcId(fcDia),f=fech[id],esp=fcEsperado(fcDia),body=document.body;
  const verVendas=!body.classList.contains("no-entradas"),admin=body.classList.contains("admin"),podeEd=!body.classList.contains("ro-caixa");
  const trav=f&&(f.status==="aprovado"||f.status==="fechado"),dis=trav||!podeEd?"disabled":"";
@@ -1160,7 +1162,7 @@ function renderFech(){
    $("#fcDiaRes").innerHTML=`<span class="fcEsp">Esperado ${brl(r2c(tE))} · </span>Em caixa ${brl(r2c(tC))}<span class="fcEsp"> · Saldo ${fcSaldo(r2c(tS))}</span> · ${nOk} de ${L.length} sem diferença`;}}
  // caixas aguardando (todas as lojas)
  const nomeLoja=id=>(lojasVendas().find(x=>x[0]===id)||[,""])[1];
- const pendL=Object.entries(fech).filter(([,x])=>x.status==="enviado"||x.status==="aprovado").sort((a,b)=>(a[1].data||"").localeCompare(b[1].data||""));
+ const pendL=Object.entries(fech).filter(([,x])=>(x.status==="enviado"||x.status==="aprovado")&&(!confLojas.length||confLojas.includes(x.loja))).sort((a,b)=>(a[1].data||"").localeCompare(b[1].data||""));
  $("#fcPendBox").hidden=!pendL.length;$("#fcPendN").textContent=pendL.length+" caixa(s)";
  $("#tFcPend tbody").innerHTML=pendL.map(([k,x])=>{const e=fcEspX(fcEsperadoL(x.data,x.loja||""),x.mov),c=fcTot(x);return `<tr><td data-label="Loja"><b>${esc(x.lojaNome||nomeLoja(x.loja)||"—")}</b></td><td data-label="Dia">${esc(dBR(x.data))}</td><td class="num" data-label="Em caixa">${brl(c)}</td><td class="num fcEsp" data-label="Saldo">${fcSaldo(r2c(c-fcEspInf(x,e)))}</td><td data-label="Situação">${fcChip(x)}</td><td><button type="button" class="btn sm" data-fcabrir="${esc(k)}">Abrir</button></td></tr>`}).join("");
  // histórico
@@ -1200,6 +1202,14 @@ async function fcSalvar(status){
  try{await db.doc("fechamentos/"+id).set(doc);fcEditado=false;if(status==="enviado"&&window.__fn)window.__fn("avisos",{acao:"caixa",loja:doc.lojaNome||doc.loja||"",dia:doc.data}).catch(()=>{});toast(status==="aprovado"?"Conferido. Agora é só imprimir e fechar o caixa.":"Fechamento enviado.")}
  catch(er){$("#fcErro").textContent="Não foi possível salvar: "+(er.message||er)}
 }
+
+// escolher lojas da conferência (só administradores) e buscar o dia na Saipos
+document.getElementById("fcLojasBtn")?.addEventListener("click",()=>{if(precisaDb())return;$("#confLLista").innerHTML=lojasVendas().map(([id,n])=>`<label class="chk"><input type="checkbox" value="${esc(id)}"${confLojas.includes(id)?" checked":""}> ${esc(n)}</label>`).join("")||'<span class="small mut">Nenhuma loja da Saipos ainda. Busque as vendas primeiro.</span>';$("#confLErro").textContent="";$("#dlgConfL").showModal()});
+document.getElementById("confLCanc")?.addEventListener("click",()=>$("#dlgConfL").close());
+document.getElementById("frmConfL")?.addEventListener("submit",async e=>{e.preventDefault();const l=[...document.querySelectorAll("#confLLista input:checked")].map(i=>i.value);
+ try{await db.doc("cadastros/conferencia").set({lojas:l,atualizado:new Date().toLocaleString("pt-BR")});confLojas=l;$("#dlgConfL").close();toast(l.length?"Conferência mostrando só as lojas escolhidas.":"Conferência mostrando todas as lojas.");renderFech()}
+ catch(x){$("#confLErro").textContent="Não foi possível salvar: "+(x.message||x)}});
+document.getElementById("fcBuscarDia")?.addEventListener("click",e=>{if(window.__buscarDia&&fcDia)window.__buscarDia(fcDia,e.currentTarget)});
 document.getElementById("fcEnviar")?.addEventListener("click",()=>fcSalvar("enviado"));
 document.getElementById("fcAprovar")?.addEventListener("click",()=>fcSalvar("aprovado"));
 document.getElementById("fcReabrir")?.addEventListener("click",()=>fcSalvar("enviado"));
@@ -1783,6 +1793,8 @@ pickOfx.addEventListener("change",async()=>{
 const CONTAS=[...BANCOS,{id:"caixa",nome:"Caixa (dinheiro)"}];
 const CANAIS={salao:"Salão",delivery:"Delivery próprio",ifood:"iFood"};
 const lojasVendas=()=>{const m={};entTodas().forEach(e=>{if(e.tipo==="venda"&&e.loja)m[e.loja]=e.lojaNome||("Loja "+e.loja)});return Object.entries(m).sort((a,b)=>a[1].localeCompare(b[1]))};
+// lojas que aparecem na conferência de caixa (Usuários pode limitar para testar uma loja só)
+const lojasConf=()=>{const l=lojasVendas();if(!confLojas.length)return l;const f=l.filter(([id])=>confLojas.includes(id));return f.length?f:l};
 const optLojas=(sel,todas)=>(todas?`<option value="">${todas}</option>`:"")+lojasVendas().map(([id,n])=>`<option value="${esc(id)}"${id===sel?" selected":""}>${esc(n)}</option>`).join("");
 const TIPOS_E={venda:"Venda – salão, delivery ou iFood",ifood:"Repasse do iFood",transf:"Transferência entre contas",outra:"Outra entrada"};
 const num=s=>{s=String(s??"").replace(/\s|R\$/g,"");if(!s)return 0;if(s.includes(","))s=s.replace(/\./g,"").replace(",",".");const n=parseFloat(s);return isFinite(n)?Math.round(n*100)/100:0};
@@ -2653,7 +2665,7 @@ let timer=0;
  db.collection("extratos").onSnapshot(s=>{extr={};s.docs.forEach(d=>extr[d.id]=d.data());ok();render()},e=>toast("Erro ao carregar extratos: "+e.message,true));
  db.collection("entradas").onSnapshot(s=>{ent={};window.__saiposStatus=null;s.docs.forEach(d=>{if(d.id==="_saipos_status"){window.__saiposStatus=d.data();return}ent[d.id]=d.data()});ok();render()},e=>toast("Erro ao carregar entradas: "+e.message,true));
  db.collection("saidas").onSnapshot(s=>{said={};s.docs.forEach(d=>said[d.id]=d.data());ok();render()},e=>toast("Erro ao carregar conferência: "+e.message,true));
- db.collection("cadastros").onSnapshot(s=>{centros=[];let cl=null;s.docs.forEach(d=>{if(d.id==="centros")centros=(d.data().lista||[]).filter(Boolean);if(d.id==="categorias")cl=(d.data().lista||[]).filter(Boolean);if(d.id==="vinculos")vinc=d.data().mapa||{};if(d.id==="lojas")lojaCnpj=d.data().cnpj||{}});CAT_LISTA=cl&&cl.length?cl:[...CATS_SAIPOS];renderCentros();render()},e=>{});
+ db.collection("cadastros").onSnapshot(s=>{centros=[];let cl=null;s.docs.forEach(d=>{if(d.id==="centros")centros=(d.data().lista||[]).filter(Boolean);if(d.id==="categorias")cl=(d.data().lista||[]).filter(Boolean);if(d.id==="vinculos")vinc=d.data().mapa||{};if(d.id==="lojas")lojaCnpj=d.data().cnpj||{};if(d.id==="conferencia")confLojas=d.data().lojas||[]});CAT_LISTA=cl&&cl.length?cl:[...CATS_SAIPOS];renderCentros();render()},e=>{});
  db.collection("fechamentos").onSnapshot(s=>{fech={};s.docs.forEach(d=>fech[d.id]=d.data());render()},e=>{});
  db.collection("comprovantes").onSnapshot(s=>{comp={};s.docs.forEach(d=>comp[d.id]=d.data());ok();render()},e=>toast("Erro ao carregar despesas: "+e.message,true));
 })();

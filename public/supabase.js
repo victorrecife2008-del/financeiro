@@ -396,6 +396,7 @@ sb.auth.onAuthStateChange((ev, s) => { if (ev === "SIGNED_OUT") { tela.hidden = 
     return sincronizar(de, ate, botao || b3, "fin_syncMes_" + ym);
   };
   b3?.addEventListener("click", () => window.__buscarMes(mesIn && mesIn.value, b3));
+  window.__buscarDia = (dia, botao) => { if (/^\d{4}-\d{2}-\d{2}$/.test(dia || "")) return sincronizar(dia, dia, botao || btn, null); };
 })();
 
 // ---------- token da Saipos (só administradores; guardado no servidor) ----------
