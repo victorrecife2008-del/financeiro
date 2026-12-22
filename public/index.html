@@ -193,6 +193,7 @@ aside .sec{font-size:12px;color:#7f88a6;padding:16px 12px 6px}
 #v-fechamento.multi #fcCardHome{display:none}
 @media(max-width:600px){.fcDlg{width:100vw;max-height:94vh}.fcDlg #fcSub{display:none}.fcDlg #fcTit{font-size:15px}#tFc .fcSubL td:first-child{padding-left:6px;font-size:11px;white-space:nowrap}#tFc .fcSubL input{width:78px}#tFc td:last-child{white-space:nowrap;font-size:12px}#tFc td:first-child{max-width:96px}}
 .fcDiaHead{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:2px 0 10px}.fcDiaHead h2{margin:0;font-size:17px}
+.fcVerBar{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px;margin-bottom:4px}.fcVerBar .chip{flex:0 0 auto;cursor:pointer;white-space:nowrap;padding:7px 14px;font-size:13px;border:1px solid var(--line,#e5e7eb);background:var(--card,#fff)}.fcVerBar .chip.on{background:var(--pri,#1d4ed8);color:#fff;border-color:transparent}
 .fcGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:10px;margin-bottom:16px}
 .fcCx{background:var(--card,#fff);border:1px solid var(--line,#e5e7eb);border-top:4px solid #94a3b8;border-radius:12px;padding:12px 14px;cursor:pointer;display:flex;flex-direction:column;gap:8px;transition:box-shadow .15s,transform .15s}
 .fcCx:hover{box-shadow:0 6px 18px rgba(15,23,42,.08)}.fcCx:focus-visible{outline:3px solid #1d4ed8;outline-offset:2px}
@@ -358,11 +359,12 @@ details summary{cursor:pointer;padding:10px 16px;font-size:13px;color:var(--mut)
   <section class="view" id="v-fechamento">
     <p class="small" id="fcConfInfo" style="margin:0 0 8px;color:var(--warn);font-weight:600"></p>
     <dialog id="dlgConfL"><form method="dialog" id="frmConfL"><h3>Lojas na conferência de caixa</h3><p class="small mut" style="margin:0">Marque as lojas que devem aparecer. Para testar com uma loja só, deixe só ela marcada. Desmarcar todas = mostrar todas.</p><div id="confLLista" style="display:grid;gap:8px;margin:10px 0"></div><p class="erro" id="confLErro"></p><div class="fim"><button type="button" class="btn" id="confLCanc">Cancelar</button><button class="btn pri" type="submit">Salvar</button></div></form></dialog>
+    <div class="fcVerBar" id="fcVerBar" role="group" aria-label="Ver caixas de" hidden></div>
     <div class="card" id="fcPendBox" style="margin-bottom:14px" hidden>
       <div class="ph"><h2>Caixas aguardando</h2><span class="small mut" id="fcPendN"></span></div>
       <div class="scroll"><table class="tb stack lab" id="tFcPend"><thead><tr><th>Loja</th><th>Dia</th><th class="num">Em caixa</th><th class="num fcEsp">Saldo</th><th>Situação</th><th></th></tr></thead><tbody></tbody></table></div>
     </div>
-    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap"><select id="fcLoja" hidden aria-label="Loja" style="min-height:34px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--card)"></select><b style="font-size:14px">Dia</b><input type="date" id="fcDia" style="min-height:34px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--card)"><span id="fcSt"></span><button type="button" class="btn sm" id="fcBuscarDia" title="Traz as vendas deste dia direto da Saipos">Buscar dia na Saipos</button><button type="button" class="btn sm" id="fcLojasBtn" data-admin title="Escolher quais lojas aparecem na conferência">Lojas</button><input type="file" id="ifArqCx" accept=".xlsx,.xls,.csv" multiple hidden><label class="btn sm" id="ifBtn" for="ifArq" style="margin-left:auto" title="Relatório de transações do iFood Pago e/ou relatório de pedidos do iFood">Importar iFood</label><input type="file" id="ifArq" accept=".xlsx" multiple hidden></div>
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap"><select id="fcLoja" hidden aria-label="Loja" style="min-height:34px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--card)"></select><b style="font-size:14px" id="fcDiaLbl">Dia</b><input type="date" id="fcDia" style="min-height:34px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--card)"><span id="fcSt"></span><button type="button" class="btn sm" id="fcBuscarDia" title="Traz as vendas deste dia direto da Saipos">Buscar dia na Saipos</button><button type="button" class="btn sm" id="fcLojasBtn" data-admin title="Escolher quais lojas aparecem na conferência">Lojas</button><input type="file" id="ifArqCx" accept=".xlsx,.xls,.csv" multiple hidden><label class="btn sm" id="ifBtn" for="ifArq" style="margin-left:auto" title="Relatório de transações do iFood Pago e/ou relatório de pedidos do iFood">Importar iFood</label><input type="file" id="ifArq" accept=".xlsx" multiple hidden></div>
     <div id="fcDiaBox" hidden>
       <div class="fcDiaHead"><h2 id="fcDiaTit">Caixas do dia</h2><span id="fcDiaRes" class="small mut"></span></div>
       <div class="fcGrid" id="fcGrid"></div>
@@ -1123,9 +1125,11 @@ const fcDif=fcSaldo;
 const fcMini=v=>Math.abs(v)<0.005?`<span class="fcOk" title="Sem diferença">✓</span>`:`<span class="${v<0?"fcFalta":"fcSobra"}" title="${v<0?"Falta":"Sobra"} ${brl(Math.abs(v))}">${v<0?"✗":"＋"}</span>`;
 const fcChip=f=>!f?`<span class="chip no">Sem fechamento</span>`:f.status==="rascunho"?`<span class="chip no">Rascunho · iFood importado</span>`:f.status==="fechado"?`<span class="chip ok">Caixa fechado</span>`:f.status==="aprovado"?`<span class="chip" style="background:#dbeafe;color:#1e40af">Conferido · falta fechar</span>`:`<span class="chip pend">Aguardando conferência</span>`;
 const fcV=(f,k)=>f&&f[k]!=null&&f[k]!==""?(+f[k]).toFixed(2).replace(".",","):"";
+let fcVer=(()=>{try{return localStorage.getItem("fin_fcVer")||""}catch(e){return ""}})();
+document.addEventListener("click",e=>{const b=e.target.closest("[data-fcver]");if(!b)return;fcVer=b.dataset.fcver;try{localStorage.setItem("fin_fcVer",fcVer)}catch(x){}if(fcVer)fcLoja=fcVer;fcEditado=false;renderFech()});
 function renderFech(){
  if(!fcDia)fcDia=hoje();
- const lj=lojasConf();if(lj.length&&!lj.some(x=>x[0]===fcLoja))fcLoja=lj[0][0];$("#fcLoja").hidden=lj.length<2;$("#fcConfInfo").textContent=confLojas.length?`Conferência só de: ${lj.map(x=>x[1]).join(", ")}`:"";$("#fcLoja").innerHTML=lj.map(([id,n])=>`<option value="${esc(id)}"${id===fcLoja?" selected":""}>${esc(n)}</option>`).join("");
+ const lj=lojasConf();if(lj.length&&!lj.some(x=>x[0]===fcLoja))fcLoja=lj[0][0];$("#fcLoja").hidden=true;$("#fcConfInfo").textContent=confLojas.length?`Conferência só de: ${lj.map(x=>x[1]).join(", ")}`:"";$("#fcLoja").innerHTML=lj.map(([id,n])=>`<option value="${esc(id)}"${id===fcLoja?" selected":""}>${esc(n)}</option>`).join("");
  const id=fcId(fcDia),f=fech[id],esp=fcEsperado(fcDia),body=document.body;
  const verVendas=!body.classList.contains("no-entradas"),admin=body.classList.contains("admin"),podeEd=!body.classList.contains("ro-caixa");
  const trav=f&&(f.status==="aprovado"||f.status==="fechado"),dis=trav||!podeEd?"disabled":"";
@@ -1163,24 +1167,29 @@ function renderFech(){
  $("#fcObsConfBox").hidden=!(admin||f?.obsConf);
  // painel do dia: todas as lojas lado a lado
  {const L=lj.length?lj:[];$("#fcDiaBox").hidden=L.length<2;document.getElementById("v-fechamento").classList.toggle("multi",L.length>1);
+  if(fcVer&&!L.some(x=>x[0]===fcVer))fcVer="";
+  $("#fcVerBar").hidden=L.length<2;$("#fcVerBar").innerHTML=L.length<2?"":[["","Todas as lojas"],...L].map(([id,n])=>`<button type="button" class="chip${id===fcVer?" on":""}" data-fcver="${esc(id)}" aria-pressed="${id===fcVer}">${esc(n)}</button>`).join("");
+  $("#fcDiaLbl").textContent=fcVer?"Até o dia":"Dia";
   if(L.length>1){let tE=0,tC=0,tS=0,nOk=0;
    const ab={din:"Dinheiro",cred:"Crédito",deb:"Débito",sem:"Não cadastr.",onl:"Online",pix:"Pix",vale:"Vale",vpar:"Voucher parc."};
-   $("#fcGrid").innerHTML=L.map(([lid,ln])=>{const fx=fech["caixa-"+lid+"-"+fcDia],e=fcEspX(fcEsperadoL(fcDia,lid),fx?.mov),c=fx?fcTot(fx):0,sd=fx?r2c(c-fcEspInf(fx,e)):null;
+   // loja escolhida: os caixas dela, dia a dia (até o dia escolhido); todas: um caixa por loja no dia
+   const itensG=fcVer?(()=>{const o=[];for(let i=0;i<31&&o.length<14;i++){const d=ymd(new Date(new Date(fcDia+"T12:00:00").getTime()-i*864e5));if(i===0||fech["caixa-"+fcVer+"-"+d]||fcEsperadoL(d,fcVer).n)o.push([fcVer,dBR(d).slice(0,5)+" · "+["dom","seg","ter","qua","qui","sex","sáb"][new Date(d+"T12:00:00").getDay()],d])}return o})():L.map(([lid,ln])=>[lid,ln,fcDia]);
+   $("#fcGrid").innerHTML=itensG.map(([lid,ln,dia])=>{const fx=fech["caixa-"+lid+"-"+dia],e=fcEspX(fcEsperadoL(dia,lid),fx?.mov),c=fx?fcTot(fx):0,sd=fx?r2c(c-fcEspInf(fx,e)):null;
     tE+=e.tot;tC+=c;if(sd!=null){tS+=sd;if(Math.abs(sd)<0.005)nOk++}
     const nb=v=>(+v||0).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
     const linhas=FC_F.filter(([k])=>(+e[k]||0)||fcInf(fx,k)).map(([k])=>`<tr><td>${ab[k]}</td><td class="fcEsp">${nb(e[k])}</td><td>${fcInf(fx,k)?nb(fx[k]):"—"}</td><td class="ic fcEsp">${fcInf(fx,k)?fcMini(r2c((+fx[k]||0)-(+e[k]||0))):""}</td></tr>`).join("");
-    return `<div class="fcCx st-${fx?.status||"nada"}${lid===fcLoja?" sel":""}" tabindex="0" role="button" data-fcloja="${esc(lid)}" aria-label="Abrir caixa ${esc(ln)}">
+    return `<div class="fcCx st-${fx?.status||"nada"}${lid===fcLoja&&dia===fcDia?" sel":""}" tabindex="0" role="button" data-fcloja="${esc(lid)}" data-fcd="${dia}" aria-label="Abrir caixa ${esc(ln)}">
      <h3><span>${esc(ln)}</span>${fcChip(fx)}</h3>
      <div class="big"><span class="fcEsp">Esperado<b>${brl(e.tot)}</b></span><span>Em caixa<b>${fx?brl(c):"—"}</b></span></div>
      <div class="rod fcEsp"><span>Saldo</span><span class="sal">${sd==null?"—":fcSaldo(sd)}</span></div>
      ${linhas?`<table><tr><th>Forma</th><th class="fcEsp">Saipos</th><th>Caixa</th><th class="fcEsp"></th></tr>${linhas}</table>`:`<div class="small mut">Sem vendas da Saipos neste dia.</div>`}
-     <div class="rod"><button type="button" class="btn sm" data-fcimp="${esc(lid)}" title="Importar as planilhas do iFood (iFood Pago e pedidos) deste dia só para ${esc(ln)}">📥 Planilhas do dia</button></div>
+     <div class="rod"><button type="button" class="btn sm" data-fcimp="${esc(lid)}" data-fcimpd="${dia}" title="Importar as planilhas do iFood (iFood Pago e pedidos) deste dia só para ${esc(ln)}">📥 Planilhas do dia</button></div>
      <div class="rod"><span>${[fx?.ifood?"iFood":"",fx?.anexos?.length?"📎 "+fx.anexos.length:"",fx?.ficha?"📄 ficha":""].filter(Boolean).join(" · ")||"&nbsp;"}</span><span>Abrir ›</span></div></div>`}).join("");
-   $("#fcDiaTit").textContent="Caixas do dia "+dBR(fcDia);
-   $("#fcDiaRes").innerHTML=`<span class="fcEsp">Esperado ${brl(r2c(tE))} · </span>Em caixa ${brl(r2c(tC))}<span class="fcEsp"> · Saldo ${fcSaldo(r2c(tS))}</span> · ${nOk} de ${L.length} sem diferença`;}}
+   $("#fcDiaTit").textContent=fcVer?"Caixas de "+((L.find(x=>x[0]===fcVer)||[,""])[1])+" · últimos dias":"Caixas do dia "+dBR(fcDia);
+   $("#fcDiaRes").innerHTML=`<span class="fcEsp">Esperado ${brl(r2c(tE))} · </span>Em caixa ${brl(r2c(tC))}<span class="fcEsp"> · Saldo ${fcSaldo(r2c(tS))}</span> · ${nOk} de ${itensG.length} sem diferença`;}}
  // caixas aguardando (todas as lojas)
  const nomeLoja=id=>(lojasVendas().find(x=>x[0]===id)||[,""])[1];
- const pendL=Object.entries(fech).filter(([,x])=>(x.status==="enviado"||x.status==="aprovado")&&(!confLojas.length||confLojas.includes(x.loja))).sort((a,b)=>(a[1].data||"").localeCompare(b[1].data||""));
+ const pendL=Object.entries(fech).filter(([,x])=>(x.status==="enviado"||x.status==="aprovado")&&(!confLojas.length||confLojas.includes(x.loja))&&(!fcVer||x.loja===fcVer)).sort((a,b)=>(a[1].data||"").localeCompare(b[1].data||""));
  $("#fcPendBox").hidden=!pendL.length;$("#fcPendN").textContent=pendL.length+" caixa(s)";
  $("#tFcPend tbody").innerHTML=pendL.map(([k,x])=>{const e=fcEspX(fcEsperadoL(x.data,x.loja||""),x.mov),c=fcTot(x);return `<tr><td data-label="Loja"><b>${esc(x.lojaNome||nomeLoja(x.loja)||"—")}</b></td><td data-label="Dia">${esc(dBR(x.data))}</td><td class="num" data-label="Em caixa">${brl(c)}</td><td class="num fcEsp" data-label="Saldo">${fcSaldo(r2c(c-fcEspInf(x,e)))}</td><td data-label="Situação">${fcChip(x)}</td><td><button type="button" class="btn sm" data-fcabrir="${esc(k)}">Abrir</button></td></tr>`}).join("");
  // histórico
@@ -1199,13 +1208,13 @@ document.addEventListener("input",e=>{if(e.target.matches("[data-fc],[data-fx],#
 document.addEventListener("click",e=>{const b=e.target.closest("[data-fcabrir]");if(b){const x=fech[b.dataset.fcabrir];if(x){fcLoja=x.loja||"";fcDia=x.data;fcEditado=false;renderFech();if(document.getElementById("v-fechamento").classList.contains("multi"))abrirFc();else document.getElementById("fcCard").scrollIntoView({behavior:"smooth",block:"start"})}}});
 document.addEventListener("click",e=>{const tr=e.target.closest("[data-fcdia]");if(tr){fcDia=tr.dataset.fcdia;fcEditado=false;renderFech();if(document.getElementById("v-fechamento").classList.contains("multi"))abrirFc();else scrollTo({top:0,behavior:"smooth"})}});
 function impCx(loja,dia){if(precisaDb())return;if(!loja||!dia){toast("Escolha a loja e o dia.",true);return}window.__ifAlvo={loja,dia,nome:(lojasVendas().find(x=>x[0]===loja)||[,""])[1]};const i=document.getElementById("ifArqCx");i.value="";i.click()}
-document.addEventListener("click",ev=>{const b=ev.target.closest("[data-fcimp]");if(b){ev.stopPropagation();ev.preventDefault();impCx(b.dataset.fcimp,fcDia);return}if(ev.target.closest("#fcImpCx"))impCx(fcLoja,fcDia)},true);
+document.addEventListener("click",ev=>{const b=ev.target.closest("[data-fcimp]");if(b){ev.stopPropagation();ev.preventDefault();impCx(b.dataset.fcimp,b.dataset.fcimpd||fcDia);return}if(ev.target.closest("#fcImpCx"))impCx(fcLoja,fcDia)},true);
 function abrirFc(){const d=document.getElementById("dlgFc"),c=document.getElementById("fcCard");if(!d||!c)return;if(c.parentNode!==d)d.appendChild(c);if(!d.open)d.showModal();d.scrollTop=0}
 function fecharFc(){const d=document.getElementById("dlgFc");if(d?.open)d.close()}
 document.getElementById("dlgFc")?.addEventListener("close",()=>{document.getElementById("fcCardHome")?.appendChild(document.getElementById("fcCard"))});
 document.getElementById("dlgFc")?.addEventListener("click",e=>{if(e.target.id==="dlgFc")fecharFc()});
 document.getElementById("fcFecharDlg")?.addEventListener("click",fecharFc);
-document.addEventListener("click",e=>{const c=e.target.closest("[data-fcloja]");if(c){fcLoja=c.dataset.fcloja;fcEditado=false;renderFech();abrirFc()}});
+document.addEventListener("click",e=>{const c=e.target.closest("[data-fcloja]");if(c){fcLoja=c.dataset.fcloja;if(c.dataset.fcd)fcDia=c.dataset.fcd;fcEditado=false;renderFech();abrirFc()}});
 document.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches?.("[data-fcloja]")){e.preventDefault();e.target.click()}});
 document.getElementById("fcLoja")?.addEventListener("change",e=>{fcLoja=e.target.value;fcEditado=false;renderFech()});
 document.getElementById("fcDia")?.addEventListener("change",e=>{fcDia=e.target.value||hoje();fcEditado=false;renderFech()});
