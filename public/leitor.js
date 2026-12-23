@@ -185,13 +185,17 @@
     r.favorecido = nomeDe(dest);
     { const m = t.match(/nome do (?:recebedor|favorecido|destinat[aá]rio|benefici[aá]rio)\s*:[ \t]*([^\n]+)/i); if (m && m[1].trim().length > 2) r.favorecido = m[1].replace(/\s+/g, " ").trim(); }
     r.favorecido = String(r.favorecido || "").replace(/^(?:nome\s+)?d[oa]s?\s+(?:recebedor|favorecido|destinat[aá]rio|benefici[aá]rio)\s*:\s*/i, "").trim();
+    // nome colado com CNPJ/CPF/data da coluna ao lado (comprovante de boleto do Itaú)
+    r.favorecido = r.favorecido.replace(/\s*\d{2}\.\d{3}\.\d{3}\/\d{4}-?\d{2}.*$/, "").replace(/\s*\d{3}\.\d{3}\.\d{3}-\d{2}.*$/, "").replace(/\s+\d{2}\/\d{2}\/\d{4}.*$/, "").replace(/\s+(cpf|cnpj)\b.*$/i, "").trim();
     r.favorecido_doc = docDe(dest).doc;
     const dOrig = docDe(orig);
     r.pagador_nome = nomeDe(orig);
     r.pagador_tipo = dOrig.doc ? (dOrig.pf ? "PF" : "PJ") : (dOrig.pf ? "PF" : "");
     r.pagador_doc = dOrig.doc || "";
-    { const e = t.replace(/\s+/g, "").match(/E\d{8}\d{8,12}[A-Za-z0-9]{8,14}/); r.e2e = e ? e[0].slice(0, 32).toUpperCase() : ""; }
+    { const e = t.replace(/\s+/g, "").match(/E\d{8}20\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])\d{4}[A-Za-z0-9]{8,14}/); r.e2e = e ? e[0].slice(0, 32).toUpperCase() : ""; }
     r.cnpjs = [...new Set([...t.matchAll(/\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}/g)].filter(m => /[./-]/.test(m[0]) || cnpjOk(m[0])).map(m => m[0].replace(/\D/g, "")))];
+    // beneficiário sem CNPJ na própria seção: usa o CNPJ do documento que não é de quem pagou nem de uma loja
+    if (!r.favorecido_doc && r.forma !== "pix") { const o = r.cnpjs.find((c) => c !== r.pagador_doc && !/^26135660/.test(c) && cnpjOk(c)); if (o) r.favorecido_doc = o; }
     const [bid, bnome] = bancoDe(orig || "");
     r.banco_pagador = bid; r.banco_pagador_nome = bnome;
     if (!r.banco_pagador) { const [b2, n2] = bancoDe(t.slice(0, 300)); r.banco_pagador = b2; r.banco_pagador_nome = n2; }
@@ -425,7 +429,7 @@
   const titulo = (x) => String(x || "").toLowerCase().replace(/(^|[\s\/-])([a-zà-ú])/g, (m, a, b) => a + b.toUpperCase()).replace(/\b(De|Da|Do|Dos|Das|E)\b/g, (m) => m.toLowerCase());
   function identificacao(t) {
     const src = String(t || "");
-    for (const re of [/identifica[cç][aã]o no comprovante(?:\s*:[ \t]*|[ \t]+)([^\n]*)/i, /mensagem ao recebedor\s*:[ \t]*([^\n]*)/i, /mensagem\s*:[ \t]*([^\n]*)/i, /descri[cç][aã]o(?: do pagamento| da transa[cç][aã]o)?\s*:[ \t]*([^\n]*)/i, /informa[cç][oõ]es adicionais\s*:[ \t]*([^\n]*)/i, /identifica[cç][aã]o\s*:[ \t]*([^\n]*)/i]) {
+    for (const re of [/identifica[cç][aã]o no (?:meu )?comprovante(?:\s*:[ \t]*|[ \t]+)([^\n]*)/i, /mensagem ao recebedor\s*:[ \t]*([^\n]*)/i, /mensagem\s*:[ \t]*([^\n]*)/i, /descri[cç][aã]o(?: do pagamento| da transa[cç][aã]o)?\s*:[ \t]*([^\n]*)/i, /informa[cç][oõ]es adicionais\s*:[ \t]*([^\n]*)/i, /identifica[cç][aã]o\s*:[ \t]*([^\n]*)/i]) {
       const m = src.match(re); const v = m && m[1].replace(/\s+/g, " ").trim();
       if (v && v.length >= 3 && !/^(identifica|autentica|id da|controle)/i.test(v)) return v;
     }

@@ -1798,7 +1798,8 @@ async function processar(files,o={}){
    if(!r||typeof r!=="object"||!(parseFloat(String(r.valor).replace(",","."))>0))throw new Error("sem valor");
    if(it.f&&it.f._anot)aplicarAnot(r,it.f._anot);
    const doc=montar(r,it.up.id,it.nome);if(it.pag)doc.arqPag=it.pag;
-   if(nomeGenerico(doc.fav)&&doc.favDoc){const n=await nomePorCnpj(doc.favDoc);if(n){doc.fav=n;if(nomeGenerico(doc.desc))doc.desc=n}}
+   {const cortado=/\s(de|da|do|das|dos|e|[a-z]{1,2})$/i.test(String(doc.fav||"").trim())&&String(doc.fav).length>=18; // nome cortado pelo banco ("...INSTITUICAO DE")
+    if((nomeGenerico(doc.fav)||cortado)&&doc.favDoc){const n=await nomePorCnpj(doc.favDoc);if(n){const v=doc.fav;doc.fav=n;if(nomeGenerico(doc.desc))doc.desc=n;else if(v&&doc.desc.includes(v))doc.desc=doc.desc.replace(v,n)}}}
    if(doc.tipo==="Despesa"&&r.identificacao){const c=catPorTexto(r.identificacao);if(c){doc.cat=c;doc.catAuto=true;if(/^Investimentos/.test(c))doc.tipo="Investimento"}}
    if(!doc.memo&&!doc.catAuto&&doc.tipo==="Despesa"){let c=catPorTexto(doc.fav,r.favorecido,r.descricao,doc.desc);
     if(!c&&doc.favDoc){const i=await infoCnpj(doc.favDoc);c=catPorTexto(i.cnae,i.razao);if(i.cnae)doc.cnae=i.cnae}
