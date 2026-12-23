@@ -1640,7 +1640,13 @@ function montar(r,arq,nome){
  doc.comp=/^\d{4}-\d{2}$/.test(r.competencia||"")?r.competencia:(mesDe(emissao)||mesDe(doc.data)||mesDe(doc.venc));
  {const m=memoria(doc.favDoc,doc.fav);if(m){if(m.tipo)doc.tipo=m.tipo;if(m.cat)doc.cat=m.cat;doc.cc=m.cc||"";doc.rateio=m.rateio||null;doc.memo=true}else doc.cc="";
   const lj=lojaPorDoc([r.pagador_doc,...(r.cnpjs||[])].filter(x=>x&&x!==doc.favDoc),r.pagador_nome);if(lj){doc.cc=lj;doc.rateio=null;doc.lojaAuto=true}
-  else if(lojaG){doc.cc=lojaCcG();doc.rateio=null;doc.lojaEscolhida=true}}
+  else if(lojaG){doc.cc=lojaCcG();doc.rateio=null;doc.lojaEscolhida=true}
+  // descrição pedindo divisão entre lojas: lança em rateio
+  if(r.divisao){const C=centrosEf().map(n=>[n,String(cnpjLoja(n)||"").replace(/\D/g,"")]).filter(([,c])=>c);
+   const sel=r.divisao.todas?C.filter(([,c])=>/^26135660/.test(c)):C.filter(([,c])=>r.divisao.lojas.includes(c));
+   const uniq=[...new Map(sel.map(x=>[x[1],x])).values()];
+   if(uniq.length>=2){const n=uniq.length;let acc=0;doc.rateio=uniq.map(([nome,c],i)=>{let p=r.divisao.pct?+r.divisao.pct[c]:Math.floor(10000/n)/100;if(!r.divisao.pct&&i===n-1)p=Math.round((100-acc)*100)/100;acc+=p;return{cc:nome,pct:p}});
+    doc.cc=RATEIO;doc.lojaAuto=true;doc.rateioAuto=true;delete doc.lojaEscolhida}}}
  const k=x=>String(x||"").toLowerCase().replace(/\W/g,"");
  doc.dup=Object.values(comp).some(c=>+c.valor===doc.valor&&dataRef(c)===dataRef(doc)&&k(c.fav)===k(doc.fav));
  return doc;

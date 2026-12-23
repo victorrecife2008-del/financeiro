@@ -387,6 +387,21 @@
     for (const m of fix.matchAll(/(?:26\W{0,2}135\W{0,2}660\W{0,3})?\/?\s?(000[1-5])\s?[-–.]?\s?(\d{2})/g)) { const k = m[1] + m[2]; if (fil[k] && (m[0].length > 9 || /135|660|cnpj|pagador|destinat|sacado|cpf/i.test(src.slice(Math.max(0, m.index - 60), m.index)))) achou.add(fil[k]); }
     return [...achou];
   }
+  // "dividido entre BV e CF", "rateio todas as lojas"…: devolve as lojas (CNPJ) e, se houver, o % de cada uma
+  const COD_LOJA = [["26135660000173", /\bbv\b|boa viagem|pizzaria matuta/], ["26135660000416", /\bcf\b|casa forte|zona norte/], ["26135660000335", /\bcx\b|caxanga/], ["26135660000254", /\bpi\b|piedade/], ["26135660000505", /\bol\b|olinda/]];
+  function divisaoLojas(t) {
+    const s = String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const m = s.match(/divid|dividir|rateio|ratead|ratear|repartid|todas (as )?(lojas|unidades)|entre (as )?(lojas|unidades)|(5|cinco) lojas/);
+    if (!m) return null;
+    if (/todas (as )?(lojas|unidades)|entre (as )?(lojas|unidades)(?! ?(bv|cf|cx|pi|ol|boa|casa|caxang|piedade|olinda))|(5|cinco) lojas/.test(s)) return { todas: true };
+    const jan = s.slice(Math.max(0, m.index - 40), m.index + 200);
+    const lojas = COD_LOJA.filter(([, re]) => re.test(jan)).map(([c]) => c);
+    if (lojas.length < 2) return null;
+    const pct = {};
+    for (const [c, re] of COD_LOJA) { const mm = jan.match(new RegExp("(?:" + re.source + ")\\s*[:=-]?\\s*(\\d{1,3}(?:[.,]\\d+)?)\\s*%")); if (mm && lojas.includes(c)) pct[c] = +mm[1].replace(",", "."); }
+    const soma = Object.values(pct).reduce((a, b) => a + b, 0);
+    return { lojas, pct: Object.keys(pct).length === lojas.length && Math.abs(soma - 100) < 0.5 ? pct : null };
+  }
   window.LeitorLocal = {
     comprovante, extrato, ifood, nota, boleto, ocr, codigos, deCodigos,
     limits: async () => ({ maxPromptBytes: 262144, images: { maxCount: 1 } }),
@@ -394,11 +409,13 @@
       const r = await this._json(input, opts);
       try {
         const c = lojasNoTexto(this._texto || "");
+        const dv = divisaoLojas(this._texto || "");
+        if (dv && r && typeof r === "object") r.divisao = dv;
         if (c.length && r && typeof r === "object") { r.cnpjs = [...new Set([...c, ...(r.cnpjs || [])])]; if (!r.pagador_doc || !LOJAS_CNPJ.includes(String(r.pagador_doc).replace(/\D/g, ""))) r.pagador_doc = c[0]; }
       } catch (e) {}
       return r;
     },
-    lojasNoTexto,
+    lojasNoTexto, divisaoLojas,
     async _json(input, opts = {}) {
       let texto = (String(input).match(/<<<\n([\s\S]*)\n>>>/) || [])[1] || "", cod = {};
       if (opts.images && [].concat(opts.images).length) {
