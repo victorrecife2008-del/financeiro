@@ -187,8 +187,14 @@
     const [bid, bnome] = bancoDe(orig || "");
     r.banco_pagador = bid; r.banco_pagador_nome = bnome;
     if (!r.banco_pagador) { const [b2, n2] = bancoDe(t.slice(0, 300)); r.banco_pagador = b2; r.banco_pagador_nome = n2; }
-    // comprovante Itaú Empresas: o banco só aparece no rodapé (itau.com.br / SAC 0800 728 0728)
-    if (!r.banco_pagador && /itau\.com\.br|0800 728 0728/.test(sem(t))) { r.banco_pagador = "itau"; r.banco_pagador_nome = "Itaú"; }
+    // não achou no topo nem nos dados do pagador: procura no comprovante todo (cabeçalho, rodapé, site, SAC),
+    // tirando a parte de quem recebeu, para não pegar o banco do recebedor
+    if (!r.banco_pagador || r.banco_pagador === "outro") {
+      // linhas "instituição:/banco:" saem (costumam ser do recebedor); o resto do texto todo vale
+      const [b3, n3] = bancoDe(t.replace(/(?:institui[cç][aã]o|banco)\s*:?[^\n]*/gi, " "));
+      if (b3 && b3 !== "outro") { r.banco_pagador = b3; r.banco_pagador_nome = n3; }
+      else if (/itau\.com\.br|0800 728 0728|4004[ -]?4828/.test(sem(t))) { r.banco_pagador = "itau"; r.banco_pagador_nome = "Itaú"; }
+    }
     const FN = { pix: "PIX", ted: "Transferência", boleto: "Boleto", cartao: "Cartão", recibo: "Recibo", outro: "Pagamento" };
     r.descricao = (FN[r.forma] || "Pagamento") + (r.favorecido ? (r.forma === "boleto" ? " – " : " para ") + r.favorecido : "");
     r.categoria = categoria(n);
@@ -431,17 +437,20 @@
     comprovante, extrato, ifood, nota, boleto, ocr, codigos, deCodigos,
     limits: async () => ({ maxPromptBytes: 262144, images: { maxCount: 1 } }),
     async json(input, opts = {}) {
-      const r = await this._json(input, opts);
+      const ctx = {};
+      const r = await this._json(input, Object.assign({}, opts, { __ctx: ctx }));
+      // texto desta leitura (várias páginas são lidas ao mesmo tempo: nada de estado compartilhado)
+      const T = ctx.texto != null ? ctx.texto : (this._texto || "");
       try {
-        const c = lojasNoTexto(this._texto || "");
-        const idt = identificacao(this._texto || ""), li = idt ? lerIdentificacao(idt) : null;
+        const c = lojasNoTexto(T);
+        const idt = identificacao(T), li = idt ? lerIdentificacao(idt) : null;
         if (li && r && typeof r === "object") {
           r.identificacao = idt;
           if (r.favorecido && r.favorecido === r.favorecido.toUpperCase()) r.favorecido = titulo(r.favorecido);
           if (li.comp) r.competencia = r.competencia || li.comp;
           if (li.texto) { const quem = r.favorecido || ""; r.descricao = li.texto + (quem ? " – " + quem : ""); }
         }
-        const dv = divisaoLojas(this._texto || "");
+        const dv = divisaoLojas(T);
         if (dv && r && typeof r === "object") r.divisao = dv;
         if (c.length && r && typeof r === "object") { r.cnpjs = [...new Set([...c, ...(r.cnpjs || [])])]; if (!r.pagador_doc || !LOJAS_CNPJ.includes(String(r.pagador_doc).replace(/\D/g, ""))) r.pagador_doc = c[0]; }
         // loja escrita na identificação (BV/CF/CX/PI/OL) manda mais que o CNPJ de quem pagou (a matriz paga por todas)
@@ -460,6 +469,7 @@
         if (cod.chave) texto += "\nChave de acesso " + cod.chave;
       }
       this._texto = texto + "\n" + String(input).slice(0, 60000);
+      if (opts.__ctx) opts.__ctx.texto = this._texto;
       if (!texto.trim() && !cod.boleto && !cod.chave) throw { code: "invalid_json", message: "Não encontrei texto no documento." };
       if (/nota fiscal brasileira/.test(input) && cod.chave && !/SAÍDAS\/DÉBITOS|REPASSE do iFood/.test(input)) {
         const r = nota(texto), k = cod.chave;
