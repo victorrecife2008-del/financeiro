@@ -155,18 +155,24 @@ function escanear(titulo, opc) {
   return new Promise((fim) => {
     let dlg = document.getElementById("dlgScan");
     if (!dlg) { dlg = document.createElement("dialog"); dlg.id = "dlgScan"; dlg.className = "scanDlg"; document.body.appendChild(dlg); }
-    const pags = [], origs = []; let foto = null, q = null, modo = "auto", pronto = false, fotoArq = null, anot = "";
+    const pags = [], origs = [], qs = [], rots = []; let foto = null, q = null, modo = "auto", pronto = false, fotoArq = null, anot = "", editar = -1;
+    // monta a página: endireita pelos cantos, gira o que a pessoa pediu e realça
+    const montarPag = (f, cq, rot, m) => { let a = Scan.endireitar(f, cq, 3400); for (let k = 0; k < (rot || 0); k++) a = Scan.girar(a); return Scan.pagina(a, m || "auto"); };
     const sair = (r) => { if (pronto) return; pronto = true; dlg.close(); fim(r); };
     dlg.onclose = () => { if (!pronto) { pronto = true; fim(null); } };
     const pedirFoto = () => {
       const i = document.createElement("input"); i.type = "file"; i.accept = "image/*"; i.setAttribute("capture", "environment");
-      i.onchange = async () => { const f = i.files && i.files[0]; if (!f) return; fotoArq = f; try { toast("Procurando as bordas do documento…"); foto = Scan.paraCanvas(await Scan.carregar(f), 4096); q = Scan.cantos(foto); tela(); } catch (e) { toast(e.message || String(e)); } };
+      i.onchange = async () => { const f = i.files && i.files[0]; if (!f) return; fotoArq = f;
+        try { toast("Recortando o documento…"); const fo = Scan.paraCanvas(await Scan.carregar(f), 4096), cq = Scan.cantos(fo);
+          // já recorta e endireita sozinho (como o CamScanner); se ficar errado, a pessoa toca em "Ajustar"
+          pags.push(montarPag(fo, cq, 0, modo)); origs.push(f); qs.push(cq); rots.push(0); foto = null; q = null; tela(); toast("");
+        } catch (e) { toast(e.message || String(e)); } };
       i.click();
     };
     const tela = () => {
       if (!foto) {
         dlg.innerHTML = `<h3>${titulo}</h3>` +
-          (pags.length ? `<p class="small">${pags.length} página(s) pronta(s).</p><div class="scanMini">${pags.map((c, i) => `<img src="${c.toDataURL("image/jpeg", 0.5)}" alt="Página ${i + 1}">`).join("")}</div>` : `<p class="small mut">Coloque o papel numa superfície escura, bem iluminado, e fotografe de cima.</p>`) +
+          (pags.length ? `<p class="small">${pags.length} página(s) pronta(s), recortada(s) sozinho. Se alguma cortou errado, toque em ✎ Ajustar.</p><div class="scanMini">${pags.map((c, i) => `<figure style="margin:0;display:inline-flex;flex-direction:column;gap:4px;align-items:center"><img src="${c.toDataURL("image/jpeg", 0.5)}" alt="Página ${i + 1}"><span style="display:flex;gap:4px"><button type="button" class="btn sm" data-sc="aj" data-i="${i}" title="Ajustar os cantos">✎ Ajustar</button><button type="button" class="btn sm" data-sc="gp" data-i="${i}" title="Girar">↻</button><button type="button" class="btn sm" data-sc="rm" data-i="${i}" title="Tirar esta página">✕</button></span></figure>`).join("")}</div>` : `<p class="small mut">Coloque o papel numa superfície escura, bem iluminado, e fotografe de cima.</p>`) +
           (pags.length && !opc.pdf ? `<label class="small" for="scAnot" style="display:block;margin:10px 0 4px">Escrito à mão no papel (opcional)</label><input id="scAnot" style="width:100%;min-height:42px;border:1px solid #ccd;border-radius:8px;padding:0 10px;box-sizing:border-box;font-size:16px" placeholder="Ex.: Equipamento · PI - Diárias 12 2026 · dividido entre BV e CF" value="${String(anot).replace(/&/g, "&amp;").replace(/"/g, "&quot;")}">` : "") +
           `<div class="scanBts"><button type="button" class="btn pri" data-sc="foto">📷 ${pags.length ? "Fotografar mais uma página" : "Abrir a câmera"}</button>` +
           (pags.length ? `<button type="button" class="btn pri" data-sc="fim">✓ Pronto: ${opc.pdf ? "anexar PDF" : "lançar despesa"}</button>` : "") + `<button type="button" class="btn" data-sc="nao">Cancelar</button></div>`;
@@ -200,8 +206,11 @@ function escanear(titulo, opc) {
       else if (a === "nao") sair(null);
       else if (a === "modo") { modo = b.dataset.v; dlg.querySelectorAll('[data-sc="modo"]').forEach((x) => x.classList.toggle("on", x === b)); }
       else if (a === "girar") { const o = foto; foto = Scan.girar(o); q = q.map((p) => [o.height - p[1], p[0]]); q = [q[3], q[0], q[1], q[2]]; tela(); }
-      else if (a === "denovo") { foto = null; q = null; tela(); pedirFoto(); }
-      else if (a === "ok") { b.disabled = true; b.textContent = "Ajustando…"; setTimeout(() => { try { pags.push(Scan.pagina(Scan.endireitar(foto, q, 3400), modo)); origs.push(fotoArq); } catch (err) { toast("Não consegui ajustar: " + (err.message || err)); } foto = null; q = null; tela(); }, 30); }
+      else if (a === "denovo") { if (editar >= 0) { [pags, origs, qs, rots].forEach((l) => l.splice(editar, 1)); editar = -1; } foto = null; q = null; tela(); pedirFoto(); }
+      else if (a === "aj") { const i = +b.dataset.i; b.disabled = true; Scan.carregar(origs[i]).then((im) => { foto = Scan.paraCanvas(im, 4096); q = qs[i].map((p) => p.slice()); editar = i; modo = pags[i]._modo || modo; tela(); }).catch((e) => toast(e.message || String(e))); }
+      else if (a === "gp") { const i = +b.dataset.i; rots[i] = ((rots[i] || 0) + 1) % 4; const c = pags[i]; const n = Scan.pagina(Scan.girar(c._alta), c._modo); pags[i] = n; tela(); }
+      else if (a === "rm") { const i = +b.dataset.i; [pags, origs, qs, rots].forEach((l) => l.splice(i, 1)); tela(); }
+      else if (a === "ok") { b.disabled = true; b.textContent = "Ajustando…"; setTimeout(() => { try { const pg = montarPag(foto, q, editar >= 0 ? rots[editar] : 0, modo); if (editar >= 0) { pags[editar] = pg; qs[editar] = q; } else { pags.push(pg); origs.push(fotoArq); qs.push(q); rots.push(0); } } catch (err) { toast("Não consegui ajustar: " + (err.message || err)); } editar = -1; foto = null; q = null; tela(); }, 30); }
       else if (a === "fim") {
         b.disabled = true; b.textContent = "Preparando…";
         const nome = "escaneado-" + new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
