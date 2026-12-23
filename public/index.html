@@ -271,6 +271,7 @@ body[data-view=balancete] .top :is(#novo,#scanBtn,label[for=auto]){display:none}
 .drop p{margin:0;font-size:13px;color:var(--mut);max-width:52ch}
 .drop input{position:absolute;width:1px;height:1px;opacity:0}
 .fila{display:grid;gap:6px;margin-top:12px}
+.sub.dsc{color:var(--ink,#1f2937);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .segSit{display:flex;gap:6px;padding:10px 12px 0;flex-wrap:wrap}
 .segSit button{flex:1 1 0;min-height:40px;border:1px solid var(--line);background:var(--card);border-radius:10px;font-weight:600;cursor:pointer;color:var(--mut);font-size:14px}
 .segSit button b{display:inline-block;min-width:22px;padding:1px 7px;border-radius:999px;background:var(--soft);color:inherit;font-size:12px;margin-left:4px}
@@ -1627,9 +1628,11 @@ function renderLanc(cs){
  $("#tLanc tbody").innerHTML=v.map(c=>{
   const p=pend(c).filter(x=>x!=="revisar");
   const conta=c.pessoal?`<span class="chip w">Pessoal</span><div class="sub">${esc(c.contaP||"?")}${c.origem?" · "+esc(c.origem):""}</div>`:esc(contaNome(c.conta));
-  const sub=[FORMAS[c.forma],c.fav&&c.fav!==c.desc?c.fav:"",c.favDoc?tipoDoc(c.favDoc)+" "+fmtDoc(c.favDoc):"",c.forma==="boleto"&&c.emissao?"emissão "+dBR(c.emissao):""].filter(Boolean).join(" · ");
+  // em destaque o fornecedor; a descrição (produtos, identificação do PIX) fica embaixo
+  const tit=c.fav||c.desc||"Sem descrição",dsc=c.fav&&c.desc&&c.desc!==c.fav?String(c.desc).replace(new RegExp("\\s*[–-]\\s*"+c.fav.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"\\s*$","i"),""):"";
+  const sub=[FORMAS[c.forma],c.favDoc?tipoDoc(c.favDoc)+" "+fmtDoc(c.favDoc):"",c.forma==="boleto"&&c.emissao?"emissão "+dBR(c.emissao):""].filter(Boolean).join(" · ");
   return `<tr><td>${esc(dBR(dataRef(c)))}</td>
-   <td><div class="ds">${esc(c.desc||c.fav||"Sem descrição")}</div><div class="sub">${esc(sub)}</div>
+   <td><div class="ds">${esc(tit)}</div>${dsc?`<div class="sub dsc">${esc(dsc)}</div>`:""}<div class="sub">${esc(sub)}</div>
     <div class="chips">${chipEst(c)}${c.auto&&!c.revisado?`<span class="chip b">Lançado sozinho</span>`:""}${p.map(x=>`<span class="chip w">${esc(x)}</span>`).join("")}</div></td>
    <td>${esc(String(catNova(c.cat)||"").split(" › ").pop())}<div class="sub">${esc([catGrupo(c.cat)!==String(catNova(c.cat)||"").split(" › ").pop()?catGrupo(c.cat):"",c.tipo].filter(Boolean).join(" · "))}${compDe(c)?" · comp. "+esc(compDe(c).split("-").reverse().join("/")):""}</div>${c.cc?`<div class="sub"><b>${esc(c.cc===RATEIO&&c.rateio?.length?"Rateio: "+c.rateio.map(x=>x.cc+" "+String(x.pct).replace(".",",")+"%").join(" · "):c.cc)}</b></div>`:""}</td>
    <td>${conta}</td>
