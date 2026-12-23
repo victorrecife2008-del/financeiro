@@ -337,7 +337,7 @@ body[data-view=balancete] .top :is(#novo,#scanBtn,label[for=auto]){display:none}
 </style>
   <section class="view" id="v-lancamentos">
     <div class="fila" id="lFila" style="margin:0 0 12px"></div>
-    <div class="card" id="apCard" style="margin-bottom:14px">
+    <div class="card" id="apCard" style="margin-bottom:14px" hidden>
       <div class="ph"><h2>A pagar</h2><span class="small mut" id="apSub">boletos e contas em aberto, de todos os meses, por vencimento</span><button type="button" class="btn sm" id="apTog" aria-expanded="true" style="margin-left:auto">Recolher</button></div>
       <div id="apCorpo">
         <div class="scroll"><table class="tb stack" id="tAp"><thead><tr><th>Vencimento</th><th>Favorecido</th><th>Emissão</th><th>Situação</th><th class="num">Valor</th><th></th></tr></thead><tbody></tbody></table></div>
@@ -1458,7 +1458,7 @@ $("#mais").insertAdjacentHTML("beforeend",`<div style="border-top:1px solid var(
 $("#maisBt").addEventListener("click",()=>$("#mais").classList.toggle("on"));
 document.addEventListener("click",e=>{if(!e.target.closest("#mais,#maisBt"))$("#mais").classList.remove("on")});
 function rota(){
- if(location.hash==="#apagar"){history.replaceState(null,"","#lancamentos");setTimeout(()=>{$("#apCard")?.scrollIntoView({behavior:"smooth",block:"start"})},80)}
+ if(location.hash==="#apagar"){history.replaceState(null,"","#lancamentos");lSit="ap";setTimeout(()=>{render();$("#segSit")?.scrollIntoView({behavior:"smooth",block:"start"})},80)}
  const h=location.hash.slice(1);view=VIEWS.some(v=>v[0]===h)?h:"painel";
  document.querySelectorAll(".view").forEach(s=>s.classList.toggle("on",s.id==="v-"+view));document.body.dataset.view=view;
  document.querySelectorAll("[data-v]").forEach(a=>a.classList.toggle("on",a.dataset.v===view));
@@ -1547,7 +1547,9 @@ document.addEventListener("change",e=>{if(e.target.id!=="lojaG")return;lojaG=e.t
 // lista de Despesas: além do mês/período pela data de sempre, mostra o boleto a pagar que ENTROU no período
 // (emissão ou dia em que foi lançado), mesmo vencendo no mês seguinte
 function doLista(){const cs=doMes(),ja=new Set(cs.map(c=>c.id));
- const extra=porLojaG(todos().filter(c=>c.situacao==="apagar"&&!ja.has(c.id)&&naFaixa(c.emissao||dataCriado(c.criado))));
+ // e os boletos em aberto já vencidos de meses anteriores (para não esquecer nenhum)
+ const ini=per?per.de:ym+"-01";
+ const extra=porLojaG(todos().filter(c=>c.situacao==="apagar"&&!ja.has(c.id)&&(naFaixa(c.emissao||dataCriado(c.criado))||(c.venc&&c.venc<ini))));
  extra.forEach(c=>c._entrou=true);return cs.concat(extra).sort((a,b)=>dataRef(a).localeCompare(dataRef(b)))}
 function doMes(){return porLojaG(todos().filter(c=>naFaixa(dataRef(c)))).sort((a,b)=>dataRef(a).localeCompare(dataRef(b)))}
 const soma=a=>a.reduce((s,c)=>s+(+c.valor||0),0);
