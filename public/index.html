@@ -1833,6 +1833,23 @@ document.getElementById("nfScan")?.addEventListener("click",async()=>{if(precisa
  const fs=await window.__escanear("Escanear nota fiscal e boleto (uma página de cada vez)");if(fs&&fs.length)processar(fs,{fila:$("#nfFila")})});
 document.getElementById("scanBtn")?.addEventListener("click",async()=>{if(precisaDb())return;if(!window.__escanear){toast("O scanner ainda está carregando. Tente de novo.",true);return}
  const fs=await window.__escanear("Escanear boleto, nota ou comprovante");if(fs&&fs.length){if(view==="notas")processar(fs,{fila:$("#nfFila")});else processar(fs)}});
+// ao colocar um documento: o app oferece primeiro o scanner (recorta, endireita e deixa legível)
+const ESCOLHA_SCAN={auto:{t:"Escanear comprovante, boleto ou nota"},nfIn:{t:"Escanear nota fiscal e boleto"},cArq:{t:"Escanear comprovante",pdf:true,nome:"comprovante"},cNfArq:{t:"Escanear nota fiscal",pdf:true,nome:"nota-fiscal"},cDocs:{t:"Escanear documento",pdf:true,nome:"documento"},nfLinha:{t:"Escanear nota fiscal",pdf:true,nome:"nota-fiscal"}};
+document.addEventListener("click",e=>{
+ const inp=e.target;if(!(inp instanceof HTMLInputElement)||inp.type!=="file"||!ESCOLHA_SCAN[inp.id])return;
+ if(inp._direto){inp._direto=false;return}
+ if(!window.__escanear)return;
+ e.preventDefault();e.stopPropagation();
+ const o=ESCOLHA_SCAN[inp.id];let d=$("#dlgEsc");if(!d){d=document.createElement("dialog");d.id="dlgEsc";d.className="scanDlg";document.body.append(d)}
+ d.innerHTML=`<h3>Colocar documento</h3><p class="small mut">Escanear recorta o papel, endireita e deixa mais fácil de ler.</p><div class="scanBts" style="flex-direction:column;align-items:stretch"><button type="button" class="btn pri" data-esc="scan">📷 Escanear (recomendado)</button><button type="button" class="btn" data-esc="arq">📎 Escolher arquivo</button><button type="button" class="btn" data-esc="nao">Cancelar</button></div>`;
+ d.onclick=async ev=>{const b=ev.target.closest("[data-esc]");if(!b)return;d.close();
+  if(b.dataset.esc==="arq"){inp._direto=true;inp.click();return}
+  if(b.dataset.esc!=="scan")return;
+  const fs=await window.__escanear(o.t,{pdf:!!o.pdf,nome:o.nome});if(!fs||!fs.length)return;
+  // envio de despesa: vai direto para a leitura (mantém a foto original para o código de barras)
+  if(!o.pdf){if(inp.id==="nfIn"||view==="notas")processar(fs,{fila:$("#nfFila")});else processar(fs);return}
+  const dt=new DataTransfer();fs.forEach(f=>dt.items.add(f));inp.files=dt.files;inp.dispatchEvent(new Event("change",{bubbles:true}))};
+ d.showModal()},true);
 autoIn.addEventListener("change",()=>{const fs=[...autoIn.files];autoIn.value="";if(fs.length)processar(fs)});
 drop.addEventListener("dragover",e=>{e.preventDefault();drop.classList.add("on")});
 drop.addEventListener("dragleave",()=>drop.classList.remove("on"));

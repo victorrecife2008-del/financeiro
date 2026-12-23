@@ -93,7 +93,7 @@ const Scan = (() => {
   function pagina(alta, modo) { const base = reduzir(alta, 1700), m = modo === 'auto' ? melhorModo(base) : modo, c = filtrar(base, m); c._alta = alta; c._modo = m; return c; }
   function trocarModo(c, m) { if (!c._alta) return c; const o = filtrar(reduzir(c._alta, 1700), m); o._alta = c._alta; o._modo = m; return o; }
   function girar(c) { const o = document.createElement('canvas'); o.width = c.height; o.height = c.width; const x = o.getContext('2d'); x.translate(o.width, 0); x.rotate(Math.PI / 2); x.drawImage(c, 0, 0); return o; }
-  function pdf(paginas) { return new Blob([Pdf.gerar(paginas, paginas.map((c, i) => ({ img: i, wMm: 210, hMm: Math.round(210 * c.height / c.width) })), 0.75)], { type: 'application/pdf' }); }
+  function pdf(paginas) { return new Blob([Pdf.gerar(paginas, paginas.map((c, i) => ({ img: i, wMm: 210, hMm: Math.round(210 * c.height / c.width) })), 0.85)], { type: 'application/pdf' }); }
   return { carregar, paraCanvas, cantos, endireitar, filtrar, girar, pdf, reduzir, pagina, trocarModo, melhorModo, MODOS };
 })();
 
@@ -150,7 +150,8 @@ const Pdf = (() => {
 
 const NOME_MODO = { auto: "✨ Automático", realce: "Realçado", pb: "Preto e branco", cor: "Cor original" };
 const toast = (t) => (window.__fin && window.__fin.toast ? window.__fin.toast(t) : alert(t));
-function escanear(titulo) {
+function escanear(titulo, opc) {
+  opc = opc || {};
   return new Promise((fim) => {
     let dlg = document.getElementById("dlgScan");
     if (!dlg) { dlg = document.createElement("dialog"); dlg.id = "dlgScan"; dlg.className = "scanDlg"; document.body.appendChild(dlg); }
@@ -166,9 +167,9 @@ function escanear(titulo) {
       if (!foto) {
         dlg.innerHTML = `<h3>${titulo}</h3>` +
           (pags.length ? `<p class="small">${pags.length} página(s) pronta(s).</p><div class="scanMini">${pags.map((c, i) => `<img src="${c.toDataURL("image/jpeg", 0.5)}" alt="Página ${i + 1}">`).join("")}</div>` : `<p class="small mut">Coloque o papel numa superfície escura, bem iluminado, e fotografe de cima.</p>`) +
-          (pags.length ? `<label class="small" for="scAnot" style="display:block;margin:10px 0 4px">Escrito à mão no papel (opcional)</label><input id="scAnot" style="width:100%;min-height:42px;border:1px solid #ccd;border-radius:8px;padding:0 10px;box-sizing:border-box;font-size:16px" placeholder="Ex.: Equipamento · PI - Diárias 12 2026 · dividido entre BV e CF" value="${String(anot).replace(/&/g, "&amp;").replace(/"/g, "&quot;")}">` : "") +
+          (pags.length && !opc.pdf ? `<label class="small" for="scAnot" style="display:block;margin:10px 0 4px">Escrito à mão no papel (opcional)</label><input id="scAnot" style="width:100%;min-height:42px;border:1px solid #ccd;border-radius:8px;padding:0 10px;box-sizing:border-box;font-size:16px" placeholder="Ex.: Equipamento · PI - Diárias 12 2026 · dividido entre BV e CF" value="${String(anot).replace(/&/g, "&amp;").replace(/"/g, "&quot;")}">` : "") +
           `<div class="scanBts"><button type="button" class="btn pri" data-sc="foto">📷 ${pags.length ? "Fotografar mais uma página" : "Abrir a câmera"}</button>` +
-          (pags.length ? `<button type="button" class="btn pri" data-sc="fim">✓ Pronto: lançar despesa</button>` : "") + `<button type="button" class="btn" data-sc="nao">Cancelar</button></div>`;
+          (pags.length ? `<button type="button" class="btn pri" data-sc="fim">✓ Pronto: ${opc.pdf ? "anexar PDF" : "lançar despesa"}</button>` : "") + `<button type="button" class="btn" data-sc="nao">Cancelar</button></div>`;
       } else {
         dlg.innerHTML = `<h3>Ajuste os cantos</h3><p class="small mut">Arraste as 4 bolinhas até os cantos do documento.</p>` +
           `<div id="scArea" class="scArea"><canvas id="scCv"></canvas>${[0, 1, 2, 3].map((k) => `<div class="scH" data-k="${k}"></div>`).join("")}</div>` +
@@ -208,6 +209,8 @@ function escanear(titulo) {
         const an = (dlg.querySelector("#scAnot") || {}).value || anot; anot = an;
         // arquivo final em alta resolução (a miniatura da tela é menor): leitura do texto e do código de barras melhor
         const finais = pags.map((c) => { try { return c._alta ? Scan.filtrar(Scan.reduzir(c._alta, 3000), c._modo) : c; } catch (e) { return c; } });
+        // anexar documento: um PDF só, com todas as páginas recortadas e endireitadas
+        if (opc.pdf) { setTimeout(() => { try { sair([new File([Scan.pdf(finais)], (opc.nome || nome) + ".pdf", { type: "application/pdf" })]); } catch (e) { toast("Não consegui montar o PDF: " + (e.message || e)); sair(null); } }, 20); return; }
         Promise.all(finais.map((c, i) => new Promise((ok) => c.toBlob((bl) => { const f = new File([bl], nome + (pags.length > 1 ? "-pag" + (i + 1) : "") + ".jpg", { type: "image/jpeg" }); f._orig = origs[i] || null; if (an.trim()) f._anot = an.trim(); ok(f); }, "image/jpeg", 0.92)))).then(sair);
       }
     };
