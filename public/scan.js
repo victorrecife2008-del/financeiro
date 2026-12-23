@@ -154,7 +154,7 @@ function escanear(titulo) {
   return new Promise((fim) => {
     let dlg = document.getElementById("dlgScan");
     if (!dlg) { dlg = document.createElement("dialog"); dlg.id = "dlgScan"; dlg.className = "scanDlg"; document.body.appendChild(dlg); }
-    const pags = [], origs = []; let foto = null, q = null, modo = "auto", pronto = false, fotoArq = null;
+    const pags = [], origs = []; let foto = null, q = null, modo = "auto", pronto = false, fotoArq = null, anot = "";
     const sair = (r) => { if (pronto) return; pronto = true; dlg.close(); fim(r); };
     dlg.onclose = () => { if (!pronto) { pronto = true; fim(null); } };
     const pedirFoto = () => {
@@ -166,6 +166,7 @@ function escanear(titulo) {
       if (!foto) {
         dlg.innerHTML = `<h3>${titulo}</h3>` +
           (pags.length ? `<p class="small">${pags.length} página(s) pronta(s).</p><div class="scanMini">${pags.map((c, i) => `<img src="${c.toDataURL("image/jpeg", 0.5)}" alt="Página ${i + 1}">`).join("")}</div>` : `<p class="small mut">Coloque o papel numa superfície escura, bem iluminado, e fotografe de cima.</p>`) +
+          (pags.length ? `<label class="small" for="scAnot" style="display:block;margin:10px 0 4px">Escrito à mão no papel (opcional)</label><input id="scAnot" style="width:100%;min-height:42px;border:1px solid #ccd;border-radius:8px;padding:0 10px;box-sizing:border-box;font-size:16px" placeholder="Ex.: Equipamento · PI - Diárias 12 2026 · dividido entre BV e CF" value="${String(anot).replace(/&/g, "&amp;").replace(/"/g, "&quot;")}">` : "") +
           `<div class="scanBts"><button type="button" class="btn pri" data-sc="foto">📷 ${pags.length ? "Fotografar mais uma página" : "Abrir a câmera"}</button>` +
           (pags.length ? `<button type="button" class="btn pri" data-sc="fim">✓ Pronto: lançar despesa</button>` : "") + `<button type="button" class="btn" data-sc="nao">Cancelar</button></div>`;
       } else {
@@ -191,6 +192,7 @@ function escanear(titulo) {
       area.addEventListener("pointermove", (e) => { if (ativo < 0) return; q[ativo] = pos(e); desenhar(); e.preventDefault(); });
       const solta = () => { ativo = -1; }; area.addEventListener("pointerup", solta); area.addEventListener("pointercancel", solta);
     };
+    dlg.oninput = (e) => { if (e.target && e.target.id === "scAnot") anot = e.target.value; };
     dlg.onclick = (e) => {
       const b = e.target.closest("[data-sc]"); if (!b) return; const a = b.dataset.sc;
       if (a === "foto") pedirFoto();
@@ -203,7 +205,8 @@ function escanear(titulo) {
         b.disabled = true; b.textContent = "Preparando…";
         const nome = "escaneado-" + new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
         // cada página vira uma foto (boleto numa, nota na outra): o app lê uma a uma e liga a nota ao boleto
-        Promise.all(pags.map((c, i) => new Promise((ok) => c.toBlob((bl) => { const f = new File([bl], nome + (pags.length > 1 ? "-pag" + (i + 1) : "") + ".jpg", { type: "image/jpeg" }); f._orig = origs[i] || null; ok(f); }, "image/jpeg", 0.88)))).then(sair);
+        const an = (dlg.querySelector("#scAnot") || {}).value || anot; anot = an;
+        Promise.all(pags.map((c, i) => new Promise((ok) => c.toBlob((bl) => { const f = new File([bl], nome + (pags.length > 1 ? "-pag" + (i + 1) : "") + ".jpg", { type: "image/jpeg" }); f._orig = origs[i] || null; if (an.trim()) f._anot = an.trim(); ok(f); }, "image/jpeg", 0.88)))).then(sair);
       }
     };
     tela(); pedirFoto();

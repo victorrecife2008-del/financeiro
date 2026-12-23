@@ -1120,7 +1120,7 @@ const hoje=()=>ymd(new Date());
 const dBR=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||"")?s.split("-").reverse().join("/"):"";
 const okData=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||"")?s:"";
 const nomeMes=ym=>{const[y,m]=ym.split("-").map(Number);const s=new Date(y,m-1,1).toLocaleDateString("pt-BR",{month:"long",year:"numeric"});return s[0].toUpperCase()+s.slice(1)};
-const contaNome=id=>([...BANCOS,{id:"caixa",nome:"Caixa (dinheiro)"}].find(b=>b.id===id)||{nome:id==="outra"?"Outra conta da empresa":(id||"—")}).nome;
+const contaNome=id=>([...BANCOS,{id:"caixa",nome:"Caixa (dinheiro)"}].find(b=>b.id===id)||{nome:id==="outra"?"Outra conta da empresa":(id||"A definir (extrato)")}).nome;
 // ----- documentos da despesa: nenhum arquivo é substituído; o anterior fica guardado em "docs" -----
 const tipoArq=c=>c.arqTipo||(c.situacao==="apagar"?"Boleto":"Comprovante");
 function docsDe(c){const L=[];const add=(id,nome,tipo,pag)=>{if(id&&!L.some(x=>x.id===id&&(x.pag||0)===(pag||0)))L.push({id,nome:nome||"arquivo",tipo,pag})};
@@ -1498,6 +1498,7 @@ async function nomePorCnpj(cnpj){const d=String(cnpj||"").replace(/\D/g,"");if(d
  return (await infoCnpj(d)).nome||""}
 // categoria pelo nome do fornecedor, descrição, produtos da nota ou atividade (CNAE) do CNPJ
 const REGRAS_CAT=[
+ [/equipamento|maquina|forno|freezer|geladeira|refrigerador|batedeira|masseira|fogao|chapa|ar condicionado|computador|notebook|impressora/,"Investimentos (fora do resultado) › Compra de equipamentos"],
  [/\bdiarias?\b|diarista|freela|mao de obra extra|\bextras?\b/,"Pessoal › Mão de obra extra"],
  [/seguranca|vigia|vigilante|guarda (de )?rua/,"Ocupação e utilidades › Segurança e monitoramento"],
  [/\bceasa\b/,"Insumos e mercadorias › Hortifrúti / CEASA"],
@@ -1521,7 +1522,7 @@ const REGRAS_CAT=[
  [/bebida|refrigerante|cerveja|ambev|coca.?cola|heineken|solar br|agua mineral|sucos/,"Insumos e mercadorias › Bebidas"],
  [/hortifrut|ceasa|verdura|legume|\bfrutas\b|hortalica/,"Insumos e mercadorias › Hortifrúti / CEASA"],
  [/grafica|impress|panfleto|adesivo|cardapio/,"Marketing e vendas › Material gráfico"],
- [/publicidade|propaganda|marketing|agencia|meta platforms|facebook|google ads|instagram|influenc/,"Marketing e vendas › Anúncios e patrocínios"],
+ [/publicidade|propaganda|marketing|agencia (de )?(marketing|publicidade|propaganda|comunicacao)|agencia digital|meta platforms|facebook|google ads|instagram|influenc/,"Marketing e vendas › Anúncios e patrocínios"],
  [/simples nacional|\bdas\b|receita federal|\bdarf\b/,"Impostos › Federais (DAS / Simples)"],[/sefaz|\bicms\b|secretaria da fazenda/,"Impostos › Estaduais (ICMS)"],[/\biss\b|prefeitura|taxa municipal|alvara/,"Impostos › Municipais (ISS e taxas)"],
  [/\bfgts\b|caixa economica.*fgts/,"Pessoal › FGTS"],[/\binss\b|\bgps\b|previdencia/,"Pessoal › INSS"],[/vale.?transporte|\bvt\b|urbana|grande recife/,"Pessoal › Vale-transporte"],
  [/plano de saude|unimed|hapvida|amil|bradesco saude|sulamerica/,"Pessoal › Plano de saúde"],[/fardamento|uniforme/,"Pessoal › Fardamento"],[/cesta basica/,"Pessoal › Cestas básicas"],[/salario|folha de pagamento|adiantamento salarial/,"Pessoal › Salários"],
@@ -1681,8 +1682,9 @@ function montar(r,arq,nome){
  const venc=okData(r.vencimento),emissao=okData(r.emissao),pg=okData(r.data_pagamento);
  const tipo=TIPOS.includes(r.tipo)?r.tipo:"Despesa";
  const cat=CATS[tipo].includes(catNova(r.categoria))?catNova(r.categoria):(CATS[tipo].includes(CAT_PADRAO)?CAT_PADRAO:CATS[tipo][0]);
- const pessoal=r.pagador_tipo==="PF";
- const bid=BANCOS.some(b=>b.id===r.banco_pagador)?r.banco_pagador:"outra";
+ // boleto a pagar: quem aparece como "pagador" é só o sacado; o banco e a conta vêm do extrato (OFX)
+ const pessoal=r.pagador_tipo==="PF"&&situacao==="pago";
+ const bid=situacao==="apagar"?"":BANCOS.some(b=>b.id===r.banco_pagador)?r.banco_pagador:"";
  const valor=Math.round((parseFloat(String(r.valor).replace(",","."))||0)*100)/100;
  const fav=String(r.favorecido||"").trim().slice(0,120);
  const doc={forma,situacao,data:situacao==="pago"?(pg||emissao||hoje()):"",emissao,venc:venc||(situacao==="apagar"?(emissao||hoje()):""),valor,fav,favDoc:String(r.favorecido_doc||"").toUpperCase().replace(/[^0-9A-Z]/g,"").slice(0,14),
@@ -1707,6 +1709,14 @@ function montar(r,arq,nome){
 // Envio em lote: vários arquivos de uma vez e PDFs com vários comprovantes (um por página).
 // Nada para o lote: o que não der para ler vira uma despesa "para revisar" com o arquivo anexado.
 const PARECE_COMPROV=/(comprovante|pix|transfer|ted\b|doc\b|boleto|pagamento|pago|autentica|valor)/i;
+// o que a pessoa escreveu à mão no papel (digitado no scanner): mesma leitura da "identificação" do PIX
+function aplicarAnot(r,a){const L=window.LeitorLocal;if(!L||!a)return;
+ const li=L.lerIdentificacao(a);r.identificacao=a;
+ if(li.texto){const quem=r.favorecido||"";r.descricao=li.texto+(quem&&!nomeGenerico(quem)?" – "+quem:"")}
+ if(li.comp)r.competencia=li.comp;
+ let loja=li.loja;if(!loja){const n=a.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();const m=n.match(/\b(bv|cf|cx|pi|ol|boa viagem|casa forte|caxanga|piedade|olinda)\b/);if(m)loja=L.lerIdentificacao(m[1]).loja}
+ if(loja){r.pagador_doc=loja;r.cnpjs=[loja,...(r.cnpjs||[]).filter(x=>!/^26135660/.test(String(x).replace(/\D/g,"")))];r.lojaIdent=loja}
+ const dv=L.divisaoLojas(a);if(dv)r.divisao=dv}
 async function dividirPdf(f){
  try{const {pdf,out}=await paginas(f,60);
   if(pdf.numPages<2)return null;
@@ -1751,9 +1761,10 @@ async function processar(files,o={}){
   try{
    const r=it.texto!=null?await sample.json(PROMPT+"\n\nTexto do documento:\n<<<\n"+it.texto+"\n>>>",{modelTier:"quick"}):await extrair(it.f);
    if(!r||typeof r!=="object"||!(parseFloat(String(r.valor).replace(",","."))>0))throw new Error("sem valor");
+   if(it.f&&it.f._anot)aplicarAnot(r,it.f._anot);
    const doc=montar(r,it.up.id,it.nome);if(it.pag)doc.arqPag=it.pag;
    if(nomeGenerico(doc.fav)&&doc.favDoc){const n=await nomePorCnpj(doc.favDoc);if(n){doc.fav=n;if(nomeGenerico(doc.desc))doc.desc=n}}
-   if(doc.tipo==="Despesa"&&r.identificacao){const c=catPorTexto(r.identificacao);if(c){doc.cat=c;doc.catAuto=true}}
+   if(doc.tipo==="Despesa"&&r.identificacao){const c=catPorTexto(r.identificacao);if(c){doc.cat=c;doc.catAuto=true;if(/^Investimentos/.test(c))doc.tipo="Investimento"}}
    if(!doc.memo&&!doc.catAuto&&doc.tipo==="Despesa"){let c=catPorTexto(doc.fav,r.favorecido,r.descricao,doc.desc);
     if(!c&&doc.favDoc){const i=await infoCnpj(doc.favDoc);c=catPorTexto(i.cnae,i.razao);if(i.cnae)doc.cnae=i.cnae}
     if(c){doc.cat=c;doc.catAuto=true}}
@@ -1796,7 +1807,7 @@ opts($("#fConta"),[...BANCOS.map(b=>[b.id,b.nome]),["outra","Outra conta da empr
 opts($("#fTipo"),TIPOS.map(t=>[t,t]),"Todos os tipos");
 opts($("#cTipo"),TIPOS.map(t=>[t,t]));
 opts($("#cForma"),Object.entries(FORMAS));
-opts($("#cConta"),[...BANCOS.map(b=>[b.id,b.nome]),["outra","Outra conta da empresa"]]);
+opts($("#cConta"),[["","A definir (pelo extrato)"],...BANCOS.map(b=>[b.id,b.nome]),["outra","Outra conta da empresa"]]);
 const setCats=(atual)=>{const l=[...CATS[$("#cTipo").value]];if(typeof atual==="string")atual=catNova(atual);if(typeof atual==="string"&&atual&&!l.includes(atual))l.push(atual);
  const tops=l.filter(c=>!c.includes(" › "));let h="";
  for(const t of tops){const filhos=l.filter(c=>c.startsWith(t+" › "));h+=filhos.length?`<optgroup label="${esc(t)}"><option value="${esc(t)}">${esc(t)} (geral)</option>${filhos.map(c=>`<option value="${esc(c)}">${esc(c.slice(t.length+3))}</option>`).join("")}</optgroup>`:`<option value="${esc(t)}">${esc(t)}</option>`}
@@ -1883,7 +1894,7 @@ function abrir(id,base){
  $("#cTipo").value=c.tipo||"Despesa";setCats(c.cat);if(c.cat)$("#cCat").value=catNova(c.cat);
  $("#cComp").value=c.comp||compDe(c)||"";optsCc(c.cc||"");ratRender(c.rateio);togRat();$("#cMemo").hidden=!(c.memo&&!id);if(c.memo&&!id)$("#cMemo").textContent="Categoria e centro de custo vieram do último lançamento deste fornecedor. Confira.";
  $("#cPes").checked=!!c.pessoal;togPes();togSit();
- $("#cConta").value=c.conta||"itau";$("#cContaP").value=c.contaP||"";$("#cOrig").value=c.origem||"";$("#cOrigObs").value=c.origObs||"";
+ $("#cConta").value=id?(c.conta||""):"itau";$("#cContaP").value=c.contaP||"";$("#cOrig").value=c.origem||"";$("#cOrigObs").value=c.origObs||"";
  $("#cObs").value=c.obs||"";$("#cArq").value="";
  $("#cArqAtual").textContent=c.arq?tipoArq(c)+": "+(c.arqNome||"anexado")+" (se escolher outro, este continua guardado)":(assets?"":"Só editores do app podem anexar arquivos.");
  $("#cDocs").value="";{const L=docsDe(c);$("#cDocsLista").innerHTML=L.length?`<span class="small mut" style="width:100%">Documentos guardados (${L.length}):</span>`+L.map(d=>`<a href="${url(d.id)}"${d.pag?` data-pag="${+d.pag}"`:""} target="_blank" rel="noopener" title="${esc(d.nome)}">📎 ${esc(d.tipo)}</a>`).join(""):""}

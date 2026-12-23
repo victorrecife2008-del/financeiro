@@ -57,10 +57,16 @@
     }
     return "";
   }
+  // CNPJ numérico só vale com dígito verificador certo (evita pegar pedaço da linha digitável do boleto)
+  function cnpjOk(c) {
+    c = String(c || "").replace(/\D/g, ""); if (c.length !== 14 || /^(\d)\1+$/.test(c)) return false;
+    const dv = (b) => { let s = 0, p = b.length - 7; for (let i = 0; i < b.length; i++) { s += +b[i] * p--; if (p < 2) p = 9; } const r = s % 11; return r < 2 ? 0 : 11 - r; };
+    const d1 = dv(c.slice(0, 12)), d2 = dv(c.slice(0, 12) + d1); return d1 === +c[12] && d2 === +c[13];
+  }
   function docDe(s) {
     if (!s) return { doc: "", pf: false };
     const cnpj = s.match(/[0-9A-Z]{2}\.?[0-9A-Z]{3}\.?[0-9A-Z]{3}\/?[0-9A-Z]{4}-?\d{2}/);
-    if (cnpj && /\//.test(cnpj[0]) || cnpj && so(cnpj[0]).length === 14 && /\d{14}/.test(so(cnpj[0]))) return { doc: so(cnpj[0]), pf: false };
+    if (cnpj && /\//.test(cnpj[0]) || cnpj && so(cnpj[0]).length === 14 && /\d{14}/.test(so(cnpj[0])) && cnpjOk(cnpj[0])) return { doc: so(cnpj[0]), pf: false };
     const cpf = s.match(/\d{3}\.\d{3}\.\d{3}-\d{2}/);
     if (cpf) return { doc: so(cpf[0]), pf: true };
     if (/[*•x]{3}\.?\d{3}\.?\d{3}-?[*•x]{2}/i.test(s) || /\bcpf\b/i.test(s)) return { doc: "", pf: true };
@@ -107,7 +113,7 @@
     if (/plano de saude|hapvida|unimed|amil|bradesco saude/.test(n)) return P + "Plano de saúde";
     if (/\biss\b|prefeitura|taxa de licenca/.test(n)) return I + "Municipais (ISS e taxas)";
     if (/icms|sefaz|gnre|\bdae\b/.test(n)) return I + "Estaduais (ICMS)";
-    if (/\bdas\b|darf|simples nacional|receita federal|pis|cofins|irpj|csll/.test(n)) return I + "Federais (DAS / Simples)";
+    if (/\bpgdas|\bdas[- ]?(simples|mei)\b|documento de arrecadacao do simples|darf|simples nacional|receita federal|\bpis\b|cofins|irpj|csll/.test(n)) return I + "Federais (DAS / Simples)";
     if (/fgts/.test(n)) return P + "FGTS";
     if (/\binss\b|\bgps\b/.test(n)) return P + "INSS";
     if (/ferias/.test(n)) return P + "Férias";
@@ -122,7 +128,7 @@
     if (/manutencao|conserto|reparo|refrigeracao|eletricista|encanador|assistencia tecnica/.test(n)) return MO + "Manutenção e consertos";
     if (/limpeza/.test(n)) return MO + "Materiais de limpeza";
     if (/papelaria|escritorio/.test(n)) return MO + "Material de escritório";
-    if (/marketing|publicidade|agencia|anuncio|impulsionamento/.test(n)) return "Marketing e vendas › Agência";
+    if (/marketing|publicidade|agencia (de )?(marketing|publicidade|propaganda|comunicacao)|agencia digital|anuncio|impulsionamento/.test(n)) return "Marketing e vendas › Agência";
     if (/grafica|panfleto|cardapio impresso/.test(n)) return "Marketing e vendas › Material gráfico";
     if (/ceasa|hortifruti|verdura|frutas/.test(n)) return "Insumos e mercadorias › Hortifrúti / CEASA";
     if (/embalage|descartave|caixa de pizza|embalex/.test(n)) return /caixa de pizza|embalex/.test(n) ? "Insumos e mercadorias › Caixas de pizza" : "Insumos e mercadorias › Embalagens e descartáveis";
@@ -165,7 +171,9 @@
     if (!r.valor) { const vs = [...n.matchAll(new RegExp("r\\$\\s?(" + DIN + ")", "g"))].map(m => num(m[1])); if (vs.length) r.valor = Math.max(...vs); }
     r.vencimento = rotuloData(n, ["data de vencimento", "vencimento"]) || r.vencimento;
     r.emissao = rotuloData(n, ["data do documento", "data de emissao", "emissao", "data do processamento"]);
-    const pago = /comprovante|pagamento (efetuado|realizado|confirmado)|transferencia (realizada|efetuada|enviada)|pix (enviado|realizado|efetuado)|autenticacao|pago em|realizad[oa] em|efetuad[oa] em|transacao concluida/.test(n);
+    // boleto: data do documento/processamento costuma vir na linha de baixo do rótulo; vale a data mais recente antes do vencimento
+    if (!r.emissao && r.vencimento && /data (do documento|de processamento|do processamento|processamento)/.test(n)) { const ds = datas(t).map((d) => d.v).filter((v) => v < r.vencimento && v >= "2000").sort(); if (ds.length) r.emissao = ds[ds.length - 1]; }
+    const pago = /comprovante(?! de (pagamento|entrega) do sacado)|pagamento (efetuado|realizado|confirmado)|transferencia (realizada|efetuada|enviada)|pix (enviado|realizado|efetuado)|autenticacao|pago em|realizad[oa] em|efetuad[oa] em|transacao concluida/.test(n.replace(/autenticacao mecanica/g, ""));
     if (r.forma === "boleto" && !pago) r.situacao = "apagar";
     if (r.situacao === "pago") {
       r.data_pagamento = rotuloData(n, ["data do pagamento", "data de pagamento", "data da transferencia", "data da transacao", "data da operacao", "pago em", "realizad[oa] em", "efetuad[oa] em", "data e hora", "data/hora", "data"]);
@@ -183,7 +191,7 @@
     r.pagador_tipo = dOrig.doc ? (dOrig.pf ? "PF" : "PJ") : (dOrig.pf ? "PF" : "");
     r.pagador_doc = dOrig.doc || "";
     { const e = t.replace(/\s+/g, "").match(/E\d{8}\d{8,12}[A-Za-z0-9]{8,14}/); r.e2e = e ? e[0].slice(0, 32).toUpperCase() : ""; }
-    r.cnpjs = [...new Set([...t.matchAll(/\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}/g)].map(m => m[0].replace(/\D/g, "")))];
+    r.cnpjs = [...new Set([...t.matchAll(/\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}/g)].filter(m => /[./-]/.test(m[0]) || cnpjOk(m[0])).map(m => m[0].replace(/\D/g, "")))];
     const [bid, bnome] = bancoDe(orig || "");
     r.banco_pagador = bid; r.banco_pagador_nome = bnome;
     if (!r.banco_pagador) { const [b2, n2] = bancoDe(t.slice(0, 300)); r.banco_pagador = b2; r.banco_pagador_nome = n2; }
