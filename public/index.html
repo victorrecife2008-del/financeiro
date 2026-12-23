@@ -356,6 +356,7 @@ body[data-view=balancete] .top :is(#novo,#scanBtn,label[for=auto]){display:none}
         <select id="fConta" aria-label="Conta"></select>
         <select id="fTipo" aria-label="Tipo"></select>
         <select id="fCat" aria-label="Categoria"><option value="">Todas as categorias</option></select>
+        <select id="fFav" aria-label="Fornecedor"><option value="">Todos os fornecedores</option></select>
         <select id="fPend" aria-label="Situação"><option value="">Todas as situações</option><option value="rev">Para revisar</option><option value="pend">Com pendência</option><option value="ap">A pagar</option><option value="pg">Pagas</option><option value="pes">Conta pessoal</option><option value="nf">Nota pendente</option></select>
       </div>
       <div style="display:flex;justify-content:flex-end;padding:0 12px 8px"><button type="button" class="btn sm" data-zipdocs title="Baixa todos os comprovantes, boletos e notas das despesas do mês num .zip">⬇ Documentos do mês (.zip)</button></div>
@@ -1032,7 +1033,7 @@ table.bl tr.ds{cursor:pointer}table.bl tr.ds td:first-child::before{content:"▸
   </div>
   <div class="dois">
     <div class="f"><label for="cValor">Valor (R$)</label><input id="cValor" inputmode="decimal" placeholder="0,00"></div>
-    <div class="f"><label for="cFav">Fornecedor / favorecido</label><input id="cFav" placeholder="Quem recebeu"></div>
+    <div class="f"><label for="cFav">Fornecedor / favorecido</label><input id="cFav" list="dlFav" autocomplete="off" placeholder="Escolha da lista ou digite um novo"><datalist id="dlFav"></datalist></div>
     <div class="f"><label for="cDoc">CNPJ ou CPF</label><input id="cDoc" inputmode="text" autocomplete="off" placeholder="00.000.000/0000-00"><span class="small" id="cDocSt"></span></div>
   </div>
   <div class="f"><label for="cDesc">Descrição</label><input id="cDesc" placeholder="Ex.: compra de freezer, material da obra"></div>
@@ -1628,6 +1629,11 @@ function renderLanc(cs){
   if(sel&&!Object.values(g).some(x=>x.has(sel.slice(2)))&&!(sel.startsWith("g:")&&g[sel.slice(2)])){const k=sel.slice(2),gr=k.split(" › ")[0];(g[gr]=g[gr]||new Set()).add(k)}
   el.innerHTML=`<option value="">Todas as categorias</option>`+Object.keys(g).sort((a,b)=>a.localeCompare(b,"pt")).map(gr=>`<optgroup label="${esc(gr)}"><option value="g:${esc(gr)}">${esc(gr)} (todas)</option>${[...g[gr]].filter(k=>k!==gr).sort((a,b)=>a.localeCompare(b,"pt")).map(k=>`<option value="c:${esc(k)}">${esc(k.split(" › ").slice(1).join(" › ")||k)}</option>`).join("")}</optgroup>`).join("");
   el.value=sel;if(el.value!==sel)el.value=""}
+ // fornecedor: os que aparecem na lista, em ordem alfabética
+ const chFav=c=>String(c.fav||"").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\s+/g," ");
+ {const el=$("#fFav"),sel=el.value,m=new Map();cs.forEach(c=>{const k=chFav(c);if(k&&!m.has(k))m.set(k,String(c.fav).trim())});if(sel&&!m.has(sel))m.set(sel,sel);
+  el.innerHTML=`<option value="">Todos os fornecedores</option>`+[...m].sort((a,b)=>a[1].localeCompare(b[1],"pt")).map(([k,n])=>`<option value="${esc(k)}">${esc(n)}</option>`).join("");el.value=sel}
+ const ffav=$("#fFav").value;if(ffav)cs=cs.filter(c=>chFav(c)===ffav);
  const fcat=$("#fCat").value;if(fcat)cs=cs.filter(c=>{const k=catNova(c.cat)||"Sem categoria";return fcat.startsWith("g:")?k.split(" › ")[0]===fcat.slice(2):k===fcat.slice(2)});
  const fc=$("#fConta").value,ft=$("#fTipo").value,fp=$("#fPend").value,q=$("#q").value.trim().toLowerCase();
  const v=cs.filter(c=>(!fc||(fc==="pessoal"?c.pessoal:(!c.pessoal&&c.conta===fc)))&&(!ft||c.tipo===ft)&&
@@ -3012,7 +3018,15 @@ $("#conf").addEventListener("click",e=>{
 });
 
 $("#catLoja").addEventListener("change",render);
-["#fLoja","#fConta","#fTipo","#fPend","#fCat"].forEach(s=>$(s).addEventListener("change",render));
+["#fLoja","#fConta","#fTipo","#fPend","#fCat","#fFav"].forEach(s=>$(s).addEventListener("change",render));
+// lista de fornecedores no lançamento (como a de categorias): escolhe um já usado e o app traz CNPJ, categoria e loja de antes
+function favsConhecidos(){const m=new Map();Object.values(comp).forEach(c=>{const n=String(c.fav||"").trim();if(!n||c.estoqueDesfeito)return;const k=n.toLowerCase();const o=m.get(k)||{n,qt:0};o.qt++;if(c.favDoc&&!o.doc)o.doc=c.favDoc;if(!o.ult||String(dataRef(c))>String(o.ult.d||""))o.ult={d:dataRef(c),cat:c.cat,tipo:c.tipo,cc:c.cc};m.set(k,o)});return m}
+function encherDlFav(){const m=favsConhecidos();$("#dlFav").innerHTML=[...m.values()].sort((a,b)=>b.qt-a.qt||a.n.localeCompare(b.n,"pt")).slice(0,400).map(o=>`<option value="${esc(o.n)}">${o.doc?esc(fmtDoc(o.doc)):""}</option>`).join("")}
+$("#cFav").addEventListener("focus",encherDlFav);
+$("#cFav").addEventListener("change",()=>{const o=favsConhecidos().get($("#cFav").value.trim().toLowerCase());if(!o)return;
+ if(o.doc&&!$("#cDoc").value.trim()){$("#cDoc").value=fmtDoc(o.doc);$("#cDoc").dispatchEvent(new Event("input"))}
+ if(!editId&&o.ult){if(o.ult.tipo&&$("#cTipo").value!==o.ult.tipo){$("#cTipo").value=o.ult.tipo;$("#cTipo").dispatchEvent(new Event("change"))}
+  if(o.ult.cat&&[...$("#cCat").options].some(x=>x.value===o.ult.cat))$("#cCat").value=o.ult.cat}});
 $("#segSit").addEventListener("click",e=>{const b=e.target.closest("[data-sit]");if(!b)return;lSit=b.dataset.sit;try{localStorage.setItem("fin_lSit",lSit)}catch(x){}render()});
 $("#q").addEventListener("input",()=>renderLanc(doLista()));
 $("#prev").addEventListener("click",()=>mover(-1));
