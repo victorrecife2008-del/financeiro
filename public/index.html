@@ -274,6 +274,7 @@ body[data-view=balancete] .top :is(#novo,#scanBtn,label[for=auto]){display:none}
 .segSit{display:flex;gap:6px;padding:10px 12px 0;flex-wrap:wrap}
 .segSit button{flex:1 1 0;min-height:40px;border:1px solid var(--line);background:var(--card);border-radius:10px;font-weight:600;cursor:pointer;color:var(--mut);font-size:14px}
 .segSit button b{display:inline-block;min-width:22px;padding:1px 7px;border-radius:999px;background:var(--soft);color:inherit;font-size:12px;margin-left:4px}
+.segSit button.segRev:not(.on).tem{border-color:var(--warn,#d97706);color:var(--warn,#b45309)}
 .segSit button.on{background:var(--pri,#1d4ed8);border-color:var(--pri,#1d4ed8);color:#fff}.segSit button.on b{background:rgba(255,255,255,.25)}
 .fila div{display:flex;flex-wrap:wrap;gap:4px 10px;justify-content:space-between;font-size:13px;padding:8px 10px;border:1px solid var(--line);border-radius:8px}
 .fila .nm{font-weight:600;overflow-wrap:anywhere}.fila .ok{color:var(--ok)}.fila .er{color:var(--warn)}
@@ -347,7 +348,7 @@ body[data-view=balancete] .top :is(#novo,#scanBtn,label[for=auto]){display:none}
     </div>
     <div class="card">
       <div class="ph" style="padding-bottom:0"><h2>Despesas do mês</h2></div>
-      <div class="segSit" id="segSit" role="tablist" aria-label="Situação"><button type="button" data-sit="ap" role="tab">A pagar <b></b></button><button type="button" data-sit="pg" role="tab">Pagas <b></b></button><button type="button" data-sit="" role="tab">Todas <b></b></button></div>
+      <div class="segSit" id="segSit" role="tablist" aria-label="Situação"><button type="button" data-sit="rev" role="tab" class="segRev">Revisar <b></b></button><button type="button" data-sit="ap" role="tab">A pagar <b></b></button><button type="button" data-sit="pg" role="tab">Pagas <b></b></button><button type="button" data-sit="" role="tab">Todas <b></b></button></div>
       <div class="toolbar">
         <input id="q" type="search" placeholder="Buscar descrição, favorecido, valor…" aria-label="Buscar">
         <select id="fLoja" aria-label="Loja"><option value="">Todas as lojas</option></select>
@@ -1614,8 +1615,9 @@ function renderLanc(cs){
  const fl=$("#fLoja").value;if(fl)cs=cs.filter(c=>fl==="__sem"?!c.cc:partesCc(c).some(([k])=>k===fl));
  // dividido: A pagar / Pagas / Todas
  {const ap=cs.filter(c=>c.situacao==="apagar").length;const bs=$("#segSit").querySelectorAll("button");
-  bs.forEach(b=>{const k=b.dataset.sit;b.classList.toggle("on",k===lSit);b.setAttribute("aria-selected",k===lSit);b.querySelector("b").textContent=k==="ap"?ap:k==="pg"?cs.length-ap:cs.length})}
- if(lSit)cs=cs.filter(c=>lSit==="ap"?c.situacao==="apagar":c.situacao!=="apagar");
+  const rv=cs.filter(c=>c.auto&&!c.revisado).length;
+  bs.forEach(b=>{const k=b.dataset.sit;b.classList.toggle("on",k===lSit);b.classList.toggle("tem",k==="rev"&&rv>0);b.setAttribute("aria-selected",k===lSit);b.querySelector("b").textContent=k==="rev"?rv:k==="ap"?ap:k==="pg"?cs.length-ap:cs.length})}
+ if(lSit)cs=cs.filter(c=>lSit==="rev"?(c.auto&&!c.revisado):lSit==="ap"?c.situacao==="apagar":c.situacao!=="apagar");
  const fc=$("#fConta").value,ft=$("#fTipo").value,fp=$("#fPend").value,q=$("#q").value.trim().toLowerCase();
  const v=cs.filter(c=>(!fc||(fc==="pessoal"?c.pessoal:(!c.pessoal&&c.conta===fc)))&&(!ft||c.tipo===ft)&&
   (!fp||(fp==="rev"?(c.auto&&!c.revisado):fp==="pend"?pend(c).length:fp==="ap"?c.situacao==="apagar":fp==="pg"?c.situacao!=="apagar":fp==="nf"?nfSt(c)==="pendente":c.pessoal))&&
@@ -1808,9 +1810,11 @@ async function processar(files,o={}){
   catch(e){console.warn("nota do lote",e);await salvarRevisar(it,it.st,"nota fiscal que não consegui ler")}atualizarCab(false)}
  atualizarCab(true);
  toast(`Lote: ${res.ok} despesa(s) lançada(s)${res.rev?`, ${res.rev} para preencher à mão`:""}${res.dup?`, ${res.dup} possível(is) duplicada(s)`:""}. Confira em Despesas › Para revisar.`);
- if(ultimo&&ultimo!==ym)setMes(ultimo);
+ // o que acabou de entrar vai para a aba "Para revisar"
+ if(res.ok+res.rev>0){lSit="rev";try{localStorage.setItem("fin_lSit",lSit)}catch(x){}}
+ if(ultimo&&ultimo!==ym&&!per)setMes(ultimo);else render();
 }
-document.addEventListener("click",e=>{if(e.target.closest("[data-lote-rev]")){setTimeout(()=>{const f=$("#fPend");if(f){f.value="rev";f.dispatchEvent(new Event("change"))}},50)}});
+document.addEventListener("click",e=>{if(e.target.closest("[data-lote-rev]")){setTimeout(()=>{lSit="rev";try{localStorage.setItem("fin_lSit",lSit)}catch(x){}render();$("#segSit")?.scrollIntoView({behavior:"smooth",block:"start"})},50)}});
 const autoIn=$("#auto"),drop=$("#drop");
 document.getElementById("nfScan")?.addEventListener("click",async()=>{if(precisaDb())return;if(!window.__escanear){toast("O scanner ainda está carregando. Tente de novo.",true);return}
  const fs=await window.__escanear("Escanear nota fiscal e boleto (uma página de cada vez)");if(fs&&fs.length)processar(fs,{fila:$("#nfFila")})});
