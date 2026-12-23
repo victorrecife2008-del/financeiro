@@ -271,6 +271,10 @@ body[data-view=balancete] .top :is(#novo,#scanBtn,label[for=auto]){display:none}
 .drop p{margin:0;font-size:13px;color:var(--mut);max-width:52ch}
 .drop input{position:absolute;width:1px;height:1px;opacity:0}
 .fila{display:grid;gap:6px;margin-top:12px}
+.segSit{display:flex;gap:6px;padding:10px 12px 0;flex-wrap:wrap}
+.segSit button{flex:1 1 0;min-height:40px;border:1px solid var(--line);background:var(--card);border-radius:10px;font-weight:600;cursor:pointer;color:var(--mut);font-size:14px}
+.segSit button b{display:inline-block;min-width:22px;padding:1px 7px;border-radius:999px;background:var(--soft);color:inherit;font-size:12px;margin-left:4px}
+.segSit button.on{background:var(--pri,#1d4ed8);border-color:var(--pri,#1d4ed8);color:#fff}.segSit button.on b{background:rgba(255,255,255,.25)}
 .fila div{display:flex;flex-wrap:wrap;gap:4px 10px;justify-content:space-between;font-size:13px;padding:8px 10px;border:1px solid var(--line);border-radius:8px}
 .fila .nm{font-weight:600;overflow-wrap:anywhere}.fila .ok{color:var(--ok)}.fila .er{color:var(--warn)}
 .rows>div{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line);font-size:14px}
@@ -343,6 +347,7 @@ body[data-view=balancete] .top :is(#novo,#scanBtn,label[for=auto]){display:none}
     </div>
     <div class="card">
       <div class="ph" style="padding-bottom:0"><h2>Despesas do mês</h2></div>
+      <div class="segSit" id="segSit" role="tablist" aria-label="Situação"><button type="button" data-sit="ap" role="tab">A pagar <b></b></button><button type="button" data-sit="pg" role="tab">Pagas <b></b></button><button type="button" data-sit="" role="tab">Todas <b></b></button></div>
       <div class="toolbar">
         <input id="q" type="search" placeholder="Buscar descrição, favorecido, valor…" aria-label="Buscar">
         <select id="fLoja" aria-label="Loja"><option value="">Todas as lojas</option></select>
@@ -1539,6 +1544,11 @@ function renderLojaG(){const el=$("#lojaG");if(!el)return;const L=centrosEf();if
  el.innerHTML=`<option value="">Todas as lojas</option>`+L.map(n=>`<option${n===lojaG?" selected":""}>${esc(n)}</option>`).join("");el.classList.toggle("on",!!lojaG);const fl=$("#fLoja");if(fl){if(lojaG&&fl.value)fl.value="";fl.hidden=!!lojaG}
  if(!lojaGAplicada&&lojaG&&lojasVendas().length)aplicarLojaG()}
 document.addEventListener("change",e=>{if(e.target.id!=="lojaG")return;lojaG=e.target.value;try{localStorage.setItem("fin_lojaG",lojaG)}catch(x){}aplicarLojaG();render()});
+// lista de Despesas: além do mês/período pela data de sempre, mostra o boleto a pagar que ENTROU no período
+// (emissão ou dia em que foi lançado), mesmo vencendo no mês seguinte
+function doLista(){const cs=doMes(),ja=new Set(cs.map(c=>c.id));
+ const extra=porLojaG(todos().filter(c=>c.situacao==="apagar"&&!ja.has(c.id)&&naFaixa(c.emissao||dataCriado(c.criado))));
+ extra.forEach(c=>c._entrou=true);return cs.concat(extra).sort((a,b)=>dataRef(a).localeCompare(dataRef(b)))}
 function doMes(){return porLojaG(todos().filter(c=>naFaixa(dataRef(c)))).sort((a,b)=>dataRef(a).localeCompare(dataRef(b)))}
 const soma=a=>a.reduce((s,c)=>s+(+c.valor||0),0);
 
@@ -1592,13 +1602,18 @@ function render(){
  const bd={notas:nfp||"",lancamentos:(rev.length+venc.length)||"",apagar:"",conferencia:cf.falta||"",extratos:(BANCOS.length-ok)||""};
  document.querySelectorAll("[data-bd]").forEach(s=>s.textContent=bd[s.dataset.bd]??"");
  const mb=["apagar","notas","conferencia","extratos"].reduce((s,k)=>s+(+bd[k]||0),0);$("#bdMais").textContent=mb||"";
- renderLanc(cs);renderAp(apTodos);renderBancos();renderEntradas();renderIfood();renderTransf();renderCaixa(cx);
+ renderLanc(doLista());renderAp(apTodos);renderBancos();renderEntradas();renderIfood();renderTransf();renderCaixa(cx);
 }
 function chipVenc(c){if(c.situacao!=="apagar")return `<span class="chip ok">Pago</span>`;const d=dias(c.venc,hoje());return d<0?`<span class="chip bad">Vencido há ${-d}d</span>`:d===0?`<span class="chip bad">Vence hoje</span>`:d<=7?`<span class="chip due">Vence em ${d}d</span>`:`<span class="chip due">A pagar</span>`}
 
+let lSit="";try{lSit=localStorage.getItem("fin_lSit")||""}catch(e){}
 function renderLanc(cs){
  {const sel=$("#fLoja").value;$("#fLoja").innerHTML=`<option value="">Todas as lojas</option>`+centrosEf().map(x=>`<option${x===sel?" selected":""}>${esc(x)}</option>`).join("")+`<option value="__sem"${sel==="__sem"?" selected":""}>Sem loja</option>`;}
  const fl=$("#fLoja").value;if(fl)cs=cs.filter(c=>fl==="__sem"?!c.cc:partesCc(c).some(([k])=>k===fl));
+ // dividido: A pagar / Pagas / Todas
+ {const ap=cs.filter(c=>c.situacao==="apagar").length;const bs=$("#segSit").querySelectorAll("button");
+  bs.forEach(b=>{const k=b.dataset.sit;b.classList.toggle("on",k===lSit);b.setAttribute("aria-selected",k===lSit);b.querySelector("b").textContent=k==="ap"?ap:k==="pg"?cs.length-ap:cs.length})}
+ if(lSit)cs=cs.filter(c=>lSit==="ap"?c.situacao==="apagar":c.situacao!=="apagar");
  const fc=$("#fConta").value,ft=$("#fTipo").value,fp=$("#fPend").value,q=$("#q").value.trim().toLowerCase();
  const v=cs.filter(c=>(!fc||(fc==="pessoal"?c.pessoal:(!c.pessoal&&c.conta===fc)))&&(!ft||c.tipo===ft)&&
   (!fp||(fp==="rev"?(c.auto&&!c.revisado):fp==="pend"?pend(c).length:fp==="ap"?c.situacao==="apagar":fp==="pg"?c.situacao!=="apagar":fp==="nf"?nfSt(c)==="pendente":c.pessoal))&&
@@ -2961,7 +2976,8 @@ $("#conf").addEventListener("click",e=>{
 
 $("#catLoja").addEventListener("change",render);
 ["#fLoja","#fConta","#fTipo","#fPend"].forEach(s=>$(s).addEventListener("change",render));
-$("#q").addEventListener("input",()=>renderLanc(doMes()));
+$("#segSit").addEventListener("click",e=>{const b=e.target.closest("[data-sit]");if(!b)return;lSit=b.dataset.sit;try{localStorage.setItem("fin_lSit",lSit)}catch(x){}render()});
+$("#q").addEventListener("input",()=>renderLanc(doLista()));
 $("#prev").addEventListener("click",()=>mover(-1));
 $("#next").addEventListener("click",()=>mover(1));
 $("#mesInput").addEventListener("change",e=>{if(e.target.value)setMes(e.target.value)});
