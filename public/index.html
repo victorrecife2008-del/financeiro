@@ -355,6 +355,7 @@ body[data-view=balancete] .top :is(#novo,#scanBtn,label[for=auto]){display:none}
         <select id="fLoja" aria-label="Loja"><option value="">Todas as lojas</option></select>
         <select id="fConta" aria-label="Conta"></select>
         <select id="fTipo" aria-label="Tipo"></select>
+        <select id="fCat" aria-label="Categoria"><option value="">Todas as categorias</option></select>
         <select id="fPend" aria-label="Situação"><option value="">Todas as situações</option><option value="rev">Para revisar</option><option value="pend">Com pendência</option><option value="ap">A pagar</option><option value="pg">Pagas</option><option value="pes">Conta pessoal</option><option value="nf">Nota pendente</option></select>
       </div>
       <div style="display:flex;justify-content:flex-end;padding:0 12px 8px"><button type="button" class="btn sm" data-zipdocs title="Baixa todos os comprovantes, boletos e notas das despesas do mês num .zip">⬇ Documentos do mês (.zip)</button></div>
@@ -1622,6 +1623,12 @@ function renderLanc(cs){
   const rv=cs.filter(paraRev).length;
   bs.forEach(b=>{const k=b.dataset.sit;b.classList.toggle("on",k===lSit);b.classList.toggle("tem",k==="rev"&&rv>0);b.setAttribute("aria-selected",k===lSit);b.querySelector("b").textContent=k==="rev"?rv:k==="ap"?ap:k==="pg"?cs.length-ap:cs.length})}
  if(lSit)cs=cs.filter(c=>lSit==="rev"?paraRev(c):lSit==="ap"?c.situacao==="apagar":c.situacao!=="apagar");
+ // categoria: só as que aparecem nas despesas da lista, agrupadas
+ {const el=$("#fCat"),sel=el.value,g={};cs.forEach(c=>{const k=catNova(c.cat)||"Sem categoria",gr=k.split(" › ")[0];(g[gr]=g[gr]||new Set()).add(k)});
+  if(sel&&!Object.values(g).some(x=>x.has(sel.slice(2)))&&!(sel.startsWith("g:")&&g[sel.slice(2)])){const k=sel.slice(2),gr=k.split(" › ")[0];(g[gr]=g[gr]||new Set()).add(k)}
+  el.innerHTML=`<option value="">Todas as categorias</option>`+Object.keys(g).sort((a,b)=>a.localeCompare(b,"pt")).map(gr=>`<optgroup label="${esc(gr)}"><option value="g:${esc(gr)}">${esc(gr)} (todas)</option>${[...g[gr]].filter(k=>k!==gr).sort((a,b)=>a.localeCompare(b,"pt")).map(k=>`<option value="c:${esc(k)}">${esc(k.split(" › ").slice(1).join(" › ")||k)}</option>`).join("")}</optgroup>`).join("");
+  el.value=sel;if(el.value!==sel)el.value=""}
+ const fcat=$("#fCat").value;if(fcat)cs=cs.filter(c=>{const k=catNova(c.cat)||"Sem categoria";return fcat.startsWith("g:")?k.split(" › ")[0]===fcat.slice(2):k===fcat.slice(2)});
  const fc=$("#fConta").value,ft=$("#fTipo").value,fp=$("#fPend").value,q=$("#q").value.trim().toLowerCase();
  const v=cs.filter(c=>(!fc||(fc==="pessoal"?c.pessoal:(!c.pessoal&&c.conta===fc)))&&(!ft||c.tipo===ft)&&
   (!fp||(fp==="rev"?(c.auto&&!c.revisado):fp==="pend"?pend(c).length:fp==="ap"?c.situacao==="apagar":fp==="pg"?c.situacao!=="apagar":fp==="nf"?nfSt(c)==="pendente":c.pessoal))&&
@@ -2987,7 +2994,7 @@ $("#conf").addEventListener("click",e=>{
 });
 
 $("#catLoja").addEventListener("change",render);
-["#fLoja","#fConta","#fTipo","#fPend"].forEach(s=>$(s).addEventListener("change",render));
+["#fLoja","#fConta","#fTipo","#fPend","#fCat"].forEach(s=>$(s).addEventListener("change",render));
 $("#segSit").addEventListener("click",e=>{const b=e.target.closest("[data-sit]");if(!b)return;lSit=b.dataset.sit;try{localStorage.setItem("fin_lSit",lSit)}catch(x){}render()});
 $("#q").addEventListener("input",()=>renderLanc(doLista()));
 $("#prev").addEventListener("click",()=>mover(-1));
