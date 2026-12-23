@@ -732,6 +732,7 @@ dialog form{display:grid;gap:14px;padding:20px}
 dialog h3{font-size:20px}
 .f{display:grid;gap:4px}
 .f label{font-size:13px;font-weight:600;color:var(--mut)}
+.f input.buscavel{background-image:linear-gradient(transparent,transparent)}
 .f input,.f select,.f textarea{min-height:42px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--card);width:100%}
 .dois{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:12px}
 fieldset{border:1px solid var(--line);border-radius:10px;padding:12px;margin:0;display:grid;gap:12px;background:var(--soft)}
@@ -1869,11 +1870,34 @@ opts($("#fTipo"),TIPOS.map(t=>[t,t]),"Todos os tipos");
 opts($("#cTipo"),TIPOS.map(t=>[t,t]));
 opts($("#cForma"),Object.entries(FORMAS));
 opts($("#cConta"),[["","A definir (pelo extrato)"],...BANCOS.map(b=>[b.id,b.nome]),["outra","Outra conta da empresa"]]);
+// campo de lista em que dá para DIGITAR e achar (em vez de rolar): a lista original fica escondida e continua valendo
+function buscavel(sel,ph){if(!sel||sel._busca)return;
+ const inp=document.createElement("input"),dl=document.createElement("datalist");dl.id=sel.id+"Dl";
+ inp.id=sel.id+"Busca";inp.setAttribute("list",dl.id);inp.autocomplete="off";inp.placeholder=ph||"Digite para procurar";inp.className="buscavel";
+ const lbl=document.querySelector(`label[for="${sel.id}"]`);if(lbl)lbl.htmlFor=inp.id;
+ sel.hidden=true;sel.before(inp);sel.after(dl);sel._busca=inp;
+ const rot=o=>{const g=o.parentElement&&o.parentElement.tagName==="OPTGROUP"?o.parentElement.label:"";const t=o.textContent.trim();
+  return o.value.includes(" › ")?o.value.replace(/ › /g," › "):(g&&!t.startsWith(g)?g+" › "+t:t.replace(/ \(geral\)$/,""))};
+ const encher=()=>{dl.innerHTML=[...sel.options].map(o=>`<option value="${esc(rot(o))}"></option>`).join("");sync()};
+ const sync=()=>{const o=sel.selectedOptions[0];inp.value=o&&o.value!==""?rot(o):(o?o.textContent.trim():"")};
+ const d=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,"value");
+ Object.defineProperty(sel,"value",{configurable:true,get(){return d.get.call(this)},set(v){d.set.call(this,v);sync()}});
+ new MutationObserver(encher).observe(sel,{childList:true,subtree:true});
+ sel.addEventListener("change",sync);
+ inp.addEventListener("focus",()=>{inp.dataset.antes=inp.value;inp.select()});
+ const escolher=()=>{const v=inp.value.trim().toLowerCase();if(!v)return;
+  const ops=[...sel.options];let o=ops.find(x=>rot(x).toLowerCase()===v)||ops.find(x=>x.textContent.trim().toLowerCase()===v);
+  if(!o){const sv=v.normalize("NFD").replace(/[\u0300-\u036f]/g,"");const c=ops.filter(x=>rot(x).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").includes(sv));if(c.length===1)o=c[0]}
+  if(o){d.set.call(sel,o.value);sel.dispatchEvent(new Event("change",{bubbles:true}))}};
+ inp.addEventListener("change",escolher);
+ inp.addEventListener("blur",()=>{escolher();sync()});
+ encher()}
 const setCats=(atual)=>{const l=[...CATS[$("#cTipo").value]];if(typeof atual==="string")atual=catNova(atual);if(typeof atual==="string"&&atual&&!l.includes(atual))l.push(atual);
  const tops=l.filter(c=>!c.includes(" › "));let h="";
  for(const t of tops){const filhos=l.filter(c=>c.startsWith(t+" › "));h+=filhos.length?`<optgroup label="${esc(t)}"><option value="${esc(t)}">${esc(t)} (geral)</option>${filhos.map(c=>`<option value="${esc(c)}">${esc(c.slice(t.length+3))}</option>`).join("")}</optgroup>`:`<option value="${esc(t)}">${esc(t)}</option>`}
  l.filter(c=>c.includes(" › ")&&!tops.includes(catGrupo(c))).forEach(c=>h+=`<option value="${esc(c)}">${esc(c)}</option>`);
  $("#cCat").innerHTML=h};
+buscavel($("#cCat"),"Digite a categoria (ex.: diária, gás, aluguel)");buscavel($("#cCc"),"Digite a loja");
 $("#cTipo").addEventListener("change",()=>setCats());
 opts($("#cNfTipo"),[["NF-e","NF-e (produto)"],["NFS-e","NFS-e (serviço)"],["NFC-e","NFC-e (cupom)"],["Cupom / outro","Cupom / outro"]]);
 opts($("#cNfMot"),["Entregador autônomo","Terceirizado sem nota","Aluguel de pessoa física","Fornecedor não emitiu","Despesa sem documento fiscal (tarifa, imposto)","Outro"].map(x=>[x,x]));
