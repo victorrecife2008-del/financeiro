@@ -375,10 +375,31 @@
   }
 
   // Mesma interface que o app usa para a leitura automática.
+  // CNPJs das lojas no texto (foto com OCR imperfeito): raiz 26.135.660 + filial/dígitos, tolerando letras trocadas por números
+  const LOJAS_CNPJ = ["26135660000173", "26135660000416", "26135660000335", "26135660000254", "26135660000505"];
+  function lojasNoTexto(t) {
+    const achou = new Set(), src = String(t || "");
+    const fix = src.replace(/[OoQD]/g, "0").replace(/[Il|!]/g, "1").replace(/[Ss]/g, "5").replace(/B/g, "8").replace(/Z/g, "2");
+    const dig = fix.replace(/[^0-9]/g, "");
+    for (const c of LOJAS_CNPJ) if (dig.includes(c)) achou.add(c);
+    // pedaço "/0003-35" (filial e dígitos) perto de "135" ou de "660", ou sozinho com os dígitos certos
+    const fil = { "000173": LOJAS_CNPJ[0], "000416": LOJAS_CNPJ[1], "000335": LOJAS_CNPJ[2], "000254": LOJAS_CNPJ[3], "000505": LOJAS_CNPJ[4] };
+    for (const m of fix.matchAll(/(?:26\W{0,2}135\W{0,2}660\W{0,3})?\/?\s?(000[1-5])\s?[-–.]?\s?(\d{2})/g)) { const k = m[1] + m[2]; if (fil[k] && (m[0].length > 9 || /135|660|cnpj|pagador|destinat|sacado|cpf/i.test(src.slice(Math.max(0, m.index - 60), m.index)))) achou.add(fil[k]); }
+    return [...achou];
+  }
   window.LeitorLocal = {
     comprovante, extrato, ifood, nota, boleto, ocr, codigos, deCodigos,
     limits: async () => ({ maxPromptBytes: 262144, images: { maxCount: 1 } }),
     async json(input, opts = {}) {
+      const r = await this._json(input, opts);
+      try {
+        const c = lojasNoTexto(this._texto || "");
+        if (c.length && r && typeof r === "object") { r.cnpjs = [...new Set([...c, ...(r.cnpjs || [])])]; if (!r.pagador_doc || !LOJAS_CNPJ.includes(String(r.pagador_doc).replace(/\D/g, ""))) r.pagador_doc = c[0]; }
+      } catch (e) {}
+      return r;
+    },
+    lojasNoTexto,
+    async _json(input, opts = {}) {
       let texto = (String(input).match(/<<<\n([\s\S]*)\n>>>/) || [])[1] || "", cod = {};
       if (opts.images && [].concat(opts.images).length) {
         const img = [].concat(opts.images)[0];
@@ -387,6 +408,7 @@
         if (cod.boleto) texto += "\n" + cod.boleto.linha;
         if (cod.chave) texto += "\nChave de acesso " + cod.chave;
       }
+      this._texto = texto + "\n" + String(input).slice(0, 60000);
       if (!texto.trim() && !cod.boleto && !cod.chave) throw { code: "invalid_json", message: "Não encontrei texto no documento." };
       if (/nota fiscal brasileira/.test(input) && cod.chave && !/SAÍDAS\/DÉBITOS|REPASSE do iFood/.test(input)) {
         const r = nota(texto), k = cod.chave;
