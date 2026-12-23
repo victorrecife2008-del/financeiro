@@ -332,6 +332,7 @@ body[data-view=balancete] .top :is(#novo,#scanBtn,label[for=auto]){display:none}
 @media(max-width:600px){.tb td{padding:3px 0;border:0}.tb tr{border-bottom:1px solid var(--line);padding-inline:14px}.tb .num{text-align:start}.tb .acts{justify-content:flex-start;padding-top:6px}.tb tr:hover td{background:none}.tb td::before{display:none}}
 </style>
   <section class="view" id="v-lancamentos">
+    <div class="fila" id="lFila" style="margin:0 0 12px"></div>
     <div class="card" id="apCard" style="margin-bottom:14px">
       <div class="ph"><h2>A pagar</h2><span class="small mut" id="apSub">boletos e contas em aberto, de todos os meses, por vencimento</span><button type="button" class="btn sm" id="apTog" aria-expanded="true" style="margin-left:auto">Recolher</button></div>
       <div id="apCorpo">
@@ -1729,6 +1730,8 @@ async function dividirPdf(f){
 async function processar(files,o={}){
  if(precisaDb())return;
  if(!assets){toast("Só editores do app podem enviar arquivos.");return}
+ // na aba Despesas o envio aparece ali mesmo; nas outras, no Painel
+ if(!o.fila&&view==="lancamentos")o.fila=$("#lFila");
  if(!o.fila&&view!=="painel")location.hash="painel";
  const fila=o.fila||$("#fila"),res={ok:0,rev:0,dup:0,erro:0,n:0,nf:0};let ultimo=null;const notas=[],criados=new Set();
  const cab=document.createElement("div");cab.className="lote";fila.prepend(cab);

@@ -206,7 +206,9 @@ function escanear(titulo) {
         const nome = "escaneado-" + new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
         // cada página vira uma foto (boleto numa, nota na outra): o app lê uma a uma e liga a nota ao boleto
         const an = (dlg.querySelector("#scAnot") || {}).value || anot; anot = an;
-        Promise.all(pags.map((c, i) => new Promise((ok) => c.toBlob((bl) => { const f = new File([bl], nome + (pags.length > 1 ? "-pag" + (i + 1) : "") + ".jpg", { type: "image/jpeg" }); f._orig = origs[i] || null; if (an.trim()) f._anot = an.trim(); ok(f); }, "image/jpeg", 0.88)))).then(sair);
+        // arquivo final em alta resolução (a miniatura da tela é menor): leitura do texto e do código de barras melhor
+        const finais = pags.map((c) => { try { return c._alta ? Scan.filtrar(Scan.reduzir(c._alta, 3000), c._modo) : c; } catch (e) { return c; } });
+        Promise.all(finais.map((c, i) => new Promise((ok) => c.toBlob((bl) => { const f = new File([bl], nome + (pags.length > 1 ? "-pag" + (i + 1) : "") + ".jpg", { type: "image/jpeg" }); f._orig = origs[i] || null; if (an.trim()) f._anot = an.trim(); ok(f); }, "image/jpeg", 0.92)))).then(sair);
       }
     };
     tela(); pedirFoto();
