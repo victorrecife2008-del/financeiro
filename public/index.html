@@ -1615,9 +1615,9 @@ function renderLanc(cs){
  const fl=$("#fLoja").value;if(fl)cs=cs.filter(c=>fl==="__sem"?!c.cc:partesCc(c).some(([k])=>k===fl));
  // dividido: A pagar / Pagas / Todas
  {const ap=cs.filter(c=>c.situacao==="apagar").length;const bs=$("#segSit").querySelectorAll("button");
-  const rv=cs.filter(c=>c.auto&&!c.revisado).length;
+  const paraRev=c=>c.auto&&!c.revisado&&!c.estoque&&!c.extratoFid;const rv=cs.filter(paraRev).length;
   bs.forEach(b=>{const k=b.dataset.sit;b.classList.toggle("on",k===lSit);b.classList.toggle("tem",k==="rev"&&rv>0);b.setAttribute("aria-selected",k===lSit);b.querySelector("b").textContent=k==="rev"?rv:k==="ap"?ap:k==="pg"?cs.length-ap:cs.length})}
- if(lSit)cs=cs.filter(c=>lSit==="rev"?(c.auto&&!c.revisado):lSit==="ap"?c.situacao==="apagar":c.situacao!=="apagar");
+ if(lSit)cs=cs.filter(c=>lSit==="rev"?paraRev(c):lSit==="ap"?c.situacao==="apagar":c.situacao!=="apagar");
  const fc=$("#fConta").value,ft=$("#fTipo").value,fp=$("#fPend").value,q=$("#q").value.trim().toLowerCase();
  const v=cs.filter(c=>(!fc||(fc==="pessoal"?c.pessoal:(!c.pessoal&&c.conta===fc)))&&(!ft||c.tipo===ft)&&
   (!fp||(fp==="rev"?(c.auto&&!c.revisado):fp==="pend"?pend(c).length:fp==="ap"?c.situacao==="apagar":fp==="pg"?c.situacao!=="apagar":fp==="nf"?nfSt(c)==="pendente":c.pessoal))&&
