@@ -1472,11 +1472,48 @@ const lojaGId=()=>lojaG?((lojasVendas().find(([,n])=>mesmaLoja(n,lojaG))||[""])[
 // despesas: as da loja e a parte dela nas despesas com rateio (só para mostrar; nada é gravado com esse valor)
 const lojaCcG=()=>lojaG?(centrosEf().find(n=>mesmaLoja(n,lojaG))||lojaG):"";
 // nome do fornecedor pelo CNPJ: primeiro as despesas já lançadas, depois a consulta pública (BrasilAPI), guardada no aparelho
+async function infoCnpj(cnpj){const d=String(cnpj||"").replace(/\D/g,"");if(d.length!==14)return {};
+ let cache={};try{cache=JSON.parse(localStorage.getItem("fin_cnpjInfo")||"{}")}catch(e){}if(cache[d])return cache[d];
+ try{const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),6000);const r=await fetch("https://brasilapi.com.br/api/cnpj/v1/"+d,{signal:ctl.signal});clearTimeout(t);if(!r.ok)return {};
+  const j=await r.json();const o={nome:String(j.nome_fantasia||j.razao_social||"").trim().slice(0,120),razao:String(j.razao_social||"").trim().slice(0,120),cnae:String(j.cnae_fiscal_descricao||"").slice(0,160)};
+  if(o.nome){cache[d]=o;try{localStorage.setItem("fin_cnpjInfo",JSON.stringify(cache))}catch(e){}}return o}catch(e){return {}}}
 async function nomePorCnpj(cnpj){const d=String(cnpj||"").replace(/\D/g,"");if(d.length!==14)return "";
- const ja=Object.values(comp).find(c=>docLimpo(c.favDoc)===d&&c.fav&&!/^(boleto|preencher|nota fiscal)/i.test(c.fav));if(ja)return ja.fav;
- let cache={};try{cache=JSON.parse(localStorage.getItem("fin_cnpjNomes")||"{}")}catch(e){}if(cache[d])return cache[d];
- try{const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),6000);const r=await fetch("https://brasilapi.com.br/api/cnpj/v1/"+d,{signal:ctl.signal});clearTimeout(t);if(!r.ok)return "";
-  const j=await r.json();const n=String(j.nome_fantasia||j.razao_social||"").trim().slice(0,120);if(n){cache[d]=n;try{localStorage.setItem("fin_cnpjNomes",JSON.stringify(cache))}catch(e){}}return n}catch(e){return ""}}
+ const ja=Object.values(comp).find(c=>docLimpo(c.favDoc)===d&&c.fav&&!nomeGenerico(c.fav));if(ja)return ja.fav;
+ return (await infoCnpj(d)).nome||""}
+// categoria pelo nome do fornecedor, descrição, produtos da nota ou atividade (CNAE) do CNPJ
+const REGRAS_CAT=[
+ [/\bdiarias?\b|diarista|freela|mao de obra extra|\bextras?\b/,"Pessoal › Mão de obra extra"],
+ [/seguranca|vigia|vigilante|guarda (de )?rua/,"Ocupação e utilidades › Segurança e monitoramento"],
+ [/\bceasa\b/,"Insumos e mercadorias › Hortifrúti / CEASA"],
+ [/\bsaipos\b/,"Sistemas e aplicativos › Saipos"],[/anota ?a\.?i/,"Sistemas e aplicativos › Anota AI"],[/emitte/,"Sistemas e aplicativos › Emitte (fiscal)"],[/ponto ?mais/,"Sistemas e aplicativos › Ponto Mais"],
+ [/neoenergia|celpe|energia eletrica|eletricidade|distribuicao de energia/,"Ocupação e utilidades › Luz"],
+ [/compesa|saneamento|agua e esgoto|captacao.*agua|distribuicao de agua/,"Ocupação e utilidades › Água"],
+ [/filtro de agua|purificador/,"Ocupação e utilidades › Aluguel de filtro de água"],
+ [/\bglp\b|ultragaz|liquigas|supergasbras|copagaz|nacional gas|\bbutano\b|gas liquefeito|\bgas\b/,"Ocupação e utilidades › Gás (GLP)"],
+ [/internet|telecomunica|fibra optica|provedor|\bclaro\b|\bvivo\b|\btim\b|\boi\b|brisanet|telefon/,"Ocupação e utilidades › Internet"],
+ [/condominio/,"Ocupação e utilidades › Condomínio"],[/\biptu\b/,"Ocupação e utilidades › IPTU"],
+ [/aluguel|locacao de imove|imobiliaria|aluguel de imove/,"Ocupação e utilidades › Aluguel"],
+ [/monitoramento|alarme|vigilancia|seguranca eletronica/,"Ocupação e utilidades › Segurança e monitoramento"],[/\bseguro\b|seguradora|seguros/,"Ocupação e utilidades › Seguro empresarial"],
+ [/contab|contador|escritorio contabil/,"Serviços profissionais › Contabilidade"],[/nutricion/,"Serviços profissionais › Nutricionista"],[/advoca|juridic|consultoria|assessoria/,"Serviços profissionais › Assessorias"],
+ [/dedetiz|controle de pragas|imuniza/,"Manutenção e operação › Dedetização"],
+ [/material de limpeza|produtos de limpeza|saneantes|higiene/,"Manutenção e operação › Materiais de limpeza"],
+ [/papelaria|material de escritorio/,"Manutenção e operação › Material de escritório"],
+ [/manutencao|conserto|reparo|refrigeracao|assistencia tecnica|instalacoes eletricas|hidraulic/,"Manutenção e operação › Manutenção e consertos"],
+ [/combustivel|posto de|gasolina|\buber\b|\b99\b ?app|frete|transportadora/,"Manutenção e operação › Transporte"],
+ [/caixas? (de|p\/?) ?pizza|papelao ondulado|embalagens de papel/,"Insumos e mercadorias › Caixas de pizza"],
+ [/embalag|descartav|plastico|sacola|guardanapo|copo descart/,"Insumos e mercadorias › Embalagens e descartáveis"],
+ [/bebida|refrigerante|cerveja|ambev|coca.?cola|heineken|solar br|agua mineral|sucos/,"Insumos e mercadorias › Bebidas"],
+ [/hortifrut|ceasa|verdura|legume|\bfrutas\b|hortalica/,"Insumos e mercadorias › Hortifrúti / CEASA"],
+ [/grafica|impress|panfleto|adesivo|cardapio/,"Marketing e vendas › Material gráfico"],
+ [/publicidade|propaganda|marketing|agencia|meta platforms|facebook|google ads|instagram|influenc/,"Marketing e vendas › Anúncios e patrocínios"],
+ [/simples nacional|\bdas\b|receita federal|\bdarf\b/,"Impostos › Federais (DAS / Simples)"],[/sefaz|\bicms\b|secretaria da fazenda/,"Impostos › Estaduais (ICMS)"],[/\biss\b|prefeitura|taxa municipal|alvara/,"Impostos › Municipais (ISS e taxas)"],
+ [/\bfgts\b|caixa economica.*fgts/,"Pessoal › FGTS"],[/\binss\b|\bgps\b|previdencia/,"Pessoal › INSS"],[/vale.?transporte|\bvt\b|urbana|grande recife/,"Pessoal › Vale-transporte"],
+ [/plano de saude|unimed|hapvida|amil|bradesco saude|sulamerica/,"Pessoal › Plano de saúde"],[/fardamento|uniforme/,"Pessoal › Fardamento"],[/cesta basica/,"Pessoal › Cestas básicas"],[/salario|folha de pagamento|adiantamento salarial/,"Pessoal › Salários"],
+ [/motoboy|entregador|lalamove|loggi/,"Entregas › Motoboys extras"],
+ [/tarifa|pacote de servicos|manutencao de conta|cesta de servicos/,"Taxas de venda e financeiras › Tarifas bancárias"],[/juros|multa|encargo/,"Taxas de venda e financeiras › Juros, multas e encargos"],
+ [/frios|carne|frigorif|acougue|laticin|queijo|mussarela|muçarela|calabresa|presunto|frango|pescado|peixe|farinha|trigo|molho|tomate|azeite|oleo|atacad|alimentos|\bbrf\b|seara|sadia|perdig|distribuidor|mercadinho|supermercado|assai|atacadao|mercado/,"Insumos e mercadorias › Mercadorias e insumos"],
+];
+function catPorTexto(...ts){const t=ts.filter(Boolean).join(" \n ").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();if(!t.trim())return "";for(const [re,c] of REGRAS_CAT)if(re.test(t)&&CATS.Despesa.includes(c))return c;return ""}
 const nomeGenerico=t=>!t||/^(boleto|preencher|nota fiscal|pagamento|comprovante|\/?raz[aã]o social)/i.test(String(t).trim());
 const porLojaG=L=>!lojaG?L:L.flatMap(c=>{if(!c.cc&&(c.lerManual||(c.auto&&!c.revisado)))return[c];/* ainda sem loja e para revisar: aparece em todas, para não sumir */const p=partesCc(c).filter(([k])=>mesmaLoja(k,lojaG));if(!p.length)return[];if(c.cc===RATEIO){const v=r2c(p.reduce((a,x)=>a+x[1],0));return[{...c,valor:v,_rat:true,_valorTotal:c.valor}]}return[c]});
 function aplicarLojaG(){const id=lojaGId();venLoja=id;anLoja=id;rpLoja="";dreLoja=lojaG?(centrosEf().find(n=>mesmaLoja(n,lojaG))||lojaG):"";blLoja=dreLoja;if(id){fcVer=id;fcLoja=id;try{localStorage.setItem("fin_fcVer",id)}catch(e){}}const cl=$("#catLoja");if(cl)cl.value=dreLoja;lojaGAplicada=true}
@@ -1640,7 +1677,7 @@ function montar(r,arq,nome){
  doc.comp=/^\d{4}-\d{2}$/.test(r.competencia||"")?r.competencia:(mesDe(emissao)||mesDe(doc.data)||mesDe(doc.venc));
  {const m=memoria(doc.favDoc,doc.fav);if(m){if(m.tipo)doc.tipo=m.tipo;if(m.cat)doc.cat=m.cat;doc.cc=m.cc||"";doc.rateio=m.rateio||null;doc.memo=true}else doc.cc="";
   const lj=lojaPorDoc([r.pagador_doc,...(r.cnpjs||[])].filter(x=>x&&x!==doc.favDoc),r.pagador_nome);if(lj){doc.cc=lj;doc.rateio=null;doc.lojaAuto=true}
-  else if(lojaG){doc.cc=lojaCcG();doc.rateio=null;doc.lojaEscolhida=true}
+  else if(lojaG&&!doc.cc){doc.cc=lojaCcG();doc.rateio=null;doc.lojaEscolhida=true}
   // descrição pedindo divisão entre lojas: lança em rateio
   if(r.divisao){const C=centrosEf().map(n=>[n,String(cnpjLoja(n)||"").replace(/\D/g,"")]).filter(([,c])=>c);
    const sel=r.divisao.todas?C.filter(([,c])=>/^26135660/.test(c)):C.filter(([,c])=>r.divisao.lojas.includes(c));
@@ -1700,6 +1737,10 @@ async function processar(files,o={}){
    if(!r||typeof r!=="object"||!(parseFloat(String(r.valor).replace(",","."))>0))throw new Error("sem valor");
    const doc=montar(r,it.up.id,it.nome);if(it.pag)doc.arqPag=it.pag;
    if(nomeGenerico(doc.fav)&&doc.favDoc){const n=await nomePorCnpj(doc.favDoc);if(n){doc.fav=n;if(nomeGenerico(doc.desc))doc.desc=n}}
+   if(doc.tipo==="Despesa"&&r.identificacao){const c=catPorTexto(r.identificacao);if(c){doc.cat=c;doc.catAuto=true}}
+   if(!doc.memo&&!doc.catAuto&&doc.tipo==="Despesa"){let c=catPorTexto(doc.fav,r.favorecido,r.descricao,doc.desc);
+    if(!c&&doc.favDoc){const i=await infoCnpj(doc.favDoc);c=catPorTexto(i.cnae,i.razao);if(i.cnae)doc.cnae=i.cnae}
+    if(c){doc.cat=c;doc.catAuto=true}}
    const nid=novoId();await db.doc("comprovantes/"+nid).set(doc);criados.add(nid);
    ultimo=dataRef(doc).slice(0,7);res.ok++;if(doc.dup)res.dup++;
    st.textContent=`✓ ${brl(doc.valor)} · ${doc.fav||doc.desc} · ${doc.situacao==="apagar"?"a pagar até "+dBR(doc.venc):"pago em "+dBR(doc.data)}${doc.cc?" · "+doc.cc:""}${doc.dup?" · possível duplicado":""}`;st.className="st ok";
@@ -2678,7 +2719,8 @@ async function ligarNota(r,up,nome,prefer){
  const ordem=c=>(prefer&&prefer.has(c.id)?0:2)+(doc&&docLimpo(c.favDoc)===doc?0:1)+(c.forma==="boleto"||c.situacao==="apagar"?0:0.5);
  const best=cands.filter(c=>!doc||!c.favDoc||docLimpo(c.favDoc)===doc).sort((x,y)=>ordem(x)-ordem(y))[0]||null;
  if(best){const {id,...c}=best;let nomeF=String(r.emitente||"").trim().slice(0,120);if(nomeGenerico(nomeF)&&doc)nomeF=await nomePorCnpj(doc)||"";
-  const d={...c,...nf,favDoc:c.favDoc||doc,fav:nomeGenerico(c.fav)?(nomeF||c.fav):c.fav};if(nomeGenerico(d.desc)&&d.fav&&!nomeGenerico(d.fav))d.desc=d.fav+(nf.nfNum?" · NF "+nf.nfNum:"");{const lj=lojaPorDoc((r.cnpjs||[]).filter(x=>x!==doc),r.destinatario||"");if(lj&&(!d.cc||d.lojaEscolhida)){d.cc=lj;d.rateio=null;d.lojaAuto=true;delete d.lojaEscolhida}}if(!d.cc&&lojaG){d.cc=lojaCcG();d.rateio=null}guardarAnterior(c,d,"nfArq");await db.doc("comprovantes/"+id).set(d);
+  const d={...c,...nf,favDoc:c.favDoc||doc,fav:nomeGenerico(c.fav)?(nomeF||c.fav):c.fav};if(nomeGenerico(d.desc)&&d.fav&&!nomeGenerico(d.fav))d.desc=d.fav+(nf.nfNum?" · NF "+nf.nfNum:"");
+  if(!c.memo&&(c.cat===CAT_PADRAO||c.catAuto||!c.cat)){const k=catPorTexto(r.descricao,d.fav,r.emitente);if(k){d.cat=k;d.catAuto=true}}{const lj=lojaPorDoc((r.cnpjs||[]).filter(x=>x!==doc),r.destinatario||"");if(lj&&(!d.cc||d.lojaEscolhida)){d.cc=lj;d.rateio=null;d.lojaAuto=true;delete d.lojaEscolhida}}if(!d.cc&&lojaG){d.cc=lojaCcG();d.rateio=null}guardarAnterior(c,d,"nfArq");await db.doc("comprovantes/"+id).set(d);
   return {ok:true,txt:`✓ Nota ${nf.nfNum||""} ligada ${c.situacao==="apagar"?"ao boleto":"ao pagamento"} de ${brl(c.valor)} (${c.fav||c.desc||""}, ${dBR(dataRef(c))})`}}
   await db.doc("comprovantes/"+novoId()).set({forma:"outro",situacao:"apagar",data:"",emissao:nf.nfData,venc:nf.nfData||hoje(),valor:nf.nfValor,fav:String(r.emitente||"").slice(0,120),favDoc:doc,desc:String(r.descricao||r.emitente||"Nota fiscal").slice(0,160),tipo:"Despesa",cat,pessoal:false,conta:"itau",contaP:"",origem:"",origObs:"",obs:"Nota sem pagamento encontrado: confira o vencimento",arq:"",arqNome:"",auto:true,revisado:false,dup:false,criado:new Date().toLocaleString("pt-BR"),...nf});
  return {ok:false,txt:`Nenhum boleto ou pagamento de ${brl(nf.nfValor)} encontrado: a nota foi lançada em A pagar para revisar.`};

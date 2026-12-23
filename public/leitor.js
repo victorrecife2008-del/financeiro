@@ -175,6 +175,8 @@
     const ORIG = ["dados do pagador", "dados de quem pagou", "quem pagou", "pagador", "dados de origem", "origem\\s*:?", "de\\s*(?::|\\n)"];
     const dest = secao(t, n, DEST, ORIG), orig = secao(t, n, ORIG, DEST);
     r.favorecido = nomeDe(dest);
+    { const m = t.match(/nome do (?:recebedor|favorecido|destinat[aá]rio|benefici[aá]rio)\s*:[ \t]*([^\n]+)/i); if (m && m[1].trim().length > 2) r.favorecido = m[1].replace(/\s+/g, " ").trim(); }
+    r.favorecido = String(r.favorecido || "").replace(/^(?:nome\s+)?d[oa]s?\s+(?:recebedor|favorecido|destinat[aá]rio|benefici[aá]rio)\s*:\s*/i, "").trim();
     r.favorecido_doc = docDe(dest).doc;
     const dOrig = docDe(orig);
     r.pagador_nome = nomeDe(orig);
@@ -402,6 +404,27 @@
     const soma = Object.values(pct).reduce((a, b) => a + b, 0);
     return { lojas, pct: Object.keys(pct).length === lojas.length && Math.abs(soma - 100) < 0.5 ? pct : null };
   }
+  // "identificação no comprovante: PI - DIARIAS 12 2026": loja, descrição e competência escritas por quem pagou
+  const titulo = (x) => String(x || "").toLowerCase().replace(/(^|[\s\/-])([a-zà-ú])/g, (m, a, b) => a + b.toUpperCase()).replace(/\b(De|Da|Do|Dos|Das|E)\b/g, (m) => m.toLowerCase());
+  function identificacao(t) {
+    const src = String(t || "");
+    for (const re of [/identifica[cç][aã]o no comprovante\s*:[ \t]*([^\n]*)/i, /mensagem ao recebedor\s*:[ \t]*([^\n]*)/i, /mensagem\s*:[ \t]*([^\n]*)/i, /descri[cç][aã]o(?: do pagamento| da transa[cç][aã]o)?\s*:[ \t]*([^\n]*)/i, /informa[cç][oõ]es adicionais\s*:[ \t]*([^\n]*)/i, /identifica[cç][aã]o\s*:[ \t]*([^\n]*)/i]) {
+      const m = src.match(re); const v = m && m[1].replace(/\s+/g, " ").trim();
+      if (v && v.length >= 3 && !/^(identifica|autentica|id da|controle)/i.test(v)) return v;
+    }
+    return "";
+  }
+  const COD_ID = { bv: "26135660000173", "boa viagem": "26135660000173", cf: "26135660000416", "casa forte": "26135660000416", cx: "26135660000335", caxanga: "26135660000335", pi: "26135660000254", piedade: "26135660000254", ol: "26135660000505", olinda: "26135660000505" };
+  function lerIdentificacao(id) {
+    const n = id.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const m = n.match(/^(bv|cf|cx|pi|ol|boa viagem|casa forte|caxanga|piedade|olinda)\b\s*[-–:\/]?\s*/);
+    const loja = m ? COD_ID[m[1]] : "";
+    let resto = m ? id.slice(m[0].length) : id;
+    const c = resto.match(/\b(0?[1-9]|1[0-2])\s*[\/.\- ]\s*(20\d{2})\b/);
+    const comp = c ? c[2] + "-" + String(c[1]).padStart(2, "0") : "";
+    const texto = resto.replace(/\s*[-–]\s*dividido.*$/i, "").replace(/\b(0?[1-9]|1[0-2])\s*[\/.\- ]\s*(20\d{2})\b/, c ? String(c[1]).padStart(2, "0") + "/" + c[2] : "").replace(/\s+/g, " ").trim();
+    return { loja, comp, texto: titulo(texto) };
+  }
   window.LeitorLocal = {
     comprovante, extrato, ifood, nota, boleto, ocr, codigos, deCodigos,
     limits: async () => ({ maxPromptBytes: 262144, images: { maxCount: 1 } }),
@@ -409,13 +432,22 @@
       const r = await this._json(input, opts);
       try {
         const c = lojasNoTexto(this._texto || "");
+        const idt = identificacao(this._texto || ""), li = idt ? lerIdentificacao(idt) : null;
+        if (li && r && typeof r === "object") {
+          r.identificacao = idt;
+          if (r.favorecido && r.favorecido === r.favorecido.toUpperCase()) r.favorecido = titulo(r.favorecido);
+          if (li.comp) r.competencia = r.competencia || li.comp;
+          if (li.texto) { const quem = r.favorecido || ""; r.descricao = li.texto + (quem ? " – " + quem : ""); }
+        }
         const dv = divisaoLojas(this._texto || "");
         if (dv && r && typeof r === "object") r.divisao = dv;
         if (c.length && r && typeof r === "object") { r.cnpjs = [...new Set([...c, ...(r.cnpjs || [])])]; if (!r.pagador_doc || !LOJAS_CNPJ.includes(String(r.pagador_doc).replace(/\D/g, ""))) r.pagador_doc = c[0]; }
+        // loja escrita na identificação (BV/CF/CX/PI/OL) manda mais que o CNPJ de quem pagou (a matriz paga por todas)
+        if (li && li.loja && r && typeof r === "object") { r.pagador_doc = li.loja; r.cnpjs = [li.loja, ...(r.cnpjs || []).filter((x) => !LOJAS_CNPJ.includes(String(x).replace(/\D/g, "")))]; r.lojaIdent = li.loja; }
       } catch (e) {}
       return r;
     },
-    lojasNoTexto, divisaoLojas,
+    lojasNoTexto, divisaoLojas, identificacao, lerIdentificacao,
     async _json(input, opts = {}) {
       let texto = (String(input).match(/<<<\n([\s\S]*)\n>>>/) || [])[1] || "", cod = {};
       if (opts.images && [].concat(opts.images).length) {
