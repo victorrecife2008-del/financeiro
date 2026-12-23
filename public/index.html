@@ -1515,7 +1515,7 @@ const REGRAS_CAT=[
  [/compesa|saneamento|agua e esgoto|captacao.*agua|distribuicao de agua/,"Ocupação e utilidades › Água"],
  [/filtro de agua|purificador/,"Ocupação e utilidades › Aluguel de filtro de água"],
  [/\bglp\b|ultragaz|liquigas|supergasbras|copagaz|nacional gas|\bbutano\b|gas liquefeito|\bgas\b/,"Ocupação e utilidades › Gás (GLP)"],
- [/internet|telecomunica|fibra optica|provedor|\bclaro\b|\bvivo\b|\btim\b|\boi\b|brisanet|telefon/,"Ocupação e utilidades › Internet"],
+ [/\binternet\b(?! ?(ip|banking))|telecomunica|fibra optica|provedor|\bclaro\b|\bvivo\b|\btim\b|\boi\b|brisanet|telefon/,"Ocupação e utilidades › Internet"],
  [/condominio/,"Ocupação e utilidades › Condomínio"],[/\biptu\b/,"Ocupação e utilidades › IPTU"],
  [/aluguel|locacao de imove|imobiliaria|aluguel de imove/,"Ocupação e utilidades › Aluguel"],
  [/monitoramento|alarme|vigilancia|seguranca eletronica/,"Ocupação e utilidades › Segurança e monitoramento"],[/\bseguro\b|seguradora|seguros/,"Ocupação e utilidades › Seguro empresarial"],
@@ -1537,6 +1537,7 @@ const REGRAS_CAT=[
  [/motoboy|entregador|lalamove|loggi/,"Entregas › Motoboys extras"],
  [/tarifa|pacote de servicos|manutencao de conta|cesta de servicos/,"Taxas de venda e financeiras › Tarifas bancárias"],[/juros|multa|encargo/,"Taxas de venda e financeiras › Juros, multas e encargos"],
  [/frios|carne|frigorif|acougue|laticin|queijo|mussarela|muçarela|calabresa|presunto|frango|pescado|peixe|farinha|trigo|molho|tomate|azeite|oleo|atacad|alimentos|\bbrf\b|seara|sadia|perdig|distribuidor|mercadinho|supermercado|assai|atacadao|mercado/,"Insumos e mercadorias › Mercadorias e insumos"],
+ [/\binsumos?\b|mercadoria/,"Insumos e mercadorias › Mercadorias e insumos"],
 ];
 function catPorTexto(...ts){const t=ts.filter(Boolean).join(" \n ").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();if(!t.trim())return "";for(const [re,c] of REGRAS_CAT)if(re.test(t)&&CATS.Despesa.includes(c))return c;return ""}
 const nomeGenerico=t=>!t||/^(boleto|preencher|nota fiscal|pagamento|comprovante|\/?raz[aã]o social)/i.test(String(t).trim());

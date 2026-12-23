@@ -98,12 +98,12 @@
     if (/neoenergia|celpe|coelba|cosern|enel|equatorial|cemig|energisa|energia eletrica|conta de luz|\bkwh\b/.test(n)) return O + "Luz";
     if (/copergas|\bgas\b|glp|ultragaz|liquigas|supergasbras|botijao/.test(n)) return O + "Gás (GLP)";
     if (/telefon|celular|linha movel/.test(n)) return O + "Telefone";
-    if (/internet|claro|vivo|\btim\b|\boi\b|fibra|banda larga|brisanet/.test(n)) return O + "Internet";
+    if (/internet|claro|vivo|\btim\b|\boi\b|fibra|banda larga|brisanet/.test(n.replace(/(empresas )?na internet|internet banking|internet ip|pagseguro internet/g, " "))) return O + "Internet";
     if (/condominio/.test(n)) return O + "Condomínio";
     if (/\biptu\b/.test(n)) return O + "IPTU";
     if (/aluguel|imobiliaria|locacao/.test(n)) return O + "Aluguel";
     if (/vigilancia|monitoramento|alarme|seguranca/.test(n)) return O + "Segurança e monitoramento";
-    if (/seguro|seguradora|porto seguro/.test(n)) return O + "Seguro empresarial";
+    if (/\bseguros?\b|seguradora|porto seguro/.test(n)) return O + "Seguro empresarial";
     if (/saipos/.test(n)) return S + "Saipos";
     if (/anota\.?ai/.test(n)) return S + "Anota AI";
     if (/emitte/.test(n)) return S + "Emitte (fiscal)";
@@ -179,8 +179,8 @@
       r.data_pagamento = rotuloData(n, ["data do pagamento", "data de pagamento", "data da transferencia", "data da transacao", "data da operacao", "pago em", "realizad[oa] em", "efetuad[oa] em", "data e hora", "data/hora", "data"]);
       if (!r.data_pagamento) { const ds = datas(t).filter(d => d.v !== r.vencimento); if (ds.length) r.data_pagamento = ds[0].v; }
     }
-    const DEST = ["dados do recebedor", "dados do favorecido", "dados do destinatario", "dados do beneficiario", "quem recebeu", "recebedor", "favorecido", "beneficiario", "destinatario", "destino\\s*:?", "para\\s*(?::|\\n)", "pago a\\s*:?"];
-    const ORIG = ["dados do pagador", "dados de quem pagou", "quem pagou", "pagador", "dados de origem", "origem\\s*:?", "de\\s*(?::|\\n)"];
+    const DEST = ["dados de quem esta recebendo", "quem esta recebendo", "dados do recebedor", "dados do favorecido", "dados do destinatario", "dados do beneficiario", "quem recebeu", "recebedor", "favorecido", "beneficiario", "destinatario", "destino\\s*:?", "para\\s*(?::|\\n)", "pago a\\s*:?"];
+    const ORIG = ["dados de quem esta pagando", "quem esta pagando", "dados do pagador", "dados de quem pagou", "quem pagou", "pagador", "dados de origem", "origem\\s*:?", "de\\s*(?::|\\n)"];
     const dest = secao(t, n, DEST, ORIG), orig = secao(t, n, ORIG, DEST);
     r.favorecido = nomeDe(dest);
     { const m = t.match(/nome do (?:recebedor|favorecido|destinat[aá]rio|benefici[aá]rio)\s*:[ \t]*([^\n]+)/i); if (m && m[1].trim().length > 2) r.favorecido = m[1].replace(/\s+/g, " ").trim(); }
@@ -205,7 +205,8 @@
     }
     const FN = { pix: "PIX", ted: "Transferência", boleto: "Boleto", cartao: "Cartão", recibo: "Recibo", outro: "Pagamento" };
     r.descricao = (FN[r.forma] || "Pagamento") + (r.favorecido ? (r.forma === "boleto" ? " – " : " para ") + r.favorecido : "");
-    r.categoria = categoria(n);
+    // categoria pelo texto, sem as linhas do banco de quem recebeu (ex.: "PagSeguro Internet") e sem o rodapé do banco
+    r.categoria = categoria(n.replace(/(?:instituicao|banco)\s*:?[^\n]*/g, " ").replace(/efetuad[ao] em[^\n]*|fale conosco[^\n]*/g, " "));
     r.competencia = competencia(t);
     return r;
   }
@@ -424,7 +425,7 @@
   const titulo = (x) => String(x || "").toLowerCase().replace(/(^|[\s\/-])([a-zà-ú])/g, (m, a, b) => a + b.toUpperCase()).replace(/\b(De|Da|Do|Dos|Das|E)\b/g, (m) => m.toLowerCase());
   function identificacao(t) {
     const src = String(t || "");
-    for (const re of [/identifica[cç][aã]o no comprovante\s*:[ \t]*([^\n]*)/i, /mensagem ao recebedor\s*:[ \t]*([^\n]*)/i, /mensagem\s*:[ \t]*([^\n]*)/i, /descri[cç][aã]o(?: do pagamento| da transa[cç][aã]o)?\s*:[ \t]*([^\n]*)/i, /informa[cç][oõ]es adicionais\s*:[ \t]*([^\n]*)/i, /identifica[cç][aã]o\s*:[ \t]*([^\n]*)/i]) {
+    for (const re of [/identifica[cç][aã]o no comprovante(?:\s*:[ \t]*|[ \t]+)([^\n]*)/i, /mensagem ao recebedor\s*:[ \t]*([^\n]*)/i, /mensagem\s*:[ \t]*([^\n]*)/i, /descri[cç][aã]o(?: do pagamento| da transa[cç][aã]o)?\s*:[ \t]*([^\n]*)/i, /informa[cç][oõ]es adicionais\s*:[ \t]*([^\n]*)/i, /identifica[cç][aã]o\s*:[ \t]*([^\n]*)/i]) {
       const m = src.match(re); const v = m && m[1].replace(/\s+/g, " ").trim();
       if (v && v.length >= 3 && !/^(identifica|autentica|id da|controle)/i.test(v)) return v;
     }
@@ -438,7 +439,7 @@
     let resto = m ? id.slice(m[0].length) : id;
     const c = resto.match(/\b(0?[1-9]|1[0-2])\s*[\/.\- ]\s*(20\d{2})\b/);
     const comp = c ? c[2] + "-" + String(c[1]).padStart(2, "0") : "";
-    const texto = resto.replace(/\s*[-–]\s*dividido.*$/i, "").replace(/\b(0?[1-9]|1[0-2])\s*[\/.\- ]\s*(20\d{2})\b/, c ? String(c[1]).padStart(2, "0") + "/" + c[2] : "").replace(/\s+/g, " ").trim();
+    const texto = resto.replace(/\s*[-–]?\s*\b(divid(id)?o|rateio|ratead[oa])\b.*$/i, "").replace(/\b(0?[1-9]|1[0-2])\s*[\/.\- ]\s*(20\d{2})\b/, c ? String(c[1]).padStart(2, "0") + "/" + c[2] : "").replace(/\s+/g, " ").trim();
     return { loja, comp, texto: titulo(texto) };
   }
   window.LeitorLocal = {
