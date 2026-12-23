@@ -124,6 +124,10 @@ aside nav .bd:empty{display:none}
 .mes{display:flex;align-items:center;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--card)}
 .mes button{width:40px;min-height:40px;border:0;background:none;cursor:pointer;font-size:18px;color:var(--mut)}
 .mes input{border:0;border-inline:1px solid var(--line);min-height:40px;padding:0 8px;background:none}
+.perModo{min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:0 8px}
+.per{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:0 6px}
+.per[hidden]{display:none}.per input{border:0;min-height:40px;background:none;padding:0 4px}.per span{color:var(--mut);font-size:13px}
+body.modoPer .top .mes{display:none}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:14px;cursor:pointer;white-space:nowrap}
 .btn svg{width:18px;height:18px}
 .btn.pri{background:var(--blue);border-color:var(--blue);color:#fff}
@@ -181,6 +185,8 @@ aside .sec{font-size:12px;color:#7f88a6;padding:16px 12px 6px}
 <div>
   <div class="top">
     <button type="button" class="menuBtn" id="menuBtn" aria-label="Abrir menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><h1 id="titulo">Painel</h1>
+    <select id="perModo" class="perModo" aria-label="Mês ou período"><option value="mes">Mês</option><option value="per">Período</option></select>
+    <div class="per" id="perBox" hidden><input type="date" id="perDe" aria-label="De"><span>até</span><input type="date" id="perAte" aria-label="Até"></div>
     <div class="mes"><button id="prev" aria-label="Mês anterior">‹</button><input type="month" id="mesInput" aria-label="Mês"><button id="next" aria-label="Próximo mês">›</button></div>
     <select id="lojaG" class="lojaG" aria-label="Loja (filtra todo o app)" title="Loja: filtra despesas, notas, vendas, DRE e o resto do app"></select>
     <button class="btn" id="novo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg><span class="lbl">Despesa manual</span><span class="lbl-m">Despesa</span></button>
@@ -874,7 +880,8 @@ body{-webkit-tap-highlight-color:transparent}
  .top h1{flex:1 1 auto;flex-basis:auto;font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
  .mes button{width:34px;min-height:36px}.mes input{min-height:36px;width:172px;padding:0 4px}
  body:not([data-view=lancamentos]):not([data-view=apagar]):not([data-view=notas]):not([data-view=conferencia]) .top :is(#novo,#scanBtn,label[for=auto]){display:none}
- body[data-view=usuarios] .top .mes{display:none}
+ body[data-view=usuarios] .top :is(.mes,.per,.perModo){display:none}
+ .perModo{min-height:36px}.per input{min-height:36px;width:128px}.per{flex:1 1 auto;justify-content:center}
  .top #novo,.top label[for=auto]{flex:1 1 calc(50% - 5px);min-height:38px;font-size:13.5px;padding:0 10px}
  .top .mes{flex:none}
  .content{padding:12px 12px calc(84px + env(safe-area-inset-bottom))}
@@ -1460,6 +1467,15 @@ let tt;function toast(t,fixo){$("#toastTx").textContent=t;$("#toast").style.disp
 $("#toastX").addEventListener("click",()=>toast(""));
 const precisaDb=()=>{if(!db){toast("Entre com sua conta para salvar.");return true}return false};
 
+let per=null;try{per=JSON.parse(localStorage.getItem("fin_per")||"null")}catch(e){}
+if(!(per&&/^\d{4}-\d{2}-\d{2}$/.test(per.de)&&/^\d{4}-\d{2}-\d{2}$/.test(per.ate)))per=null;
+// filtra pela data: período escolhido (de/até) ou o mês do seletor
+const naFaixa=d=>{d=String(d||"").slice(0,10);return per?d>=per.de&&d<=per.ate:d.slice(0,7)===ym};
+const rotuloFaixa=()=>per?(per.de===per.ate?dBR(per.de):dBR(per.de)+" a "+dBR(per.ate)):nomeMes(ym);
+function fimDoMes(m){return m+"-"+String(new Date(+m.slice(0,4),+m.slice(5,7),0).getDate()).padStart(2,"0")}
+function setPer(p){per=p;document.body.classList.toggle("modoPer",!!p);$("#perBox").hidden=!p;$("#perModo").value=p?"per":"mes";
+ if(p){$("#perDe").value=p.de;$("#perAte").value=p.ate;const m=p.ate.slice(0,7);if(m!==ym){ym=m;$("#mesInput").value=m;try{localStorage.setItem("fin_mes",m)}catch(e){}}}
+ try{p?localStorage.setItem("fin_per",JSON.stringify(p)):localStorage.removeItem("fin_per")}catch(e){}render()}
 function setMes(v){ym=v;$("#mesInput").value=v;try{localStorage.setItem("fin_mes",v)}catch(e){}render()}
 function mover(d){const[y,m]=ym.split("-").map(Number);setMes(ymd(new Date(y,m-1+d,1)).slice(0,7))}
 
@@ -1521,7 +1537,7 @@ function renderLojaG(){const el=$("#lojaG");if(!el)return;const L=centrosEf();if
  el.innerHTML=`<option value="">Todas as lojas</option>`+L.map(n=>`<option${n===lojaG?" selected":""}>${esc(n)}</option>`).join("");el.classList.toggle("on",!!lojaG);const fl=$("#fLoja");if(fl){if(lojaG&&fl.value)fl.value="";fl.hidden=!!lojaG}
  if(!lojaGAplicada&&lojaG&&lojasVendas().length)aplicarLojaG()}
 document.addEventListener("change",e=>{if(e.target.id!=="lojaG")return;lojaG=e.target.value;try{localStorage.setItem("fin_lojaG",lojaG)}catch(x){}aplicarLojaG();render()});
-function doMes(){return porLojaG(todos().filter(c=>dataRef(c).slice(0,7)===ym)).sort((a,b)=>dataRef(a).localeCompare(dataRef(b)))}
+function doMes(){return porLojaG(todos().filter(c=>naFaixa(dataRef(c)))).sort((a,b)=>dataRef(a).localeCompare(dataRef(b)))}
 const soma=a=>a.reduce((s,c)=>s+(+c.valor||0),0);
 
 /* ---------- render ---------- */
@@ -1597,7 +1613,7 @@ function renderLanc(cs){
    <td>${chipVenc(c)}<div class="chips">${chipNf(c)}</div></td>
    <td class="num">${brl(c.valor)}${c._rat?`<div class="sub"><span class="chipRat" title="Parte desta loja no rateio de ${brl(c._valorTotal)}">rateio</span></div>`:""}</td>
    <td><div class="acts">${c.extratoFid?`<span class="chip ok" title="Conferida no extrato ${esc(contaNome(c.extratoBanco||c.conta))} em ${esc(dBR(c.extratoData))}${c.extratoDesc?": "+esc(c.extratoDesc):""}">✓ extrato</span>`:""}${chipsDocs(c)}${nfSt(c)==="pendente"?`<button class="btn sm" data-nfadd="${esc(c.id)}" title="Anexar a nota fiscal (XML, PDF ou foto)">+ Nota</button>`:""}${c.auto&&!c.revisado?`<button class="btn sm pri" data-ok="${esc(c.id)}">Confirmar</button>`:""}${c.situacao==="apagar"?`<button class="btn sm" data-pg="${esc(c.id)}">Marcar pago</button>`:""}<button class="btn sm" data-ed="${esc(c.id)}">Editar</button><button class="btn sm" data-del="${esc(c.id)}">Excluir</button></div></td></tr>`}).join("");
- $("#lVazio").innerHTML=v.length?"":`<div class="vazio">${cs.length?"Nada com esses filtros.":"Nenhuma despesa em "+esc(nomeMes(ym))+". Envie um comprovante ou lance à mão."}</div>`;
+ $("#lVazio").innerHTML=v.length?"":`<div class="vazio">${cs.length?"Nada com esses filtros.":"Nenhuma despesa em "+esc(rotuloFaixa())+". Envie um comprovante ou lance à mão."}</div>`;
  $("#total").innerHTML=v.length?`<span>${v.length} lançamento(s)</span><span>${brl(soma(v))}</span>`:"";
 }
 
@@ -2053,7 +2069,7 @@ const num=s=>{s=String(s??"").replace(/\s|R\$/g,"");if(!s)return 0;if(s.includes
 const fmtN=n=>n?String(n).replace(".",","):"";
 const entTodas=()=>Object.entries(ent).map(([id,e])=>({id,...e}));
 const entDaLojaG=e=>!lojaG||e.tipo==="transf"||(e.loja?e.loja===lojaGId()||mesmaLoja(e.lojaNome,lojaG):mesmaLoja(e.lojaNome||e.cc,lojaG));
-const entMes=t=>entTodas().filter(e=>(e.data||"").slice(0,7)===ym&&(!t||t.includes(e.tipo))&&entDaLojaG(e)).sort((a,b)=>(a.data||"").localeCompare(b.data||""));
+const entMes=t=>entTodas().filter(e=>naFaixa(e.data)&&(!t||t.includes(e.tipo))&&entDaLojaG(e)).sort((a,b)=>(a.data||"").localeCompare(b.data||""));
 const aReceber=e=>e.tipo==="ifood"&&e.rec==="receber";
 const crE=e=>e.cred!=null||e.deb!=null||e.vale!=null?(+e.cred||0):(+e.cart||0);
 const cardE=e=>(+e.cred||0)+(+e.deb||0)+(+e.vale||0)+(+e.sem||0)||(+e.cart||0);
@@ -2758,7 +2774,7 @@ const estLida=c=>!!(c.nfData||c.nfLida);
 function renderNfEst(cs){
  const L=cs.filter(c=>c.estoque&&!c.estoqueDesfeito).sort((a,b)=>String(b.estoque.recebidoEm||b.criado||"").localeCompare(String(a.estoque.recebidoEm||a.criado||"")));
  const pend=L.filter(c=>c.nfArq&&!estLida(c));
- $("#nfEstSub").textContent=L.length?`${L.length} entrega(s) em ${nomeMes(ym)} · ${L.filter(c=>c.nfArq).length} com arquivo da nota${pend.length?` · ${pend.length} para ler`:""}`:"";
+ $("#nfEstSub").textContent=L.length?`${L.length} entrega(s) em ${rotuloFaixa()} · ${L.filter(c=>c.nfArq).length} com arquivo da nota${pend.length?` · ${pend.length} para ler`:""}`:"";
  $("#nfEstLer").hidden=!pend.length;$("#nfEstLer").textContent=`Ler ${pend.length>1?"todas ("+pend.length+")":"nota"}`;
  const quando=c=>{const r=c.estoque.recebidoEm;const d=r?new Date(isNaN(+r)?r:+r):null;return d&&!isNaN(d)?d.toLocaleDateString("pt-BR",{timeZone:"America/Recife"}):String(c.estoque.em||c.criado||"").slice(0,10)};
  $("#tNfEst tbody").innerHTML=L.length?L.map(c=>{const st=nfSt(c);
@@ -2813,7 +2829,7 @@ function renderNotas(cs){
    <td>${chipNf(c)}${nfSt(c)==="com"?`<div class="sub">${esc(dBR(c.nfData))}${c.nfValor?" · "+brl(c.nfValor):""}${dif?` · <span class="neg">diferença ${brl(dif)}</span>`:""}</div>`:nfSt(c)==="sem"?`<div class="sub">${esc(c.nfMotivo||"")}</div>`:""}</td>
    <td>${credito(c)?`<span class="chip ok">Pode gerar</span>`:`<span class="chip">Não</span>`}</td>
    <td><div class="acts">${c.nfArq?`<a class="btn sm" href="${url(c.nfArq)}" target="_blank" rel="noopener">Nota</a>`:""}${nfSt(c)!=="com"?`<button class="btn sm pri" data-nfa="${esc(c.id)}">Ligar nota</button>`:""}${nfSt(c)==="pendente"?`<button class="btn sm" data-nfs="${esc(c.id)}">Sem nota</button>`:""}<button class="btn sm" data-nfe="${esc(c.id)}">Editar</button></div></td></tr>`}).join("");
- $("#nfVazio").innerHTML=v.length?"":`<div class="vazio">${pg.length?"Nada com esse filtro.":"Nenhum pagamento em "+esc(nomeMes(ym))+"."}</div>`;
+ $("#nfVazio").innerHTML=v.length?"":`<div class="vazio">${pg.length?"Nada com esse filtro.":"Nenhum pagamento em "+esc(rotuloFaixa())+"."}</div>`;
  // por fornecedor
  const fo={};pg.forEach(c=>{const k=docLimpo(c.favDoc)||"—"+(c.fav||"Sem identificação");const o=fo[k]||(fo[k]={doc:c.favDoc,nome:c.fav||c.desc||"Sem identificação",tot:0,com:0,cr:0,n:0});o.tot+=+c.valor||0;o.n++;if(nfSt(c)==="com")o.com+=+c.valor||0;if(credito(c))o.cr+=+c.valor||0});
  const fl=Object.values(fo).sort((a,b)=>b.tot-a.tot);
@@ -2935,6 +2951,8 @@ $("#q").addEventListener("input",()=>renderLanc(doMes()));
 $("#prev").addEventListener("click",()=>mover(-1));
 $("#next").addEventListener("click",()=>mover(1));
 $("#mesInput").addEventListener("change",e=>{if(e.target.value)setMes(e.target.value)});
+$("#perModo").addEventListener("change",e=>{if(e.target.value==="per")setPer(per||{de:ym+"-01",ate:fimDoMes(ym)});else setPer(null)});
+["#perDe","#perAte"].forEach(q=>$(q).addEventListener("change",()=>{let de=$("#perDe").value,ate=$("#perAte").value;if(!de||!ate)return;if(de>ate){if(q==="#perDe")ate=de;else de=ate}setPer({de,ate})}));
 
 $("#zipDocs").addEventListener("click",async()=>{
  const b=$("#zipDocs");if(b.disabled)return;
@@ -2973,7 +2991,7 @@ $("#copiar").addEventListener("click",async()=>{
  setTimeout(()=>b.textContent="Copiar lista do mês",2500);
 });
 
-$("#mesInput").value=ym;rota();render();
+$("#mesInput").value=ym;if(per){document.body.classList.add("modoPer");$("#perBox").hidden=false;$("#perModo").value="per";$("#perDe").value=per.de;$("#perAte").value=per.ate}rota();render();
 let timer=0;
 (async()=>{
  try{assets=await claude.use("assets")}catch(e){}
