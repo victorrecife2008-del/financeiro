@@ -187,6 +187,8 @@
     const [bid, bnome] = bancoDe(orig || "");
     r.banco_pagador = bid; r.banco_pagador_nome = bnome;
     if (!r.banco_pagador) { const [b2, n2] = bancoDe(t.slice(0, 300)); r.banco_pagador = b2; r.banco_pagador_nome = n2; }
+    // comprovante Itaú Empresas: o banco só aparece no rodapé (itau.com.br / SAC 0800 728 0728)
+    if (!r.banco_pagador && /itau\.com\.br|0800 728 0728/.test(sem(t))) { r.banco_pagador = "itau"; r.banco_pagador_nome = "Itaú"; }
     const FN = { pix: "PIX", ted: "Transferência", boleto: "Boleto", cartao: "Cartão", recibo: "Recibo", outro: "Pagamento" };
     r.descricao = (FN[r.forma] || "Pagamento") + (r.favorecido ? (r.forma === "boleto" ? " – " : " para ") + r.favorecido : "");
     r.categoria = categoria(n);
