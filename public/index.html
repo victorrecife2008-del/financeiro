@@ -1609,13 +1609,15 @@ function render(){
 }
 function chipVenc(c){if(c.situacao!=="apagar")return `<span class="chip ok">Pago</span>`;const d=dias(c.venc,hoje());return d<0?`<span class="chip bad">Vencido há ${-d}d</span>`:d===0?`<span class="chip bad">Vence hoje</span>`:d<=7?`<span class="chip due">Vence em ${d}d</span>`:`<span class="chip due">A pagar</span>`}
 
+// aba Revisar: só o que o app financeiro lançou sozinho (pedidos do estoque e itens do extrato ficam fora)
+const paraRev=c=>c.auto&&!c.revisado&&!c.estoque&&!c.extratoFid;
 let lSit="";try{lSit=localStorage.getItem("fin_lSit")||""}catch(e){}
 function renderLanc(cs){
  {const sel=$("#fLoja").value;$("#fLoja").innerHTML=`<option value="">Todas as lojas</option>`+centrosEf().map(x=>`<option${x===sel?" selected":""}>${esc(x)}</option>`).join("")+`<option value="__sem"${sel==="__sem"?" selected":""}>Sem loja</option>`;}
  const fl=$("#fLoja").value;if(fl)cs=cs.filter(c=>fl==="__sem"?!c.cc:partesCc(c).some(([k])=>k===fl));
  // dividido: A pagar / Pagas / Todas
  {const ap=cs.filter(c=>c.situacao==="apagar").length;const bs=$("#segSit").querySelectorAll("button");
-  const paraRev=c=>c.auto&&!c.revisado&&!c.estoque&&!c.extratoFid;const rv=cs.filter(paraRev).length;
+  const rv=cs.filter(paraRev).length;
   bs.forEach(b=>{const k=b.dataset.sit;b.classList.toggle("on",k===lSit);b.classList.toggle("tem",k==="rev"&&rv>0);b.setAttribute("aria-selected",k===lSit);b.querySelector("b").textContent=k==="rev"?rv:k==="ap"?ap:k==="pg"?cs.length-ap:cs.length})}
  if(lSit)cs=cs.filter(c=>lSit==="rev"?paraRev(c):lSit==="ap"?c.situacao==="apagar":c.situacao!=="apagar");
  const fc=$("#fConta").value,ft=$("#fTipo").value,fp=$("#fPend").value,q=$("#q").value.trim().toLowerCase();
