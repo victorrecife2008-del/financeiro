@@ -90,6 +90,8 @@ function canal(v: any) {
   if (tipo === 2 && !temParceiro && !t) return "salao";
   return "delivery";
 }
+// nomes fixos das unidades (como a rede chama cada loja)
+const NOMES_FIXOS: Record<string, string> = { "65857": "Casa Forte", "65858": "Boa Viagem", "65860": "Caxangá", "65861": "Piedade", "91113": "Olinda" };
 function nomesLojas(vendas: any[]) {
   const cont: Record<string, Record<string, number>> = {};
   for (const v of vendas) { const n = String(v.partner_sale?.desc_store_partner || "").trim(); if (!n) continue; const k = String(v.id_store); (cont[k] ||= {})[n] = (cont[k][n] || 0) + 1; }
@@ -99,6 +101,7 @@ function nomesLojas(vendas: any[]) {
     const comBairro = lista.find(n => / - /.test(n));
     out[k] = comBairro ? comBairro.split(" - ").slice(1).join(" - ").trim() : lista[0];
   }
+  for (const [k, n] of Object.entries(NOMES_FIXOS)) out[k] = n;
   return out;
 }
 function agrupar(vendas: any[]) {
