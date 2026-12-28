@@ -1070,7 +1070,7 @@ table.bl tr.ds{cursor:pointer}table.bl tr.ds td:first-child::before{content:"▸
   </div>
   <p class="small mut" id="cMemo" style="margin:-4px 0 8px" hidden></p>
   <fieldset id="boxNf">
-    <div class="f"><label for="cNf">Nota fiscal</label><select id="cNf"><option value="pendente">Nota pendente</option><option value="com">Com nota fiscal</option><option value="sem">Sem nota</option></select></div>
+    <div class="f"><label for="cNf">Nota fiscal</label><select id="cNf"><option value="sem">Sem nota</option><option value="com">Com nota fiscal</option><option value="pendente">Tem nota, mas ainda não chegou</option></select></div>
     <div id="boxNfCom" class="dois">
       <div class="f"><label for="cNfArq">Arquivo da nota (XML ou PDF)</label><input type="file" id="cNfArq" accept=".xml,text/xml,application/xml,application/pdf,image/*"><span class="small mut" id="cNfSt"></span></div>
       <div class="f"><label for="cNfTipo">Tipo</label><select id="cNfTipo"></select></div>
@@ -1646,7 +1646,7 @@ function setPer(p){per=p;document.body.classList.toggle("modoPer",!!p);$("#perBo
 function setMes(v){ym=v;$("#mesInput").value=v;try{localStorage.setItem("fin_mes",v)}catch(e){}render()}
 function mover(d){const[y,m]=ym.split("-").map(Number);setMes(ymd(new Date(y,m-1+d,1)).slice(0,7))}
 
-function pend(c){const p=[];if(!c.cc&&(dataRef(c)||"")>="2026-12-01")p.push("sem loja");if(c.auto&&!c.revisado)p.push("revisar");if(!c.arq)p.push("sem arquivo");if(c.pessoal&&!c.origem)p.push("sem origem");if(c.pessoal&&!c.contaP)p.push("sem conta pessoal");if(c.dup)p.push("possível duplicado");if(c.nfStatus!=="com"&&c.nfStatus!=="sem")p.push("nota pendente");if(!c.pessoal&&!c.favDoc)p.push("sem CNPJ/CPF");return p}
+function pend(c){const p=[];if(!c.cc&&(dataRef(c)||"")>="2026-12-01")p.push("sem loja");if(c.auto&&!c.revisado)p.push("revisar");if(!c.arq)p.push("sem arquivo");if(c.pessoal&&!c.origem)p.push("sem origem");if(c.pessoal&&!c.contaP)p.push("sem conta pessoal");if(c.dup)p.push("possível duplicado");if(c.nfStatus==="pendente")p.push("nota pendente");if(!c.pessoal&&!c.favDoc)p.push("sem CNPJ/CPF");return p}
 const todos=()=>Object.entries(comp).map(([id,c])=>({id,...c}));
 // ===== loja escolhida no topo: tudo do app fica só daquela loja =====
 let lojaG=(()=>{try{return localStorage.getItem("fin_lojaG")||""}catch(e){return ""}})(),lojaGAplicada=false;
@@ -2951,7 +2951,8 @@ function docOk(s){
 const tipoDoc=s=>{const d=docLimpo(s);return d.length===11?"CPF":d.length===14?"CNPJ":""};
 const fmtDoc=s=>{const d=docLimpo(s);if(d.length===11)return d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,"$1.$2.$3-$4");if(d.length===14)return d.replace(/(.{2})(.{3})(.{3})(.{4})(.{2})/,"$1.$2.$3/$4-$5");return s||""};
 const chipEst=c=>(c.estoque?`<span class="chip b" title="Conferido na loja por ${esc(c.estoque.recebidoPor||"")}">📦 Do estoque · pedido ${esc(c.estoque.numero||"")}</span>`:"")+(c.estoqueDesfeito?`<span class="chip bad" title="Desfeita em ${esc(c.estoqueDesfeito.em||"")}">Conferência desfeita no estoque</span>`:"");
-const nfSt=c=>c.nfStatus==="com"||c.nfStatus==="sem"?c.nfStatus:"pendente";
+// nota fiscal: só pede quando você diz que a despesa tem nota ("com" ou "pendente"); sem informar = sem nota (pix, boleto avulso)
+const nfSt=c=>c.nfStatus==="com"||c.nfStatus==="pendente"?c.nfStatus:"sem";
 const credito=c=>nfSt(c)==="com"&&tipoDoc(c.favDoc)==="CNPJ"&&docOk(c.favDoc);
 const chipNf=c=>{const s=nfSt(c);return s==="com"?`<span class="chip ok">${esc(c.nfTipo||"NF")} ${esc(c.nfNum||"")}</span>`:s==="sem"?`<span class="chip">Sem nota</span>`:`<span class="chip w">Nota pendente</span>`};
 
