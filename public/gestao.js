@@ -95,12 +95,14 @@
   function rCmv() {
     const f = F(), m = f.ym, meta = +(cfg().metaCmv || 35);
     const L = lojas();
-    const lin = L.map(([id, n]) => { const d = f.dreDe(m, n, "comp"); return { id, n, fat: d.bruta, cmv: d.cmv }; });
-    const tot = f.dreDe(m, f.lojaG ? (L[0] || [, ""])[1] : "", "comp");
+    // insumos pela data da compra (chegada da mercadoria / nota): o boleto do fornecedor pode ter competência no mês seguinte
+    const ini = m + "-01", fim = m + "-" + diasNoMes(m);
+    const lin = L.map(([id, n]) => ({ id, n, fat: vendasDe(id, ini, fim), cmv: comprasInsumo(n, ini, fim) }));
+    const tot = { bruta: vendasDe(f.lojaG ? (L[0] || [""])[0] : "", ini, fim), cmv: comprasInsumo(f.lojaG ? (L[0] || [, ""])[1] : "", ini, fim) };
     const cor = (p) => (!isFinite(p) || !p ? "" : p * 100 > meta ? "bad" : p * 100 > meta - 3 ? "w" : "g");
     let out = `<div class="gs-meta"><label class="small" for="gsMetaCmv">Meta de CMV</label><input id="gsMetaCmv" type="number" min="1" max="100" step="0.5" value="${meta}" inputmode="decimal"><span class="small mut">% do faturamento</span></div>`;
-    out += `<div class="kpis">` + kpi("Faturamento " + nomeMes(m), brl(tot.bruta)) + kpi("Insumos e mercadorias", brl(tot.cmv), "pela competência") + kpi("CMV", pct(tot.bruta ? tot.cmv / tot.bruta : NaN), "meta " + num(meta, 1) + "%", cor(tot.bruta ? tot.cmv / tot.bruta : NaN)) + `</div>`;
-    out += card("CMV por loja · " + nomeMes(m), `<div class="scroll"><table class="tb"><thead><tr><th>Loja</th><th class="num">Faturamento</th><th class="num">Insumos</th><th class="num">CMV</th></tr></thead><tbody>${lin.map((o) => { const p = o.fat ? o.cmv / o.fat : NaN; return `<tr><td>${esc(o.n)}</td><td class="num">${brl(o.fat)}</td><td class="num">${brl(o.cmv)}</td><td class="num"><span class="chip ${cor(p) === "bad" ? "bad" : cor(p) === "w" ? "w" : cor(p) === "g" ? "ok" : ""}">${pct(p)}</span></td></tr>`; }).join("")}</tbody></table></div>`, `<span class="small mut">insumos pela competência ÷ vendas</span>`);
+    out += `<div class="kpis">` + kpi("Faturamento " + nomeMes(m), brl(tot.bruta)) + kpi("Compras de insumos", brl(tot.cmv), "pela data da compra") + kpi("CMV", pct(tot.bruta ? tot.cmv / tot.bruta : NaN), "meta " + num(meta, 1) + "%", cor(tot.bruta ? tot.cmv / tot.bruta : NaN)) + `</div>`;
+    out += card("CMV por loja · " + nomeMes(m), `<div class="scroll"><table class="tb"><thead><tr><th>Loja</th><th class="num">Faturamento</th><th class="num">Insumos</th><th class="num">CMV</th></tr></thead><tbody>${lin.map((o) => { const p = o.fat ? o.cmv / o.fat : NaN; return `<tr><td>${esc(o.n)}</td><td class="num">${brl(o.fat)}</td><td class="num">${brl(o.cmv)}</td><td class="num"><span class="chip ${cor(p) === "bad" ? "bad" : cor(p) === "w" ? "w" : cor(p) === "g" ? "ok" : ""}">${pct(p)}</span></td></tr>`; }).join("")}</tbody></table></div>`, `<span class="small mut">compras de insumos no mês ÷ vendas</span>`);
     // semanas (compra pela data em que a mercadoria chegou)
     const fimRef = hoje() < m + "-01" ? m + "-" + diasNoMes(m) : hoje();
     const fimSem = (() => { const d = new Date(fimRef + "T12:00:00"); const dow = (d.getDay() + 6) % 7; d.setDate(d.getDate() + (6 - dow)); return ymd(d); })();
