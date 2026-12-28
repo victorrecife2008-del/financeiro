@@ -364,7 +364,7 @@ body[data-view=dda] .top :is(.mes,#novo,#scanBtn,label[for=auto]){display:none}
         <select id="fFav" aria-label="Fornecedor"><option value="">Todos os fornecedores</option></select>
         <select id="fPend" aria-label="Situação"><option value="">Todas as situações</option><option value="rev">Para revisar</option><option value="pend">Com pendência</option><option value="ap">A pagar</option><option value="pg">Pagas</option><option value="pes">Conta pessoal</option><option value="nf">Nota pendente</option></select>
       </div>
-      <div style="display:flex;justify-content:flex-end;padding:0 12px 8px"><button type="button" class="btn sm" data-zipdocs title="Baixa todos os comprovantes, boletos e notas das despesas do mês num .zip">⬇ Documentos do mês (.zip)</button></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;padding:0 12px 8px"><button type="button" class="btn sm pri" data-contab title="Um .zip do mês com despesas, resumo por loja e categoria, vendas por dia e loja, DRE por loja e os documentos separados por loja">📦 Enviar para a contabilidade</button><button type="button" class="btn sm" data-zipdocs title="Baixa todos os comprovantes, boletos e notas das despesas do mês num .zip">⬇ Documentos do mês (.zip)</button></div>
       <div class="scroll"><table class="tb stack" id="tLanc"><thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th>Conta</th><th>Situação</th><th class="num">Valor</th><th></th></tr></thead><tbody></tbody></table></div>
       <div id="lVazio"></div>
       <div class="tfoot" id="total"></div>
@@ -3272,7 +3272,9 @@ let timer=0;
  db.collection("fechamentos").onSnapshot(s=>{fech={};s.docs.forEach(d=>fech[d.id]=d.data());render()},e=>{});
  db.collection("comprovantes").onSnapshot(s=>{comp={};s.docs.forEach(d=>comp[d.id]=d.data());ok();render()},e=>toast("Erro ao carregar despesas: "+e.message,true));
 })();
-window.__fin={get comp(){return comp},get fcEditado(){return fcEditado},get fech(){return fech},get vinc(){return vinc},lojasVendas:()=>lojasVendas(),setFc:(l,d)=>{fcLoja=l;fcVerSeguir=true;fcDia=d;fcEditado=false;renderFech()},get db(){return db},get assets(){return assets},get ent(){return ent},get ym(){return ym},setMes,toast,paginas,precisaDb,esc,brl,dBR};
+window.__fin={todos:()=>todos(),entTodas:()=>entTodas(),dataRef,compDe,catNova,partesCc,porLojaG,mesmaLoja,entDaLojaG,valE,docsDe,contaNome,
+ get lojaG(){return lojaG},dreDe:(m,loja)=>{const a=dreLoja,b=dreReg;dreLoja=loja||"";dreReg="comp";try{return dreDados(m)}finally{dreLoja=a;dreReg=b}},
+ get comp(){return comp},get fcEditado(){return fcEditado},get fech(){return fech},get vinc(){return vinc},lojasVendas:()=>lojasVendas(),setFc:(l,d)=>{fcLoja=l;fcVerSeguir=true;fcDia=d;fcEditado=false;renderFech()},get db(){return db},get assets(){return assets},get ent(){return ent},get ym(){return ym},setMes,toast,paginas,precisaDb,esc,brl,dBR};
 }
 </script>
 <script>
@@ -3328,6 +3330,7 @@ setInterval(()=>{if(verNova&&verNova!==verAberta&&!ocupado()&&document.visibilit
 <script src="scan.js"></script>
 <script src="permissoes.js"></script>
 <script src="ficha.js"></script>
+<script src="contador.js"></script>
 <script type="module" src="supabase.js"></script>
 <div id="fcPrint"></div>
 </body>
