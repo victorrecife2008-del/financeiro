@@ -236,9 +236,11 @@ Deno.serve(async (req) => {
           try {
             const token = (tokenCfg || Deno.env.get("SAIPOS_TOKEN") || "").trim().replace(/^Bearer\s+/i, "");
             const h: Record<string, string> = modoAuth === "raw" ? { Authorization: token } : modoAuth === "token" ? { token } : { Authorization: "Bearer " + token };
-            // a API não tem índice: testa nomes prováveis de rotas de caixa e devolve só o status e os nomes dos campos
-            const nomes = ["search_cash_registers", "search_cash_register", "search_cashiers", "search_cashier", "search_cash_flow", "search_cash_flows", "search_cash_movements", "search_cash_movement", "search_store_cash", "search_cash", "search_shifts", "search_shift", "search_withdrawals", "search_sangrias", "search_financial", "search_payments", "search_closures", "search_cash_closures", "search_box", "search_caixa"];
-            const q = new URLSearchParams({ p_date_column_filter: "shift_date", p_filter_date_start: fmt(de, false), p_filter_date_end: fmt(ate, true), p_limit: "2", p_offset: "0" });
+            // a API não tem índice: testa nomes prováveis de rotas e devolve só o status e os nomes dos campos (nenhum dado)
+            // rotas a testar: as pedidas na chamada (só letras e _) ou nomes prováveis de despesas / contas a pagar
+            const pedidas = Array.isArray(corpo.rotas) ? corpo.rotas.map(String).filter((x: string) => /^[a-z_]{3,60}$/.test(x)).slice(0, 40) : [];
+            const nomes = pedidas.length ? pedidas : ["search_expenses", "search_expense", "search_store_expenses", "search_bills", "search_bills_to_pay", "search_accounts_payable", "search_payables", "search_financial_entries", "search_financial_movements", "search_financial_transactions", "search_financial_accounts", "search_financial", "search_entries", "search_suppliers", "search_purchases", "search_purchase_orders", "search_invoices", "search_stock_entries", "search_costs", "search_contas_pagar", "search_despesas", "search_lancamentos"];
+            const q = new URLSearchParams({ p_date_column_filter: String(corpo.colunaData || "shift_date").replace(/[^a-z_]/g, "") || "shift_date", p_filter_date_start: fmt(de, false), p_filter_date_end: fmt(ate, true), p_limit: "2", p_offset: "0" });
             const out: Record<string, unknown> = {};
             for (const n of nomes) {
               const r = await fetch(BASE + "/" + n + "?" + q, { headers: { ...h, accept: "application/json" } });
