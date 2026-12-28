@@ -35,6 +35,7 @@ async function saipos(caminho: string, params: Record<string, string>) {
       if (!r.ok) throw new Error(`Saipos respondeu ${r.status}: ${txt.slice(0, 300)}`);
       modoAuth = nome;
       const j = JSON.parse(txt);
+      if (!j) return []; // a Saipos responde "null" quando não há nada no período
       return Array.isArray(j) ? j : (j.data || j.sales || j.result || j.items || []);
     }
   }
