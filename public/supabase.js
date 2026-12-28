@@ -205,10 +205,17 @@ async function entrar(sessao) {
   const u = sessao && sessao.user;
   if (!u) { tela.hidden = false; passo(1); return; }
   mostrar("Verificando acesso…");
+  // sessão antiga (conta apagada/recriada ou senha trocada): o servidor não reconhece mais → volta para o login
+  const chk = await sb.auth.getUser();
+  if (chk.error || !chk.data || !chk.data.user) {
+    try { await sb.auth.signOut({ scope: "local" }); } catch (e) { }
+    tela.hidden = false; passo(1); $("#loginEmail").value = String(u.email || ""); mostrar("Sua sessão expirou. Entre de novo com e-mail e senha.", true); return;
+  }
   const { data, error } = await sb.from("acesso").select("email,nome,papel,permissoes").eq("email", String(u.email).toLowerCase()).limit(1);
   if (error || !data || !data.length) {
     tela.hidden = false; $("#passo1").hidden = true; $("#passo2").hidden = true; $("#primeiro").hidden = true;
     msg.innerHTML = ""; msg.className = "erro";
+    if (error && /permission denied|jwt|token/i.test(error.message || "")) { try { await sb.auth.signOut({ scope: "local" }); } catch (e) { } tela.hidden = false; passo(1); $("#loginEmail").value = String(u.email || ""); mostrar("Sua sessão expirou. Entre de novo com e-mail e senha.", true); return; }
     msg.append(error ? "Não consegui conferir o acesso de " + u.email + " (" + (error.message || "erro de conexão") + "). " : "O e-mail " + u.email + " ainda não tem acesso. Peça ao administrador para incluí-lo em Usuários. ");
     // o administrador pode ter liberado agora: confere de novo sem precisar sair
     const t = document.createElement("button"); t.className = "btn sm pri"; t.textContent = "Tentar de novo"; t.onclick = () => entrar(sessao); msg.append(t, " ");
