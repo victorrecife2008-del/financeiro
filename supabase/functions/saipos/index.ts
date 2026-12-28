@@ -166,7 +166,7 @@ Deno.serve(async (req) => {
       const { data: u } = await quem.auth.getUser();
       if (!u || !u.user) return resp({ error: "Entre com sua conta." }, 401);
       quemEmail = u.user.email || "";
-      const soAdmin = acao === "diagnostico" || acao === "token" || acao === "status" || acao === "lojas";
+      const soAdmin = acao === "diagnostico" || acao === "token" || acao === "status" || acao === "lojas" || acao === "financeiro";
       let { data: ok } = soAdmin ? await quem.rpc("eh_admin") : await quem.rpc("pode", { col: "entradas", acao: "editar" });
       if (!ok && acao === "pedidos") ok = (await quem.rpc("eh_admin")).data || (await quem.rpc("pode", { col: "fechamentos", acao: "editar" })).data;
       if (!ok) return resp({ error: soAdmin ? "Só administradores." : "Você não tem permissão para editar Vendas." }, 403);
@@ -194,6 +194,24 @@ Deno.serve(async (req) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(ate)) ate = iso(hoje);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(de)) de = iso(new Date(hoje.getTime() - 3 * DIA)); // padrão: últimos 4 dias (refaz turnos recentes)
     if (de > ate) [de, ate] = [ate, de];
+    // lançamentos do financeiro da Saipos (despesas/receitas): só lê, até 31 dias, em blocos de 14 dias
+    if (acao === "financeiro") {
+      if ((Date.parse(ate) - Date.parse(de)) / DIA > 31) return resp({ error: "No máximo 31 dias por vez." }, 400);
+      const col = ["date", "payment_date", "created_at", "issuance_date"].includes(String(corpo.coluna)) ? String(corpo.coluna) : "date";
+      const L: any[] = [];
+      let ini = new Date(de + "T00:00:00Z"); const fimT = new Date(ate + "T00:00:00Z");
+      while (ini <= fimT) {
+        const fimB = new Date(Math.min(fimT.getTime(), ini.getTime() + 13 * DIA));
+        for (let off = 0; off < 20000; off += 500) {
+          const lote = await saipos("/search_financial_transactions", { p_date_column_filter: col, p_filter_date_start: fmt(iso(ini), false), p_filter_date_end: fmt(iso(fimB), true), p_limit: "500", p_offset: String(off) });
+          L.push(...lote); if (lote.length < 500) break;
+        }
+        ini = new Date(fimB.getTime() + DIA);
+      }
+      const vistos = new Set();
+      const itens = L.filter((x: any) => { const k = String(x.id_store_fin_transaction ?? JSON.stringify(x)); if (vistos.has(k)) return false; vistos.add(k); return true; });
+      return resp({ de, ate, coluna: col, total: itens.length, itens });
+    }
     if ((Date.parse(ate) - Date.parse(de)) / DIA > 6) return resp({ error: "Período muito longo para uma busca: no máximo 7 dias por vez." }, 400);
 
     const { data: lojasCfg } = await svc.from("config").select("valor").eq("chave", "saipos_lojas").maybeSingle();
