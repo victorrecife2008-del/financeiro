@@ -253,21 +253,6 @@ body[data-view=analise] .top :is(.mes,#novo,#scanBtn,label[for=auto]){display:no
 body[data-view=balancete] .top :is(#novo,#scanBtn,label[for=auto]){display:none}
 :is(body[data-view=painel],body[data-view=caixa]) .top :is(.mes,#novo,#scanBtn,label[for=auto]){display:none}
 body[data-view=dda] .top :is(.mes,#novo,#scanBtn,label[for=auto]){display:none}
-body[data-view=gestao] .top :is(#novo,#scanBtn,label[for=auto]){display:none}
-.gs-abas{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.gs-abas::-webkit-scrollbar{display:none}.gs-abas button{flex:0 0 auto!important;padding:0 14px;white-space:nowrap}
-#v-gestao .gs-card{margin-bottom:14px}#v-gestao .kpi.bad b{color:var(--bad)}
-.gs-it{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}.gs-it .v{font-weight:600;white-space:nowrap}
-.gs-dia{display:flex;justify-content:space-between;margin:14px 0 2px;font-weight:600;font-size:13px;color:var(--mut)}.gs-dia:first-child{margin-top:0}.gs-dia.bad{color:var(--bad)}.gs-dia.w{color:var(--warn)}
-.gs-meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}.gs-meta input{min-height:38px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--card);width:130px}
-.gs-nota,.gs-alerta{margin-bottom:14px;font-size:14px}.gs-alerta{border-color:var(--bad);background:var(--badb)}
-tr.gs-neg td{color:var(--bad)}
-#v-gestao .gs-card{overflow:hidden}#v-gestao .scroll{overflow-x:auto}.gs-chk{display:flex;gap:6px;align-items:center}.gs-chk input{width:auto;min-height:0}
-.gs-fx td,.gs-fx th,.gs-sem td,.gs-sem th{font-size:13px;padding:6px 8px;white-space:nowrap}
-.gs-metas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-bottom:12px}
-.gs-mt{display:grid;gap:8px}.gs-mt-h{display:flex;gap:8px;align-items:center}.gs-mt-h b{flex:1}.gs-mt-h input{width:120px;min-height:36px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--card)}
-.gs-mt-v{display:grid;grid-template-columns:1fr 1fr;gap:8px}.gs-mt-v div{display:grid}.gs-mt-v b{font:600 18px "Space Grotesk",sans-serif}.gs-mt-v b.ok{color:var(--ok)}.gs-mt-v b.bad{color:var(--bad)}
-.gs-bar{position:relative;height:10px}.gs-bar em{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
-.gs-mt-pe{border-top:1px solid var(--line);padding-top:8px}
 .dda-g{display:flex;justify-content:space-between;align-items:baseline;margin:14px 2px 6px}.dda-g.at b{color:var(--bad,#c62828)}
 .dda-it{display:grid;gap:4px;padding:10px 12px;border:1px solid var(--line);border-left:4px solid #2f5bea;border-radius:12px;background:var(--card);margin-bottom:6px}
 .dda-it.ok{border-left-color:#15803d}.dda-it.at{border-left-color:#c62828}.dda-it .l1{display:flex;justify-content:space-between;gap:8px}.dda-it .lin{font-family:ui-monospace,Menlo,monospace;font-size:12px;word-break:break-all}
@@ -447,10 +432,6 @@ details summary{cursor:pointer;padding:10px 16px;font-size:13px;color:var(--mut)
     </div>
   </section>
 
-  <section class="view" id="v-gestao">
-    <div class="segSit gs-abas" id="gsAbas" role="tablist" aria-label="Gestão" style="padding:0 0 12px"></div>
-    <div id="gsCorpo"></div>
-  </section>
   <section class="view" id="v-analise">
     <div class="vd-top"><label class="small" for="anAno">Ano</label><select id="anAno" style="min-height:36px;border:1px solid var(--line);border-radius:10px;padding:0 8px;background:var(--card)"></select></div>
     <div class="vd-chips" id="anLojas" role="group" aria-label="Loja" style="margin-bottom:8px"></div>
@@ -1140,7 +1121,6 @@ const CATS=new Proxy({},{get:()=>CAT_LISTA});
 const CAT_PADRAO="Insumos e mercadorias › Mercadorias e insumos";
 const catGrupo=c=>String(catNova(c)||"").split(" › ")[0];
 const IC={
- gestao:'<path d="M12 3v18"/><path d="M5 8l7-5 7 5"/><path d="M4 14h5l-2.5 5zM15 14h5l-2.5 5z"/>',
  balancete:'<path d="M4 4h16v16H4z"/><path d="M4 9h16M4 14h16M10 9v11"/>',
  analise:'<path d="M3 20h18"/><path d="M6 16l4-5 3 3 5-7"/><circle cx="18" cy="7" r="1.5"/>',
  dre:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
@@ -1159,8 +1139,8 @@ const IC={
  permissoes:'<path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',
  usuarios:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>',
  mais:'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>'};
-const VIEWS=[["painel","Painel"],["gestao","Gestão"],["caixa","Caixa"],["fechamento","Conferência de caixa"],["dre","DRE"],["analise","Análise de vendas"],["balancete","Balancete"],["entradas","Vendas"],["ifood","Repasses iFood"],["transferencias","Transferências"],["lancamentos","Despesas"],["apagar","A pagar"],["notas","Notas fiscais e boletos"],["dda","Agendar no DDA"],["conferencia","Conferência"],["extratos","Extratos"],["usuarios","Usuários"],["permissoes","Permissões do app"]];
-const GRUPOS=[["Visão geral",["painel","gestao","analise","dre","balancete","caixa","fechamento"]],["Entradas",["entradas","ifood","transferencias"]],["Saídas",["lancamentos","dda","notas"]],["Bancos",["conferencia","extratos"]],["Administração",["usuarios","permissoes"]]];
+const VIEWS=[["painel","Painel"],["caixa","Caixa"],["fechamento","Conferência de caixa"],["dre","DRE"],["analise","Análise de vendas"],["balancete","Balancete"],["entradas","Vendas"],["ifood","Repasses iFood"],["transferencias","Transferências"],["lancamentos","Despesas"],["apagar","A pagar"],["notas","Notas fiscais e boletos"],["dda","Agendar no DDA"],["conferencia","Conferência"],["extratos","Extratos"],["usuarios","Usuários"],["permissoes","Permissões do app"]];
+const GRUPOS=[["Visão geral",["painel","analise","dre","balancete","caixa","fechamento"]],["Entradas",["entradas","ifood","transferencias"]],["Saídas",["lancamentos","dda","notas"]],["Bancos",["conferencia","extratos"]],["Administração",["usuarios","permissoes"]]];
 const TABS=["painel","entradas","lancamentos","caixa"];
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -1739,7 +1719,6 @@ const soma=a=>a.reduce((s,c)=>s+(+c.valor||0),0);
 /* ---------- render ---------- */
 function render(){
  try{renderLojaG()}catch(e){console.error(e)}
- try{if(view==="gestao"&&window.Gestao)window.Gestao.render()}catch(e){console.error(e)}
  try{renderDda()}catch(e){console.error(e)}
  try{renderFech()}catch(e){console.error(e)}
  try{renderLojas()}catch(e){}
@@ -3286,13 +3265,11 @@ let timer=0;
  db.collection("extratos").onSnapshot(s=>{extr={};s.docs.forEach(d=>extr[d.id]=d.data());ok();render()},e=>toast("Erro ao carregar extratos: "+e.message,true));
  db.collection("entradas").onSnapshot(s=>{ent={};window.__saiposStatus=null;s.docs.forEach(d=>{if(d.id==="_saipos_status"){window.__saiposStatus=d.data();return}ent[d.id]=d.data()});ok();render()},e=>toast("Erro ao carregar entradas: "+e.message,true));
  db.collection("saidas").onSnapshot(s=>{said={};s.docs.forEach(d=>said[d.id]=d.data());ok();render()},e=>toast("Erro ao carregar conferência: "+e.message,true));
- db.collection("cadastros").onSnapshot(s=>{centros=[];let cl=null;s.docs.forEach(d=>{if(d.id==="gestao")window.__gestaoCfg=d.data();if(d.id==="centros")centros=(d.data().lista||[]).filter(Boolean);if(d.id==="categorias")cl=(d.data().lista||[]).filter(Boolean);if(d.id==="vinculos")vinc=d.data().mapa||{};if(d.id==="lojas")lojaCnpj=d.data().cnpj||{};if(d.id==="conferencia")confLojas=d.data().lojas||[]});CAT_LISTA=cl&&cl.length?cl:[...CATS_SAIPOS];renderCentros();render()},e=>{});
+ db.collection("cadastros").onSnapshot(s=>{centros=[];let cl=null;s.docs.forEach(d=>{if(d.id==="centros")centros=(d.data().lista||[]).filter(Boolean);if(d.id==="categorias")cl=(d.data().lista||[]).filter(Boolean);if(d.id==="vinculos")vinc=d.data().mapa||{};if(d.id==="lojas")lojaCnpj=d.data().cnpj||{};if(d.id==="conferencia")confLojas=d.data().lojas||[]});CAT_LISTA=cl&&cl.length?cl:[...CATS_SAIPOS];renderCentros();render()},e=>{});
  db.collection("fechamentos").onSnapshot(s=>{fech={};s.docs.forEach(d=>fech[d.id]=d.data());render()},e=>{});
  db.collection("comprovantes").onSnapshot(s=>{comp={};s.docs.forEach(d=>comp[d.id]=d.data());ok();render()},e=>toast("Erro ao carregar despesas: "+e.message,true));
 })();
-window.__fin={todos:()=>todos(),entTodas:()=>entTodas(),dataRef,compDe,catGrupo,catNova,partesCc,porLojaG,mesmaLoja,lojaGId,entDaLojaG,valE,cardE,docsDe,contaNome,dataCriado,
- get lojaG(){return lojaG},dreDe:(m,loja,reg)=>{const a=dreLoja,b=dreReg;dreLoja=loja||"";dreReg=reg||"comp";try{return dreDados(m)}finally{dreLoja=a;dreReg=b}},
- get comp(){return comp},get fcEditado(){return fcEditado},get fech(){return fech},get vinc(){return vinc},lojasVendas:()=>lojasVendas(),setFc:(l,d)=>{fcLoja=l;fcVerSeguir=true;fcDia=d;fcEditado=false;renderFech()},get db(){return db},get assets(){return assets},get ent(){return ent},get ym(){return ym},setMes,toast,paginas,precisaDb,esc,brl,dBR};
+window.__fin={get comp(){return comp},get fcEditado(){return fcEditado},get fech(){return fech},get vinc(){return vinc},lojasVendas:()=>lojasVendas(),setFc:(l,d)=>{fcLoja=l;fcVerSeguir=true;fcDia=d;fcEditado=false;renderFech()},get db(){return db},get assets(){return assets},get ent(){return ent},get ym(){return ym},setMes,toast,paginas,precisaDb,esc,brl,dBR};
 }
 </script>
 <script>
@@ -3348,7 +3325,6 @@ setInterval(()=>{if(verNova&&verNova!==verAberta&&!ocupado()&&document.visibilit
 <script src="scan.js"></script>
 <script src="permissoes.js"></script>
 <script src="ficha.js"></script>
-<script src="gestao.js"></script>
 <script type="module" src="supabase.js"></script>
 <div id="fcPrint"></div>
 </body>
