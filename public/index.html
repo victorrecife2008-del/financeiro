@@ -585,7 +585,7 @@ details summary{cursor:pointer;padding:10px 16px;font-size:13px;color:var(--mut)
       <div class="dda-q" style="margin-top:8px"><button type="button" class="btn sm" data-ddaper="sem">Esta semana</button><button type="button" class="btn sm" data-ddaper="7">Próximos 7 dias</button><button type="button" class="btn sm" data-ddaper="mes">Este mês</button><button type="button" class="btn sm" data-ddaper="prox">Próximo mês</button></div>
       <div class="seg" id="ddaSit" style="margin-top:10px"><button type="button" data-ddasit="ag" class="on">A agendar</button><button type="button" data-ddasit="ok">Agendados</button><button type="button" data-ddasit="">Todos</button></div>
       <div id="ddaTot" style="margin-top:10px"></div>
-      <div class="acts" style="margin-top:8px"><button type="button" class="btn sm" id="ddaCsv">Baixar planilha</button><button type="button" class="btn sm" id="ddaCopiar">Copiar a lista</button></div>
+      <div class="acts" style="margin-top:8px"><button type="button" class="btn sm pri" id="ddaPdf">Baixar PDF</button><button type="button" class="btn sm" id="ddaCopiar">Copiar a lista</button></div>
       <div id="ddaLista" style="margin-top:6px"></div>
     </div>
   </section>
@@ -1481,6 +1481,103 @@ function ddaLinhas(){
 }
 const ddaEmissao=c=>c.emissao||c.nfData||(c.criado?dataCriado(c.criado):"");
 const ddaParc=c=>{const m=String(c.desc||"").match(/boleto (\d+) de (\d+)/i);return m?m[1]+"/"+m[2]:""};
+/* PDF do DDA: documento de texto (vetorial), A4, com Helvetica */
+function pdfTexto(){
+ const pgs=[];let cur=null;const W=595.28,H=841.89;
+ const cv=document.createElement("canvas").getContext("2d");
+ const wa=t=>{let o="";for(const ch of String(t??"")){let c=ch.charCodeAt(0);const m={8211:150,8212:151,8216:145,8217:146,8220:147,8221:148,8226:149,8230:133,8364:128};if(m[c])c=m[c];else if(c>255)c=63;o+=String.fromCharCode(c)}return o};
+ const pe=t=>wa(t).replace(/\\/g,"\\\\").replace(/\(/g,"\\(").replace(/\)/g,"\\)");
+ const cor=h=>{const n=parseInt(h.slice(1),16);return[(n>>16&255)/255,(n>>8&255)/255,(n&255)/255].map(v=>v.toFixed(3)).join(" ")};
+ const api={W,H,
+  nova(){cur=[];pgs.push(cur);return api},
+  larg(t,sz,b){cv.font=(b?"bold ":"")+sz+"px Arial";return cv.measureText(String(t??"")).width},
+  corta(t,sz,b,max){t=String(t??"");if(api.larg(t,sz,b)<=max)return t;while(t.length>1&&api.larg(t+"…",sz,b)>max)t=t.slice(0,-1);return t+"…"},
+  txt(x,y,t,o={}){const sz=o.sz||9,b=!!o.b;let tx=x;const w=api.larg(t,sz,b);if(o.al==="r")tx=x-w;else if(o.al==="c")tx=x-w/2;cur.push(`BT /${b?"F2":"F1"} ${sz} Tf ${cor(o.c||"#111111")} rg ${tx.toFixed(2)} ${(H-y).toFixed(2)} Td (${pe(t)}) Tj ET`)},
+  ret(x,y,w,h,o={}){cur.push(`${o.f?cor(o.f)+" rg ":""}${o.s?cor(o.s)+" RG "+(o.lw||0.6)+" w ":""}${x.toFixed(2)} ${(H-y-h).toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re ${o.f&&o.s?"B":o.f?"f":"S"}`)},
+  lin(x1,y1,x2,y2,o={}){cur.push(`${cor(o.s||"#999999")} RG ${o.lw||0.5} w ${x1.toFixed(2)} ${(H-y1).toFixed(2)} m ${x2.toFixed(2)} ${(H-y2).toFixed(2)} l S`)},
+  blob(){
+   const enc=new TextEncoder(),obj=[],n=pgs.length;
+   obj[1]="<< /Type /Catalog /Pages 2 0 R >>";
+   obj[2]=`<< /Type /Pages /Kids [${pgs.map((_,i)=>(5+i*2)+" 0 R").join(" ")}] /Count ${n} >>`;
+   obj[3]="<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>";
+   obj[4]="<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>";
+   pgs.forEach((ops,i)=>{const c=ops.join("\n");obj[5+i*2]=`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${6+i*2} 0 R >>`;obj[6+i*2]={s:c}});
+   const bytes=t=>{const u=new Uint8Array(t.length);for(let i=0;i<t.length;i++)u[i]=t.charCodeAt(i)&255;return u};
+   const partes=[];let tam=0;const add=u=>{partes.push(u);tam+=u.length};const off=[];
+   add(bytes("%PDF-1.4\n%\xe2\xe3\xcf\xd3\n"));
+   for(let i=1;i<obj.length;i++){off[i]=tam;const o=obj[i];if(typeof o==="string")add(bytes(`${i} 0 obj\n${o}\nendobj\n`));else{const b=bytes(o.s);add(bytes(`${i} 0 obj\n<< /Length ${b.length} >>\nstream\n`));add(b);add(bytes("\nendstream\nendobj\n"))}}
+   const xref=tam;let x=`xref\n0 ${obj.length}\n0000000000 65535 f \n`;for(let i=1;i<obj.length;i++)x+=String(off[i]).padStart(10,"0")+" 00000 n \n";
+   add(bytes(x+`trailer\n<< /Size ${obj.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`));
+   return new Blob(partes,{type:"application/pdf"});
+  }};
+ return api;
+}
+function ddaPdf(){
+ const L=ddaLinhas();if(!L.length)return toast("Nada para colocar no PDF.",true);
+ const de=$("#ddaDe").value,ate=$("#ddaAte").value,h=hoje(),P=pdfTexto(),M=34,W=P.W,X2=W-M;
+ const SEM=["domingo","segunda","terça","quarta","quinta","sexta","sábado"],semana=k=>SEM[new Date(k+"T12:00").getDay()];
+ const tot=L.reduce((s,c)=>s+(+c.valor||0),0),venc=L.filter(c=>!c.dda&&c.venc&&c.venc<h),ag=L.filter(c=>c.dda);
+ const per=de||ate?(dBR(de)||"início")+" a "+(dBR(ate)||"fim"):"todos os vencimentos";
+ const sitN={ag:"A agendar",ok:"Agendados","":"Todos"}[ddaSit]||"Todos";
+ const col=[{t:"Fornecedor",x:M+18,w:200},{t:"NF",x:M+222,w:52},{t:"Emissão",x:M+276,w:56},{t:"Boleto",x:M+334,w:38},{t:"Valor",x:X2-60,w:70,al:"r"},{t:"Agendado",x:X2-4,w:50,al:"r"}];
+ let y=0,pag=0;
+ const rodape=()=>{P.lin(M,P.H-30,X2,P.H-30,{s:"#cccccc"});P.txt(M,P.H-18,"Pizzaria Matuta · Boletos para agendar no DDA · gerado em "+new Date().toLocaleString("pt-BR").slice(0,17),{sz:7.5,c:"#666666"});P.txt(X2,P.H-18,"página "+pag,{sz:7.5,c:"#666666",al:"r"})};
+ const cabTab=()=>{P.ret(M,y,X2-M,16,{f:"#eef2ff"});col.forEach(c=>P.txt(c.al==="r"?c.x:c.x,y+11,c.t,{sz:7.5,b:1,c:"#3046a8",al:c.al}));y+=20};
+ const novaPag=(primeira)=>{if(pag)rodape();P.nova();pag++;y=M;
+  if(primeira){
+   P.ret(0,0,W,86,{f:"#1e3a8a"});
+   P.txt(M,34,"Boletos para agendar no DDA",{sz:19,b:1,c:"#ffffff"});
+   P.txt(M,52,"Banco Itaú · Pizzaria Matuta",{sz:10,c:"#dbe4ff"});
+   P.txt(M,70,"Vencimento: "+per+" · "+sitN+(lojaG?" · loja "+lojaG:""),{sz:9.5,c:"#ffffff"});
+   P.txt(X2,34,brl(tot),{sz:19,b:1,c:"#ffffff",al:"r"});P.txt(X2,52,L.length+" boleto(s)",{sz:10,c:"#dbe4ff",al:"r"});
+   y=104;
+   const k=[["Boletos",String(L.length)],["Total",brl(tot)],["Vencidos",venc.length?venc.length+" · "+brl(venc.reduce((s,c)=>s+(+c.valor||0),0)):"nenhum"],["Já agendados",ag.length?ag.length+" · "+brl(ag.reduce((s,c)=>s+(+c.valor||0),0)):"nenhum"]];
+   const kw=(X2-M-18)/4;k.forEach(([t,v],i)=>{const x=M+i*(kw+6);P.ret(x,y,kw,40,{f:"#f6f7fb",s:"#e3e7f1"});P.txt(x+8,y+14,t.toUpperCase(),{sz:7,b:1,c:"#5d6478"});P.txt(x+8,y+31,P.corta(v,11,1,kw-14),{sz:11,b:1,c:i===2&&venc.length?"#c62828":"#0e1220"})});
+   y+=56;
+  }else{P.txt(M,y+8,"Boletos para agendar no DDA · "+per,{sz:9,b:1,c:"#1e3a8a"});y+=20}
+  cabTab();
+ };
+ novaPag(true);
+ const g={};L.forEach(c=>{(g[c.venc||""]=g[c.venc||""]||[]).push(c)});
+ Object.keys(g).sort((a,b)=>(a||"9999").localeCompare(b||"9999")).forEach(v=>{
+  const it=g[v],at=v&&v<h,st=it.reduce((s,c)=>s+(+c.valor||0),0);
+  if(y>P.H-110)novaPag(false);
+  P.ret(M,y,X2-M,18,{f:at?"#fde8e8":"#f1f5f9"});
+  P.txt(M+6,y+12.5,v?"Vence "+dBR(v)+" ("+semana(v)+")"+(v===h?" · HOJE":at?" · VENCIDO":""):"Sem vencimento",{sz:9,b:1,c:at?"#c62828":"#0e1220"});
+  P.txt(X2-4,y+12.5,it.length+" boleto(s) · "+brl(st),{sz:9,b:1,c:at?"#c62828":"#0e1220",al:"r"});y+=22;
+  it.forEach((c,i)=>{
+   const alt=c.linha?36:26;if(y+alt>P.H-44){novaPag(false)}
+   if(i%2)P.ret(M,y-2,X2-M,alt,{f:"#fafbfd"});
+   P.ret(M+4,y+2,9,9,{s:"#5d6478",lw:0.8,f:c.dda?"#15803d":undefined});
+   P.txt(col[0].x,y+9,P.corta(c.fav||c.desc||"—",9.5,1,col[0].w),{sz:9.5,b:1});
+   P.txt(col[0].x,y+20,P.corta((c.favDoc?"CNPJ "+fmtDoc(c.favDoc):"")+(c.cc?(c.favDoc?" · ":"")+c.cc:""),7.5,0,col[0].w),{sz:7.5,c:"#5d6478"});
+   P.txt(col[1].x,y+9,P.corta(c.nfNum||"—",8.5,0,col[1].w),{sz:8.5});
+   P.txt(col[2].x,y+9,dBR(ddaEmissao(c))||"—",{sz:8.5});
+   P.txt(col[3].x,y+9,ddaParc(c)||"1/1",{sz:8.5});
+   P.txt(col[4].x,y+9,brl(c.valor),{sz:10,b:1,al:"r"});
+   P.txt(col[5].x,y+9,c.dda?"sim"+(c.dda.por?" · "+String(c.dda.por).split("@")[0]:""):"____",{sz:7.5,c:c.dda?"#15803d":"#999999",al:"r"});
+   if(c.linha)P.txt(col[0].x,y+30,"Linha digitável: "+c.linha,{sz:7.5,c:"#333333"});
+   y+=alt;P.lin(M,y-3,X2,y-3,{s:"#e3e7f1"});
+  });
+  y+=4;
+ });
+ // total e resumo por fornecedor
+ if(y>P.H-120)novaPag(false);
+ P.ret(M,y,X2-M,24,{f:"#1e3a8a"});P.txt(M+8,y+16,"TOTAL GERAL · "+L.length+" boleto(s)",{sz:10,b:1,c:"#ffffff"});P.txt(X2-6,y+16,brl(tot),{sz:12,b:1,c:"#ffffff",al:"r"});y+=40;
+ const pf={};L.forEach(c=>{const k=c.fav||c.desc||"—";pf[k]=pf[k]||{n:0,v:0,p:c.venc};pf[k].n++;pf[k].v+=+c.valor||0;if(c.venc&&(!pf[k].p||c.venc<pf[k].p))pf[k].p=c.venc});
+ const rs=Object.entries(pf).sort((a,b)=>b[1].v-a[1].v);
+ if(rs.length>1){
+  if(y>P.H-90)novaPag(false);
+  P.txt(M,y,"Resumo por fornecedor",{sz:11,b:1,c:"#1e3a8a"});y+=10;
+  P.ret(M,y,X2-M,15,{f:"#eef2ff"});P.txt(M+6,y+10.5,"Fornecedor",{sz:7.5,b:1,c:"#3046a8"});P.txt(X2-170,y+10.5,"Boletos",{sz:7.5,b:1,c:"#3046a8",al:"r"});P.txt(X2-90,y+10.5,"1º vencimento",{sz:7.5,b:1,c:"#3046a8",al:"r"});P.txt(X2-6,y+10.5,"Total",{sz:7.5,b:1,c:"#3046a8",al:"r"});y+=19;
+  rs.forEach(([k,r])=>{if(y>P.H-44){novaPag(false)}P.txt(M+6,y+8,P.corta(k,9,0,300),{sz:9});P.txt(X2-170,y+8,String(r.n),{sz:9,al:"r"});P.txt(X2-90,y+8,dBR(r.p)||"—",{sz:9,al:"r"});P.txt(X2-6,y+8,brl(r.v),{sz:9,b:1,al:"r"});y+=14;P.lin(M,y-2,X2,y-2,{s:"#e3e7f1"})});
+ }
+ y+=18;if(y<P.H-70){P.txt(M,y,"Conferência: os valores e vencimentos vêm dos boletos escaneados ou do XML da nota. Confira no DDA antes de agendar.",{sz:7.5,c:"#5d6478"});
+  P.lin(M,y+38,M+200,y+38,{s:"#333333"});P.txt(M,y+48,"Agendado por",{sz:7.5,c:"#5d6478"});P.lin(X2-200,y+38,X2,y+38,{s:"#333333"});P.txt(X2-200,y+48,"Data",{sz:7.5,c:"#5d6478"})}
+ rodape();
+ const a=document.createElement("a");a.href=URL.createObjectURL(P.blob());a.download=("Boletos DDA "+(de||ate?(dBR(de)||"inicio")+" a "+(dBR(ate)||"fim"):hoje())+".pdf").replace(/\//g,"-");document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);
+ toast("PDF gerado.");
+}
 function renderDda(){
  if(!$("#ddaLista"))return;
  const L=ddaLinhas(),h=hoje(),tot=L.reduce((s,c)=>s+(+c.valor||0),0),venc=L.filter(c=>!c.dda&&c.venc&&c.venc<h).length;
@@ -1507,9 +1604,7 @@ document.addEventListener("click",e=>{
  if(e.target.closest("#ddaCopiar")){const L=ddaLinhas(),de=$("#ddaDe").value,ate=$("#ddaAte").value;
   const t="Boletos para agendar (DDA)"+(de||ate?" · vencimento "+(dBR(de)||"…")+" a "+(dBR(ate)||"…"):"")+"\n"+L.map(c=>[c.fav||c.desc,c.favDoc?fmtDoc(c.favDoc):"",c.nfNum?"NF "+c.nfNum:"","emissão "+(dBR(ddaEmissao(c))||"—"),"vence "+(dBR(c.venc)||"—")+(ddaParc(c)?" ("+ddaParc(c)+")":""),brl(c.valor)].filter(Boolean).join(" · ")).join("\n")+"\nTotal: "+brl(L.reduce((s,c)=>s+(+c.valor||0),0));
   navigator.clipboard.writeText(t).then(()=>toast("Lista copiada: cole no WhatsApp ou e-mail."),()=>toast("Não deu para copiar.",true));return}
- if(e.target.closest("#ddaCsv")){const L=ddaLinhas(),q=v=>'"'+String(v??"").replace(/"/g,'""')+'"',n2=v=>(Math.round((+v||0)*100)/100).toFixed(2).replace(".",",");
-  const csv="\ufeff"+["Fornecedor","CNPJ","NF","Emissão","Vencimento","Boleto","Valor","Linha digitável","Loja","Agendado"].map(q).join(";")+"\r\n"+L.map(c=>[c.fav||c.desc,c.favDoc?fmtDoc(c.favDoc):"",c.nfNum||"",dBR(ddaEmissao(c)),dBR(c.venc),ddaParc(c)||"1/1",n2(c.valor),c.linha||"",c.cc||"",c.dda?"sim":"não"].map(q).join(";")).join("\r\n");
-  const de=$("#ddaDe").value,ate=$("#ddaAte").value,a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download=`Boletos DDA ${de||ate?(dBR(de)||"inicio")+" a "+(dBR(ate)||"fim"):hoje()}.csv`.replace(/\//g,"-");document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);return}
+ if(e.target.closest("#ddaPdf")){ddaPdf();return}
 });
 document.addEventListener("change",e=>{if(e.target.id==="ddaDe"||e.target.id==="ddaAte")renderDda()});
 
