@@ -252,6 +252,11 @@ body[data-view=permissoes] .top :is(.mes,#novo,#scanBtn,label[for=auto]){display
 body[data-view=analise] .top :is(.mes,#novo,#scanBtn,label[for=auto]){display:none}
 body[data-view=balancete] .top :is(#novo,#scanBtn,label[for=auto]){display:none}
 :is(body[data-view=painel],body[data-view=caixa]) .top :is(.mes,#novo,#scanBtn,label[for=auto]){display:none}
+body[data-view=dda] .top :is(.mes,#novo,#scanBtn,label[for=auto]){display:none}
+.dda-g{display:flex;justify-content:space-between;align-items:baseline;margin:14px 2px 6px}.dda-g.at b{color:var(--bad,#c62828)}
+.dda-it{display:grid;gap:4px;padding:10px 12px;border:1px solid var(--line);border-left:4px solid #2f5bea;border-radius:12px;background:var(--card);margin-bottom:6px}
+.dda-it.ok{border-left-color:#15803d}.dda-it.at{border-left-color:#c62828}.dda-it .l1{display:flex;justify-content:space-between;gap:8px}.dda-it .lin{font-family:ui-monospace,Menlo,monospace;font-size:12px;word-break:break-all}
+.dda-f{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end}.dda-q{display:flex;gap:6px;flex-wrap:wrap}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:12px;margin-bottom:18px}
 .kpi{padding:16px;display:grid;gap:4px;text-decoration:none;color:inherit;min-width:0;container-type:inline-size;align-content:start}
@@ -572,6 +577,19 @@ details summary{cursor:pointer;padding:10px 16px;font-size:13px;color:var(--mut)
     <p class="small mut">Na Conferência, saídas do extrato que batem com uma transferência (mesmo valor, conta de origem e até 4 dias) contam como conciliadas.</p>
   </section>
 
+  <section class="view" id="v-dda">
+    <div class="card">
+      <div class="ph"><h2>Boletos para agendar no DDA (Itaú)</h2></div>
+      <p class="small mut" style="margin:0 0 10px">Contas a pagar em boleto: fornecedor, CNPJ, valor e vencimento de cada boleto (parcelas separadas) e a data de emissão. Depois de agendar no banco, toque em <b>Agendei</b>.</p>
+      <div class="dda-f"><div class="f"><label for="ddaDe">Vencimento de</label><input type="date" id="ddaDe"></div><div class="f"><label for="ddaAte">até</label><input type="date" id="ddaAte"></div><button type="button" class="btn sm" id="ddaLimpar">Limpar</button></div>
+      <div class="dda-q" style="margin-top:8px"><button type="button" class="btn sm" data-ddaper="sem">Esta semana</button><button type="button" class="btn sm" data-ddaper="7">Próximos 7 dias</button><button type="button" class="btn sm" data-ddaper="mes">Este mês</button><button type="button" class="btn sm" data-ddaper="prox">Próximo mês</button></div>
+      <div class="seg" id="ddaSit" style="margin-top:10px"><button type="button" data-ddasit="ag" class="on">A agendar</button><button type="button" data-ddasit="ok">Agendados</button><button type="button" data-ddasit="">Todos</button></div>
+      <div id="ddaTot" style="margin-top:10px"></div>
+      <div class="acts" style="margin-top:8px"><button type="button" class="btn sm" id="ddaCsv">Baixar planilha</button><button type="button" class="btn sm" id="ddaCopiar">Copiar a lista</button></div>
+      <div id="ddaLista" style="margin-top:6px"></div>
+    </div>
+  </section>
+
   <section class="view" id="v-notas">
     <div class="kpis" id="nfKpis"></div>
     <div class="card" id="nfEstCard" style="margin-bottom:16px">
@@ -602,10 +620,10 @@ details summary{cursor:pointer;padding:10px 16px;font-size:13px;color:var(--mut)
 /* permissões: o app esconde o que a pessoa não pode ver ou editar (o banco também bloqueia) */
 body:not(.admin) [data-v=usuarios],body:not(.admin) #fcLojasBtn,body:not(.admin) [data-v=dre],body:not(.admin) [data-v=balancete],body:not(.admin) .sec-adm{display:none!important}
 body.no-entradas :is([data-v=entradas],[data-v=ifood],[data-v=transferencias]),
-body.no-despesas :is([data-v=lancamentos],[data-v=apagar],[data-v=notas]),
+body.no-despesas :is([data-v=lancamentos],[data-v=apagar],[data-v=notas],[data-v=dda]),
 body.no-bancos :is([data-v=conferencia],[data-v=extratos]),
 body.no-caixa [data-v=caixa]{display:none!important}
-body.ro-despesas :is(#novo,.top label[for=auto],#drop,#nfDrop,#tLanc button,#tAp button,#tNf button,#conf [data-lan],#conf [data-all],#conf [data-env],#conf [data-vin]){display:none!important}
+body.ro-despesas :is(#ddaLista [data-dda],#novo,.top label[for=auto],#drop,#nfDrop,#tLanc button,#tAp button,#tNf button,#conf [data-lan],#conf [data-all],#conf [data-env],#conf [data-vin]){display:none!important}
 body.ro-entradas :is([data-nova],#impBtn,#syncBtn,#tVen button,#rpLista .rp-acts button,#tTr button,#conf [data-tr]){display:none!important}
 body.ro-bancos :is(#bancos button,#bancos textarea,#conf [data-ign],#conf [data-vol]){display:none!important}
 .perm{display:grid;gap:8px}
@@ -1116,12 +1134,13 @@ const IC={
  entradas:'<path d="M12 3v12M7 10l5 5 5-5M4 21h16"/>',
  ifood:'<path d="M6 8h12l-1 12H7z"/><path d="M9 8a3 3 0 0 1 6 0"/>',
  transferencias:'<path d="M4 8h14l-3-3M20 16H6l3 3"/>',
+ dda:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 15l2 2 4-4"/>',
  notas:'<path d="M14 3H6a2 2 0 0 0-2 2v16l3-2 3 2 3-2 3 2 3-2V8z"/><path d="M14 3v5h5M8 11h8M8 15h5"/>',
  permissoes:'<path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',
  usuarios:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>',
  mais:'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>'};
-const VIEWS=[["painel","Painel"],["caixa","Caixa"],["fechamento","Conferência de caixa"],["dre","DRE"],["analise","Análise de vendas"],["balancete","Balancete"],["entradas","Vendas"],["ifood","Repasses iFood"],["transferencias","Transferências"],["lancamentos","Despesas"],["apagar","A pagar"],["notas","Notas fiscais e boletos"],["conferencia","Conferência"],["extratos","Extratos"],["usuarios","Usuários"],["permissoes","Permissões do app"]];
-const GRUPOS=[["Visão geral",["painel","analise","dre","balancete","caixa","fechamento"]],["Entradas",["entradas","ifood","transferencias"]],["Saídas",["lancamentos","notas"]],["Bancos",["conferencia","extratos"]],["Administração",["usuarios","permissoes"]]];
+const VIEWS=[["painel","Painel"],["caixa","Caixa"],["fechamento","Conferência de caixa"],["dre","DRE"],["analise","Análise de vendas"],["balancete","Balancete"],["entradas","Vendas"],["ifood","Repasses iFood"],["transferencias","Transferências"],["lancamentos","Despesas"],["apagar","A pagar"],["notas","Notas fiscais e boletos"],["dda","Agendar no DDA"],["conferencia","Conferência"],["extratos","Extratos"],["usuarios","Usuários"],["permissoes","Permissões do app"]];
+const GRUPOS=[["Visão geral",["painel","analise","dre","balancete","caixa","fechamento"]],["Entradas",["entradas","ifood","transferencias"]],["Saídas",["lancamentos","dda","notas"]],["Bancos",["conferencia","extratos"]],["Administração",["usuarios","permissoes"]]];
 const TABS=["painel","entradas","lancamentos","caixa"];
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -1452,6 +1471,48 @@ function fcImprimir(f){
  setTimeout(()=>window.print(),50);
 }
 
+/* ---------- Agendar no DDA: boletos a pagar por período de vencimento ---------- */
+let ddaSit="ag";
+function ddaLinhas(){
+ const de=$("#ddaDe")?.value||"",ate=$("#ddaAte")?.value||"";
+ return porLojaG(todos().filter(c=>c.situacao==="apagar"&&c.forma==="boleto"&&!c.pessoal&&!c.estoqueDesfeito))
+  .filter(c=>(!ddaSit||(ddaSit==="ok"?!!c.dda:!c.dda))&&(!de||(c.venc&&c.venc>=de))&&(!ate||(c.venc&&c.venc<=ate)))
+  .sort((a,b)=>(a.venc||"9999").localeCompare(b.venc||"9999")||String(a.fav||"").localeCompare(String(b.fav||""),"pt-BR"));
+}
+const ddaEmissao=c=>c.emissao||c.nfData||(c.criado?dataCriado(c.criado):"");
+const ddaParc=c=>{const m=String(c.desc||"").match(/boleto (\d+) de (\d+)/i);return m?m[1]+"/"+m[2]:""};
+function renderDda(){
+ if(!$("#ddaLista"))return;
+ const L=ddaLinhas(),h=hoje(),tot=L.reduce((s,c)=>s+(+c.valor||0),0),venc=L.filter(c=>!c.dda&&c.venc&&c.venc<h).length;
+ $("#ddaSit").querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.ddasit===ddaSit));
+ $("#ddaTot").innerHTML=`<div class="l1" style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:12px"><span>${L.length} boleto(s)${venc?` · <b style="color:var(--bad,#c62828)">${venc} vencido(s)</b>`:""}</span><b style="font-size:18px">${brl(tot)}</b></div>`;
+ const g={};L.forEach(c=>{(g[c.venc||""]=g[c.venc||""]||[]).push(c)});
+ $("#ddaLista").innerHTML=!L.length?`<p class="mut" style="padding:14px 4px">${ddaSit==="ag"?"Nenhum boleto esperando agendamento neste período.":"Nada aqui."}</p>`:Object.keys(g).sort((a,b)=>(a||"9999").localeCompare(b||"9999")).map(v=>{const at=v&&v<h;
+  return `<div class="dda-g${at?" at":""}"><b>${v?"Vence "+dBR(v)+(v===h?" · hoje":at?" · vencido":""):"Sem vencimento"}</b><span class="small mut">${brl(g[v].reduce((s,c)=>s+(+c.valor||0),0))}</span></div>`+
+  g[v].map(c=>`<div class="dda-it${c.dda?" ok":at?" at":""}"><div class="l1"><b>${esc(c.fav||c.desc||"—")}</b><b style="white-space:nowrap">${brl(c.valor)}</b></div>
+   <span class="small mut">${c.favDoc?"CNPJ "+esc(fmtDoc(c.favDoc))+" · ":""}${c.nfNum?"NF "+esc(c.nfNum)+" · ":""}emissão ${esc(dBR(ddaEmissao(c))||"—")} · vence ${esc(dBR(c.venc)||"—")}${ddaParc(c)?" · boleto "+esc(ddaParc(c)):""}${c.cc?" · "+esc(c.cc):""}</span>
+   ${c.linha?`<span class="lin">${esc(c.linha)}</span>`:""}
+   <div style="display:flex;gap:8px;align-items:center">${c.estoque?`<span class="chip est">📦 Do estoque${c.estoque.numero?" · pedido "+esc(c.estoque.numero):""}</span>`:""}<span style="flex:1"></span>${c.dda?`<span class="small" style="color:#15803d">✓ Agendado${c.dda.por?" por "+esc(c.dda.por):""}</span><button type="button" class="btn sm" data-dda="0" data-id="${esc(c.id)}">Desfazer</button>`:`<button type="button" class="btn sm pri" data-dda="1" data-id="${esc(c.id)}">✓ Agendei</button>`}</div></div>`).join("")}).join("");
+}
+document.addEventListener("click",e=>{
+ const a=e.target.closest("[data-dda]");if(a){const c=comp[a.dataset.id];if(!c)return;const v=a.dataset.dda==="1";const nv={...c};if(v)nv.dda={em:new Date().toISOString(),por:quem0()};else delete nv.dda;comp[a.dataset.id]=nv;if(db)db.doc("comprovantes/"+a.dataset.id).set(nv).catch(x=>toast("Erro: "+x.message));renderDda();return}
+ const s=e.target.closest("[data-ddasit]");if(s){ddaSit=s.dataset.ddasit;renderDda();return}
+ const p=e.target.closest("[data-ddaper]");if(p){const d=new Date(),v=p.dataset.ddaper;let i,f;
+  if(v==="sem"){i=new Date(d);i.setDate(d.getDate()-((d.getDay()+6)%7));f=new Date(i);f.setDate(i.getDate()+6)}
+  else if(v==="7"){i=d;f=new Date(d);f.setDate(d.getDate()+6)}
+  else if(v==="mes"){i=new Date(d.getFullYear(),d.getMonth(),1);f=new Date(d.getFullYear(),d.getMonth()+1,0)}
+  else{i=new Date(d.getFullYear(),d.getMonth()+1,1);f=new Date(d.getFullYear(),d.getMonth()+2,0)}
+  $("#ddaDe").value=ymd(i);$("#ddaAte").value=ymd(f);renderDda();return}
+ if(e.target.closest("#ddaLimpar")){$("#ddaDe").value="";$("#ddaAte").value="";renderDda();return}
+ if(e.target.closest("#ddaCopiar")){const L=ddaLinhas(),de=$("#ddaDe").value,ate=$("#ddaAte").value;
+  const t="Boletos para agendar (DDA)"+(de||ate?" · vencimento "+(dBR(de)||"…")+" a "+(dBR(ate)||"…"):"")+"\n"+L.map(c=>[c.fav||c.desc,c.favDoc?fmtDoc(c.favDoc):"",c.nfNum?"NF "+c.nfNum:"","emissão "+(dBR(ddaEmissao(c))||"—"),"vence "+(dBR(c.venc)||"—")+(ddaParc(c)?" ("+ddaParc(c)+")":""),brl(c.valor)].filter(Boolean).join(" · ")).join("\n")+"\nTotal: "+brl(L.reduce((s,c)=>s+(+c.valor||0),0));
+  navigator.clipboard.writeText(t).then(()=>toast("Lista copiada: cole no WhatsApp ou e-mail."),()=>toast("Não deu para copiar.",true));return}
+ if(e.target.closest("#ddaCsv")){const L=ddaLinhas(),q=v=>'"'+String(v??"").replace(/"/g,'""')+'"',n2=v=>(Math.round((+v||0)*100)/100).toFixed(2).replace(".",",");
+  const csv="\ufeff"+["Fornecedor","CNPJ","NF","Emissão","Vencimento","Boleto","Valor","Linha digitável","Loja","Agendado"].map(q).join(";")+"\r\n"+L.map(c=>[c.fav||c.desc,c.favDoc?fmtDoc(c.favDoc):"",c.nfNum||"",dBR(ddaEmissao(c)),dBR(c.venc),ddaParc(c)||"1/1",n2(c.valor),c.linha||"",c.cc||"",c.dda?"sim":"não"].map(q).join(";")).join("\r\n");
+  const de=$("#ddaDe").value,ate=$("#ddaAte").value,a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download=`Boletos DDA ${de||ate?(dBR(de)||"inicio")+" a "+(dBR(ate)||"fim"):hoje()}.csv`.replace(/\//g,"-");document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);return}
+});
+document.addEventListener("change",e=>{if(e.target.id==="ddaDe"||e.target.id==="ddaAte")renderDda()});
+
 /* ---------- navegação ---------- */
 const svgI=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg>`;
 const nomeV=k=>VIEWS.find(v=>v[0]===k)[1];
@@ -1563,6 +1624,7 @@ const soma=a=>a.reduce((s,c)=>s+(+c.valor||0),0);
 /* ---------- render ---------- */
 function render(){
  try{renderLojaG()}catch(e){console.error(e)}
+ try{renderDda()}catch(e){console.error(e)}
  try{renderFech()}catch(e){console.error(e)}
  try{renderLojas()}catch(e){}
  try{renderDre()}catch(e){console.error(e)}

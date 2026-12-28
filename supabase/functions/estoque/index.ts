@@ -99,17 +99,18 @@ Deno.serve(async (req) => {
     const venc = /^\d{4}-\d{2}-\d{2}$/.test(String(b.vencimento || "")) ? b.vencimento : (dataPg || (sem ? "" : hoje));
     const forma = FORMA[fp] || (sem ? "outro" : "boleto");
     const pago = fp && fp !== "boleto" ? (fp === "dinheiro" || (fp === "pix" && (!venc || venc <= hoje))) : sem;
+    const emisNf = /^\d{4}-\d{2}-\d{2}$/.test(String(nf.emissao || "")) ? String(nf.emissao) : "";
     const NOMEPG: Record<string, string> = { cartao: "Cartão", pix: "Pix", dinheiro: "Dinheiro" };
     const comp = String((venc || hoje)).slice(0, 7);
     const desc = ("Pedido nº " + (p.numero || "") + " · " + (p.resumo || fav)).slice(0, 160);
     const nfStatus = nf.semNota ? "sem" : (nf.numero || nfa ? "com" : "pendente");
     const base: Record<string, unknown> = {
-      forma, situacao: pago ? "pago" : "apagar", data: pago ? (venc && venc <= hoje ? venc : hoje) : "", emissao: "", venc, valor, fav, favDoc,
+      forma, situacao: pago ? "pago" : "apagar", data: pago ? (venc && venc <= hoje ? venc : hoje) : "", emissao: emisNf, venc, valor, fav, favDoc,
       desc, tipo: (memo && memo.tipo) || "Despesa", cat: (memo && memo.cat) || CAT_PADRAO, comp, cc: cc || (memo && memo.cc) || "", rateio: cc ? null : ((memo && memo.rateio) || null),
       pessoal: false, conta: pago ? "outra" : "itau", contaP: "", origem: "", origObs: "",
       obs: ["Recebido por " + (p.recebidoPor || quem.email || "") + (p.recebidoEm ? " em " + new Date(p.recebidoEm).toLocaleString("pt-BR", { timeZone: "America/Recife" }) : ""), p.entrada ? "Entrada no estoque: " + p.entrada : "", NOMEPG[fp] ? "Pagamento na loja: " + NOMEPG[fp] + (fp === "cartao" ? " · vence " + venc.split("-").reverse().join("/") : "") + (pago ? ": confira a conta que pagou." : "") : (sem ? "Pago na hora na loja (sem boleto): confira a conta que pagou." : "")].filter(Boolean).join(" · ").slice(0, 500),
       arq: bol ? bol.id : "", arqNome: bol ? bol.nome : "", arqTipo: bol ? "Boleto" : "", linha: String(b.linha || "").slice(0, 60),
-      nfStatus, nfTipo: nfStatus === "com" ? "NF-e" : "", nfNum: String(nf.numero || ""), nfData: "", nfValor: Number(corpo.valorNota) || 0, nfChave: dig(nf.chave).slice(0, 44), nfMotivo: nf.semNota ? "Fornecedor não emitiu" : "",
+      nfStatus, nfTipo: nfStatus === "com" ? "NF-e" : "", nfNum: String(nf.numero || ""), nfData: emisNf, nfValor: Number(corpo.valorNota) || 0, nfChave: dig(nf.chave).slice(0, 44), nfMotivo: nf.semNota ? "Fornecedor não emitiu" : "",
       nfArq: nfa ? nfa.id : "", nfArqNome: nfa ? nfa.nome : "",
       auto: true, revisado: false, dup: false, memo: !!memo, criado: agora,
       estoque: { pedidoId: pid, numero: String(p.numero || ""), loja: String(p.loja || ""), recebidoPor: String(p.recebidoPor || ""), recebidoEm: String(p.recebidoEm || ""), enviadoPor: String(quem.email || ""), em: agora },
