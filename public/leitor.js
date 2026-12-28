@@ -414,7 +414,7 @@
   const COD_LOJA = [["26135660000173", /\bbv\b|boa viagem|pizzaria matuta/], ["26135660000416", /\bcf\b|casa forte|zona norte/], ["26135660000335", /\bcx\b|caxanga/], ["26135660000254", /\bpi\b|piedade/], ["26135660000505", /\bol\b|olinda/]];
   function divisaoLojas(t) {
     const s = String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-    const m = s.match(/divid|dividir|rateio|ratead|ratear|repartid|todas (as )?(lojas|unidades)|entre (as )?(lojas|unidades)|(5|cinco) lojas/);
+    const m = s.match(/divid|dividir|rateio|ratead|ratear|repartid|repartir|todas (as )?(lojas|unidades)|entre (as )?(lojas|unidades)|(5|cinco) lojas|\bentre (bv|cf|cx|pi|ol|boa viagem|casa forte|caxanga|piedade|olinda)\b|\b(bv|cf|cx|pi|ol)\s*[:=-]?\s*\d{1,3}(?:[.,]\d+)?\s*%/);
     if (!m) return null;
     if (/todas (as )?(lojas|unidades)|entre (as )?(lojas|unidades)(?! ?(bv|cf|cx|pi|ol|boa|casa|caxang|piedade|olinda))|(5|cinco) lojas/.test(s)) return { todas: true };
     const jan = s.slice(Math.max(0, m.index - 40), m.index + 200);

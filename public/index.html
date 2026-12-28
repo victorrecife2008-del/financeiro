@@ -1961,6 +1961,8 @@ async function processar(files,o={}){
    const r=it.texto!=null?await sample.json(PROMPT+"\n\nTexto do documento:\n<<<\n"+it.texto+"\n>>>",{modelTier:"quick"}):await extrair(it.f);
    if(!r||typeof r!=="object"||!(parseFloat(String(r.valor).replace(",","."))>0))throw new Error("sem valor");
    if(it.f&&it.f._anot)aplicarAnot(r,it.f._anot);
+   // nome do arquivo pedindo divisão ("... dividir entre BV e CX", "entre BV,CX,CF", "entre as 5 lojas", "CX 50% PI 50%")
+   {const nm=String((it.f&&it.f.name)||it.nome||"").replace(/\.[a-z0-9]{2,4}$/i,"").replace(/[_]+/g," ");const dv=window.LeitorLocal&&window.LeitorLocal.divisaoLojas(nm);if(dv)r.divisao=dv}
    const doc=montar(r,it.up.id,it.nome);if(it.pag)doc.arqPag=it.pag;
    {const cortado=/\s(de|da|do|das|dos|e|[a-z]{1,2})$/i.test(String(doc.fav||"").trim())&&String(doc.fav).length>=18; // nome cortado pelo banco ("...INSTITUICAO DE")
     if((nomeGenerico(doc.fav)||cortado)&&doc.favDoc){const n=await nomePorCnpj(doc.favDoc);if(n){const v=doc.fav;doc.fav=n;if(nomeGenerico(doc.desc))doc.desc=n;else if(v&&doc.desc.includes(v))doc.desc=doc.desc.replace(v,n)}}}
