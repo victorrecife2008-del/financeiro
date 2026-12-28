@@ -78,6 +78,7 @@
     if (/banco do nordeste|\bbnb\b/.test(n)) return ["bnb", "Banco do Nordeste"];
     if (/pagbank|pagseguro|pag seguro/.test(n)) return ["pagbank", "PagBank"];
     if (/ifood|zoop/.test(n)) return ["ifood", "iFood Pago"];
+    if (/nu pagamentos|nubank|\bnu financeira\b/.test(n)) return ["nubank", "Nubank"];
     const m = n.match(/(?:instituicao|banco)\s*:?\s*([a-z][^\n]{2,40})/);
     return m ? ["outro", s.slice(n.indexOf(m[1]), n.indexOf(m[1]) + m[1].length).trim()] : ["", ""];
   }
