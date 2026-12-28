@@ -364,7 +364,7 @@ body[data-view=dda] .top :is(.mes,#novo,#scanBtn,label[for=auto]){display:none}
         <select id="fFav" aria-label="Fornecedor"><option value="">Todos os fornecedores</option></select>
         <select id="fPend" aria-label="Situação"><option value="">Todas as situações</option><option value="rev">Para revisar</option><option value="pend">Com pendência</option><option value="ap">A pagar</option><option value="pg">Pagas</option><option value="pes">Conta pessoal</option><option value="nf">Nota pendente</option></select>
       </div>
-      <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;padding:0 12px 8px"><button type="button" class="btn sm pri" data-contab title="Um .zip do mês com despesas, resumo por loja e categoria, vendas por dia e loja, DRE por loja e os documentos separados por loja">📦 Enviar para a contabilidade</button><button type="button" class="btn sm" data-zipdocs title="Baixa todos os comprovantes, boletos e notas das despesas do mês num .zip">⬇ Documentos do mês (.zip)</button></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;padding:0 12px 8px"><label class="btn sm" title="Escolha uma pasta: o nome dela vale para todos os comprovantes de dentro (ex.: PI - DIÁRIAS 12 2026, entre BV e CX)">📁 Enviar pasta<input type="file" id="pastaIn" webkitdirectory directory multiple hidden></label><button type="button" class="btn sm pri" data-contab title="Um .zip do mês com despesas, resumo por loja e categoria, vendas por dia e loja, DRE por loja e os documentos separados por loja">📦 Enviar para a contabilidade</button><button type="button" class="btn sm" data-zipdocs title="Baixa todos os comprovantes, boletos e notas das despesas do mês num .zip">⬇ Documentos do mês (.zip)</button></div>
       <div class="scroll"><table class="tb stack" id="tLanc"><thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th>Conta</th><th>Situação</th><th class="num">Valor</th><th></th></tr></thead><tbody></tbody></table></div>
       <div id="lVazio"></div>
       <div class="tfoot" id="total"></div>
@@ -1908,7 +1908,15 @@ function montar(r,arq,nome){
 // Nada para o lote: o que não der para ler vira uma despesa "para revisar" com o arquivo anexado.
 const PARECE_COMPROV=/(comprovante|pix|transfer|ted\b|doc\b|boleto|pagamento|pago|autentica|valor)/i;
 // o que a pessoa escreveu à mão no papel (digitado no scanner): mesma leitura da "identificação" do PIX
+// pasta inteira: o nome da pasta (loja, descrição, mês, divisão) vale para cada comprovante de dentro
+document.addEventListener("change",e=>{if(e.target.id!=="pastaIn")return;const inp=e.target;
+ const fs=[...inp.files].filter(f=>/\.(jpe?g|png|webp|heic|pdf)$/i.test(f.name)&&!/^\./.test(f.name));
+ if(!fs.length){toast("Nenhuma imagem ou PDF nessa pasta.",true);inp.value="";return}
+ fs.forEach(f=>{const partes=String(f.webkitRelativePath||"").split("/");const pasta=partes.length>1?partes[partes.length-2]:"";if(pasta)f._anot=pasta.replace(/[_]+/g," ").trim()});
+ const nomes=[...new Set(fs.map(f=>f._anot).filter(Boolean))];toast(`Lendo ${fs.length} arquivo(s) da pasta ${nomes.slice(0,2).join(", ")}${nomes.length>2?"…":""}`);
+ processar(fs);inp.value=""});
 function aplicarAnot(r,a){const L=window.LeitorLocal;if(!L||!a)return;
+ if(r.favorecido&&r.favorecido===r.favorecido.toUpperCase()&&/[A-Z]/.test(r.favorecido))r.favorecido=r.favorecido.toLowerCase().replace(/(^|[\s\/-])(\p{L})/gu,(m,x,y)=>x+y.toUpperCase()).replace(/\b(De|Da|Do|Dos|Das|E)\b/g,m=>m.toLowerCase());
  const li=L.lerIdentificacao(a);r.identificacao=a;
  if(li.texto){const quem=r.favorecido||"";r.descricao=li.texto+(quem&&!nomeGenerico(quem)?" – "+quem:"")}
  if(li.comp)r.competencia=li.comp;
