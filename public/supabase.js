@@ -13,7 +13,16 @@ if (!cfg.url || !cfg.chave) {
   throw new Error("supabase-config.js não preenchido");
 }
 
-const sb = createClient(cfg.url, cfg.chave, { auth: { flowType: "pkce", persistSession: true, detectSessionInUrl: true } });
+// login guardado no navegador e também na memória da página: se o navegador não conseguir guardar
+// (espaço cheio, bloqueio, outra aba apagando), a página continua com o login
+const memAuth = {};
+const guardaAuth = {
+  getItem(k) { try { const v = localStorage.getItem(k); if (v != null) return v; } catch (e) { } return k in memAuth ? memAuth[k] : null; },
+  setItem(k, v) { memAuth[k] = v; try { localStorage.setItem(k, v); } catch (e) { console.warn("login não guardado no navegador:", e && e.message); } },
+  removeItem(k) { delete memAuth[k]; try { localStorage.removeItem(k); } catch (e) { } }
+};
+const sb = createClient(cfg.url, cfg.chave, { auth: { flowType: "pkce", persistSession: true, detectSessionInUrl: true, storage: guardaAuth } });
+const comPrazo = (p, ms, nome) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("demorou demais: " + nome)), ms))]);
 
 // ---------- banco de dados: tabela "docs" (colecao, id, dados) com a mesma interface que o app usa ----------
 const colecoes = {};
@@ -209,14 +218,15 @@ async function entrar(sessao) {
   mostrar("Verificando acesso…");
   // sessão antiga (conta apagada/recriada ou senha trocada): o servidor não reconhece mais → volta para o login
   // confere o login pelo próprio token recebido (não depende do que ficou guardado no navegador)
-  let chk = sessao.access_token ? await sb.auth.getUser(sessao.access_token) : await sb.auth.getUser();
+  let chk;
+  try { chk = await comPrazo(sessao.access_token ? sb.auth.getUser(sessao.access_token) : sb.auth.getUser(), 15000, "conferir login"); } catch (e) { chk = { error: { message: e.message } }; }
   if (minha !== geracao) return; // outra entrada (login novo) começou enquanto esta conferia: vale a mais nova
   // login válido, mas o navegador perdeu a sessão guardada (outra aba, limpeza, extensão): guarda de novo
   if (!chk.error && chk.data && chk.data.user && sessao.refresh_token) {
-    try { const g = await sb.auth.getSession(); if (!g.data || !g.data.session) await sb.auth.setSession({ access_token: sessao.access_token, refresh_token: sessao.refresh_token }); } catch (e) { }
+    try { const g = await comPrazo(sb.auth.getSession(), 8000, "ler login"); if ((!g.data || !g.data.session) && !entrar.repos) { entrar.repos = true; memAuth[sb.auth.storageKey] = JSON.stringify(sessao); await comPrazo(sb.auth.setSession({ access_token: sessao.access_token, refresh_token: sessao.refresh_token }), 8000, "guardar login"); } } catch (e) { console.warn(e); }
     if (minha !== geracao) return;
   }
-  if (chk.error && !loginInvalido(chk.error)) { await new Promise((r) => setTimeout(r, 1500)); chk = await sb.auth.getUser(); if (minha !== geracao) return; }
+  if (chk.error && !loginInvalido(chk.error)) { await new Promise((r) => setTimeout(r, 1500)); try { chk = await comPrazo(sessao.access_token ? sb.auth.getUser(sessao.access_token) : sb.auth.getUser(), 15000, "conferir login"); } catch (e) { chk = { error: { message: e.message } }; } if (minha !== geracao) return; }
   if (chk.error || !chk.data || !chk.data.user) {
     if (loginInvalido(chk.error) || !chk.error) {
       try { await sb.auth.signOut({ scope: "local" }); } catch (e) { }
@@ -228,7 +238,8 @@ async function entrar(sessao) {
     const t = document.createElement("button"); t.className = "btn sm pri"; t.textContent = "Tentar de novo"; t.onclick = () => entrar(sessao); msg.append(t);
     return;
   }
-  const { data, error } = await sb.from("acesso").select("email,nome,papel,permissoes").eq("email", String(u.email).toLowerCase()).limit(1);
+  let data, error;
+  try { ({ data, error } = await comPrazo(sb.from("acesso").select("email,nome,papel,permissoes").eq("email", String(u.email).toLowerCase()).limit(1), 15000, "conferir acesso")); } catch (e) { error = { message: e.message }; }
   if (minha !== geracao) return;
   if (error || !data || !data.length) {
     tela.hidden = false; $("#passo1").hidden = true; $("#passo2").hidden = true; $("#primeiro").hidden = true;
