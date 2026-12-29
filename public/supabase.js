@@ -216,35 +216,25 @@ async function entrar(sessao) {
   const u = sessao && sessao.user, minha = ++geracao;
   if (!u) { tela.hidden = false; passo(1); return; }
   mostrar("Verificando acesso…");
-  // sessão antiga (conta apagada/recriada ou senha trocada): o servidor não reconhece mais → volta para o login
-  // confere o login pelo próprio token recebido (não depende do que ficou guardado no navegador)
-  let chk;
-  try { chk = await comPrazo(sessao.access_token ? sb.auth.getUser(sessao.access_token) : sb.auth.getUser(), 15000, "conferir login"); } catch (e) { chk = { error: { message: e.message } }; }
-  if (minha !== geracao) return; // outra entrada (login novo) começou enquanto esta conferia: vale a mais nova
-  // login válido, mas o navegador perdeu a sessão guardada (outra aba, limpeza, extensão): guarda de novo
-  if (!chk.error && chk.data && chk.data.user && sessao.refresh_token) {
-    try { const g = await comPrazo(sb.auth.getSession(), 8000, "ler login"); if ((!g.data || !g.data.session) && !entrar.repos) { entrar.repos = true; memAuth[sb.auth.storageKey] = JSON.stringify(sessao); await comPrazo(sb.auth.setSession({ access_token: sessao.access_token, refresh_token: sessao.refresh_token }), 8000, "guardar login"); } } catch (e) { console.warn(e); }
-    if (minha !== geracao) return;
-  }
-  if (chk.error && !loginInvalido(chk.error)) { await new Promise((r) => setTimeout(r, 1500)); try { chk = await comPrazo(sessao.access_token ? sb.auth.getUser(sessao.access_token) : sb.auth.getUser(), 15000, "conferir login"); } catch (e) { chk = { error: { message: e.message } }; } if (minha !== geracao) return; }
-  if (chk.error || !chk.data || !chk.data.user) {
-    if (loginInvalido(chk.error) || !chk.error) {
-      try { await sb.auth.signOut({ scope: "local" }); } catch (e) { }
-      if (minha !== geracao) return;
-      tela.hidden = false; passo(1); $("#loginEmail").value = String(u.email || ""); mostrar("Sua sessão expirou. Entre de novo com e-mail e senha." + (chk.error && chk.error.message ? " (" + chk.error.message + ")" : ""), true); return;
-    }
-    tela.hidden = false; $("#passo1").hidden = true; $("#passo2").hidden = true; $("#primeiro").hidden = true;
-    msg.innerHTML = ""; msg.className = "erro"; msg.append("Não consegui conferir o login (" + (chk.error.message || "erro de conexão") + "). ");
-    const t = document.createElement("button"); t.className = "btn sm pri"; t.textContent = "Tentar de novo"; t.onclick = () => entrar(sessao); msg.append(t);
-    return;
-  }
-  let data, error;
-  try { ({ data, error } = await comPrazo(sb.from("acesso").select("email,nome,papel,permissoes").eq("email", String(u.email).toLowerCase()).limit(1), 15000, "conferir acesso")); } catch (e) { error = { message: e.message }; }
+  // o navegador pode ter perdido a sessão guardada (outra aba, limpeza, extensão): a página guarda na memória
+  try { const k = sb.auth.storageKey; if (k && sessao.access_token && guardaAuth.getItem(k) == null) memAuth[k] = JSON.stringify(sessao); } catch (e) { }
+  // confere a liberação no banco (o próprio pedido já confere o login). Nada de sair sozinho: em erro, mostra o motivo
+  const conferir = async () => { try { return await comPrazo(sb.from("acesso").select("email,nome,papel,permissoes").eq("email", String(u.email).toLowerCase()).limit(1), 15000, "conferir acesso"); } catch (e) { return { error: { message: e.message } }; } };
+  let { data, error } = await conferir();
   if (minha !== geracao) return;
+  if (error && /jwt|token|expired|permission denied/i.test(error.message || "")) {
+    // login vencido: tenta renovar uma vez antes de pedir a senha
+    try { await comPrazo(sb.auth.refreshSession(sessao.refresh_token ? { refresh_token: sessao.refresh_token } : undefined), 10000, "renovar login"); } catch (e) { }
+    if (minha !== geracao) return;
+    ({ data, error } = await conferir());
+    if (minha !== geracao) return;
+    if (error && /jwt|token|expired|permission denied/i.test(error.message || "")) {
+      tela.hidden = false; passo(1); $("#loginEmail").value = String(u.email || ""); mostrar("Entre de novo com e-mail e senha. (" + (error.message || "") + ")", true); return;
+    }
+  }
   if (error || !data || !data.length) {
     tela.hidden = false; $("#passo1").hidden = true; $("#passo2").hidden = true; $("#primeiro").hidden = true;
     msg.innerHTML = ""; msg.className = "erro";
-    if (error && /permission denied|jwt|token/i.test(error.message || "")) { try { await sb.auth.signOut({ scope: "local" }); } catch (e) { } tela.hidden = false; passo(1); $("#loginEmail").value = String(u.email || ""); mostrar("Sua sessão expirou. Entre de novo com e-mail e senha. (" + (error.message || "") + ")", true); return; }
     msg.append(error ? "Não consegui conferir o acesso de " + u.email + " (" + (error.message || "erro de conexão") + "). " : "O e-mail " + u.email + " ainda não tem acesso. Peça ao administrador para incluí-lo em Usuários. ");
     // o administrador pode ter liberado agora: confere de novo sem precisar sair
     const t = document.createElement("button"); t.className = "btn sm pri"; t.textContent = "Tentar de novo"; t.onclick = () => entrar(sessao); msg.append(t, " ");
