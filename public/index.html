@@ -1946,7 +1946,7 @@ async function processar(files,o={}){
  // na aba Despesas o envio aparece ali mesmo; nas outras, no Painel
  if(!o.fila&&view==="lancamentos")o.fila=$("#lFila");
  if(!o.fila&&view!=="painel")location.hash="painel";
- const fila=o.fila||$("#fila"),res={ok:0,rev:0,dup:0,erro:0,n:0,nf:0};let ultimo=null;const notas=[],criados=new Set(),criadosDoc=new Map(),resumos=[];
+ const fila=o.fila||$("#fila"),res={ok:0,rev:0,dup:0,erro:0,n:0,nf:0};let ultimo=null;const notas=[],criados=new Set(),criadosDoc=new Map(),resumos=[],recRap=[];
  const cab=document.createElement("div");cab.className="lote";fila.prepend(cab);
  const atualizarCab=(fim)=>{cab.innerHTML=`<b>${fim?"Lote concluído":"Lendo lote…"}</b> ${res.ok+res.rev+res.erro+res.nf} de ${res.n||files.length} · <span class="ok">${res.ok} lançada(s)</span>${res.nf?` · ${res.nf} nota(s) fiscal(is) ligada(s)`:""}${res.dup?` · ${res.dup} possível(is) duplicada(s)`:""}${res.rev?` · <span class="er">${res.rev} para preencher</span>`:""}${res.erro?` · <span class="er">${res.erro} não enviado(s)</span>`:""}${fim&&(res.ok||res.rev)?` · <a href="#lancamentos" data-lote-rev>Revisar</a>`:""}`};
  atualizarCab(false);
@@ -1979,6 +1979,8 @@ async function processar(files,o={}){
    if(!r||typeof r!=="object"||!(parseFloat(String(r.valor).replace(",","."))>0))throw new Error("sem valor");
    // planilha "resumo por loja" (ex.: PIS/COFINS por loja): não vira despesa; divide a guia do mesmo lote no fim
    if(r.resumoLojas){resumos.push({it,st,rl:r.resumoLojas});st.textContent="Resumo por loja: vou usar para dividir a guia do lote…";return}
+   // recibo da Rapidex (motoqueiros extras por loja): no fim do lote divide os PIX da Rapidex de mesmo total
+   if(r.reciboRapidex&&r.reciboRapidex.loja){recRap.push({it,st,r});st.textContent="Recibo da Rapidex: vou usar para dividir os PIX da Rapidex do lote…";return}
    if(it.f&&it.f._anot)aplicarAnot(r,it.f._anot);
    // nome do arquivo pedindo divisão ("... dividir entre BV e CX", "entre BV,CX,CF", "entre as 5 lojas", "CX 50% PI 50%")
    {const nm=String((it.f&&it.f.name)||it.nome||"").replace(/\.[a-z0-9]{2,4}$/i,"").replace(/[_]+/g," ");const dv=window.LeitorLocal&&window.LeitorLocal.divisaoLojas(nm);if(dv)r.divisao=dv}
@@ -2023,6 +2025,24 @@ async function processar(files,o={}){
   await db.doc("comprovantes/"+id).set(d);
   z.st.textContent=`✓ Resumo por loja usado para dividir ${d.fav||d.desc} (${brl(d.valor)}) entre ${parts.length} lojas`;z.st.className="st ok";res.ok++;
  }catch(e){console.warn("resumo por loja",e);await salvarRevisar(z.it,z.st,"resumo por loja que não consegui usar")}atualizarCab(false)}
+ // recibos da Rapidex: a soma dos recibos = soma dos PIX da Rapidex do lote → cada PIX dividido pelas lojas dos recibos
+ if(recRap.length){try{
+  const C=centrosEf().map(n=>[n,String(cnpjLoja(n)||"").replace(/\D/g,"")]).filter(([,c])=>c);
+  const por={};recRap.forEach(z=>{const n=(C.find(([,x])=>x===z.r.reciboRapidex.loja)||[])[0];if(n)por[n]=Math.round(((por[n]||0)+(+z.r.reciboRapidex.valor||0))*100)/100});
+  const totR=Object.values(por).reduce((a,b)=>a+b,0);
+  const pix=[...criadosDoc.entries()].filter(([,d])=>/rapidex/i.test((d.fav||"")+" "+(d.desc||""))&&d.forma!=="recibo");
+  const totP=pix.reduce((a,[,d])=>a+(+d.valor||0),0);
+  if(Object.keys(por).length&&pix.length&&Math.abs(totP-totR)<=1){
+   const cat=recRap.some(z=>z.r.reciboRapidex.extra)?"Entregas › Motoboys extras":null;
+   for(const [id,d] of pix){
+    if(Object.keys(por).length>1){d.cc=RATEIO;d.rateio=Object.entries(por).map(([cc,v])=>({cc,pct:v/totR*100}));d.rateioAuto=true}else d.cc=Object.keys(por)[0];
+    d.lojaAuto=true;delete d.lojaEscolhida;if(cat){d.cat=cat;d.catAuto=true}
+    d.docs=[...(d.docs||[]),...recRap.map(z=>({id:z.it.up.id,nome:z.it.nome,tipo:"Recibo Rapidex",quando:new Date().toLocaleString("pt-BR")}))];
+    d.obs=((d.obs?d.obs+" ":"")+"Dividido pelos recibos da Rapidex ("+Object.entries(por).map(([cc,v])=>cc+" "+brl(v)).join(" · ")+" = "+brl(totR)+"), pagos em "+pix.length+" PIX.").slice(0,600);
+    await db.doc("comprovantes/"+id).set(d)}
+   recRap.forEach(z=>{z.st.textContent="✓ Recibo usado para dividir os PIX da Rapidex do lote";z.st.className="st ok";res.ok++});
+  }else{for(const z of recRap){const doc=montar(z.r,z.it.up.id,z.it.nome);doc.obs=((doc.obs||"")+" Recibo da Rapidex sem os PIX de mesmo total no lote: confira se já foi pago.").trim();await db.doc("comprovantes/"+novoId()).set(doc);z.st.textContent=`✓ Recibo da Rapidex ${brl(z.r.valor)} lançado (sem PIX do mesmo total no lote)`;z.st.className="st ok";res.ok++}}
+ }catch(e){console.warn("recibos rapidex",e);for(const z of recRap)await salvarRevisar(z.it,z.st,"recibo da Rapidex que não consegui usar")}atualizarCab(false)}
  // notas fiscais do lote: ligadas depois, preferindo os boletos/pagamentos enviados juntos
  for(const it of notas){try{await new Promise(r=>setTimeout(r,150));const r=await lerNota(it.f);const x=await ligarNota(r,it.up,it.nome,criados);it.st.textContent=x.txt;it.st.className="st "+(x.ok?"ok":"er");res.nf++}
   catch(e){console.warn("nota do lote",e);await salvarRevisar(it,it.st,"nota fiscal que não consegui ler")}atualizarCab(false)}

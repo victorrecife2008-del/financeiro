@@ -460,7 +460,7 @@
     // recibo da Prestserv (motoboys fixos por quinzena): vale o "PAGAR" (já com o desconto das faltas)
     { re: /prestserv|motoqueiros? fixos/, fav: "PRESTSERV", cat: EN + "Motoboys fixos", valor: ["\\bpagar\\b"], forma: "recibo", pago: true },
     // Rapidex (nota de serviço emitida por Cesar Augusto de Souza)
-    { cnpj: "46986101000184", re: /rapidex/, fav: "RAPIDEX", cat: (n) => /fixo|nfs-?e/.test(n) ? EN + "Motoboys fixos" : EN + "Motoboy terceirizado", valor: ["valor liquido da nfs-?e", "valor da operacao", "valor do servico"] },
+    { cnpj: "46986101000184", re: /rapidex/, fav: "RAPIDEX", cat: (n) => /moto(queiro|boy)?s? extras?/.test(n) ? EN + "Motoboys extras" : /fixo|nfs-?e/.test(n) ? EN + "Motoboys fixos" : EN + "Motoboy terceirizado", valor: ["valor liquido da nfs-?e", "valor da operacao", "valor do servico"] },
     // MDA Serviços = Mundo das Águas (aluguel dos filtros, boleto pela Conta Azul)
     { cnpj: "46253899000155", re: /mda servicos|mundo das? aguas?/, fav: "MUNDO DAS AGUAS", cat: OU + "Aluguel de filtro de água", conta: true },
     { cnpj: "41025313000181", re: /copergas|companhia pernambucana de gas/, fav: "COPERGAS", cat: OU + "Gás (GLP)", conta: true },
@@ -564,6 +564,15 @@
         // tela "Detalhes do boleto" do app do banco (antes de pagar): o banco que vai pagar já fica previsto
         if (r && r.situacao === "apagar" && r.banco_pagador && r.banco_pagador !== "outro" && (r.agendado || /detalhes do boleto|pagando para|revise os dados do pagamento|confirme os dados do pagamento/i.test(String(T).normalize("NFD").replace(/[\u0300-\u036f]/g, "")))) r.banco_previsto = r.banco_pagador;
         { const im = String(T).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().match(/imovel\s*:?\s*([^\n]+)/); const e = im && ENDERECO_LOJA.find(([, re]) => re.test(im[1])); if (e) { c.length = 0; c.push(e[0]); if (r && typeof r === "object") { r.pagador_doc = e[0]; r.cnpjs = [e[0], ...(r.cnpjs || []).filter((x) => !LOJAS_CNPJ.includes(String(x).replace(/\D/g, "")))]; r.lojaIdent = e[0]; } } }
+        { const nn = String(T).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+          if (/recebi da empresa/.test(nn) && /rapidex/.test(nn) && r && typeof r === "object") {
+            const e = ENDERECO_LOJA.find(([, re]) => re.test(nn)) || NOME_LOJA.find(([, re]) => (nn.match(/bairro\s*:?\s*([a-z ]+)/) || [])[1] && re.test(nn.match(/bairro\s*:?\s*([a-z ]+)/)[1]));
+            const vb = String(T).match(/valor\s*\n?\s*r\$\s*([\d.]+,\d{2})/i);
+            if (vb) r.valor = +vb[1].replace(/\./g, "").replace(",", ".");
+            if (e) { c.length = 0; c.push(e[0]); r.pagador_doc = e[0]; r.cnpjs = [e[0], ...(r.cnpjs || []).filter((x) => !LOJAS_CNPJ.includes(String(x).replace(/\D/g, "")))]; r.lojaIdent = e[0]; }
+            r.reciboRapidex = { loja: e ? e[0] : "", valor: r.valor || 0, extra: /motoqueiro extra/.test(nn) };
+          }
+        }
         if (!c.length) { const nn = String(T).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); const e = ENDERECO_LOJA.find(([, re]) => re.test(nn)); if (e) c.push(e[0]); }
         // OCR de foto às vezes cola o rótulo no nome: "ome do recebedor: LUCIANO…", "1ome do recebedor", "ve do recebedor"
         if (r && typeof r.favorecido === "string") r.favorecido = r.favorecido.replace(/^[^A-Za-zÀ-ú]*[A-Za-z0-9]{0,5}\s*d[oa0]\s+(recebedor|favorecido|benefici[aá]rio|pagador)\s*[:;.]?\s*/i, "").trim();
