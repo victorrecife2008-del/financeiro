@@ -2010,6 +2010,11 @@ async function processar(files,o={}){
   const hit=[...criadosDoc.entries()].find(([,d])=>Math.abs(d.valor-alvo)<=1||Math.abs(d.valor-soma)<=1);
   const C=centrosEf().map(n=>[n,String(cnpjLoja(n)||"").replace(/\D/g,"")]).filter(([,c])=>c);
   const parts=Object.entries(z.rl.lojas).map(([c,v])=>[(C.find(([,x])=>x===c)||[])[0],v]).filter(([n])=>n);
+  if(!hit&&z.rl.tipo==="retirada"&&parts.length>=2){
+   // retirada dos sócios dividida por loja: vira o próprio lançamento (fora do resultado), para conferir a data e a conta
+   const tot=Math.round(parts.reduce((a,[,v])=>a+v,0)*100)/100,cp=z.rl.comp||"",mm=cp?cp.slice(5)+"/"+cp.slice(0,4):"";
+   await db.doc("comprovantes/"+novoId()).set({forma:"outro",situacao:"pago",data:"",emissao:"",venc:"",valor:tot,fav:"Sócios",favDoc:"",desc:"Retirada dos sócios"+(mm?" "+mm:""),tipo:"Despesa",cat:"Movimentações (fora do resultado)",catAuto:true,cc:RATEIO,rateio:parts.map(([cc,v])=>({cc,pct:v/tot*100})),rateioAuto:true,lojaAuto:true,comp:cp,pessoal:false,conta:"",contaP:"",origem:"",origObs:"",obs:("Retirada dividida pela planilha: "+parts.map(([cc,v])=>cc+" "+brl(v)).join(" · ")+". Confira a data e a conta de onde saiu.").slice(0,600),arq:z.it.up.id,arqNome:z.it.nome,auto:true,revisado:false,dup:false,criado:new Date().toLocaleString("pt-BR")});
+   z.st.textContent=`✓ Retirada dos sócios ${brl(tot)} dividida entre ${parts.length} lojas · confira a data em Revisar`;z.st.className="st ok";res.ok++;continue}
   if(!hit||parts.length<2){await salvarRevisar(z.it,z.st,"resumo por loja sem guia do mesmo valor no lote");continue}
   const [id,d]=hit,somaP=parts.reduce((a,[,v])=>a+v,0),dif=Math.round((d.valor-somaP)*100)/100;
   d.cc=RATEIO;d.rateio=parts.map(([cc,v])=>({cc,pct:v/somaP*100}));d.rateioAuto=true;d.lojaAuto=true;delete d.lojaEscolhida;

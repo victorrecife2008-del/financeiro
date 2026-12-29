@@ -479,16 +479,23 @@
   const ENDERECO_LOJA = [["26135660000173", /anizio rodrigues coelho|coronel anizio/], ["26135660000416", /praca de casa forte|\bpc\.? (de )?casa forte|casa forte,? (n[oº°]? ?)?0*409/], ["26135660000335", /costa maia/], ["26135660000254", /bernardo vieira de melo|jose nunes (da )?cunha/]];
   const NOME_LOJA = [["26135660000173", /\b(matriz|boa viagem)\b/], ["26135660000416", /\bcasa forte\b/], ["26135660000335", /\b(cordeiro|caxanga)\b/], ["26135660000254", /\bpiedade\b/], ["26135660000505", /\bolinda\b/]];
   // "RESUMO POR LOJA": cada linha = loja + valores (ex.: COFINS e PIS) → soma por loja, para dividir a guia enviada junto
+  // planilha "valores por loja" (divisão de uma guia, retirada dos sócios…): ignora as colunas de %
   function resumoLojas(T) {
     const n = String(T || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-    if (!/resumo por loja|valor por loja|divisao por loja/.test(n)) return null;
+    if (!/resumo por loja|valor(es)? por loja|divisao por loja|rateio por loja/.test(n)) return null;
+    const VAL = /(?:r\$\s*)?(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+,\d{2})(?!\d)(?!\s*%)/g;
+    const vals = (l) => [...l.matchAll(VAL)].map((m) => +m[1].replace(/\./g, "").replace(",", "."));
     const out = {};
-    [...new Set(n.split(/\n/).map((l) => l.trim()))].forEach((l) => { if (/\btotal\b/.test(l)) return; const lj = NOME_LOJA.find(([, re]) => re.test(l)); if (!lj) return;
-      const vs = [...l.matchAll(/(?:r\$\s*)?(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+,\d{2})/g)].map((m) => +m[1].replace(/\./g, "").replace(",", "."));
-      const v = vs.reduce((a, b) => a + b, 0); if (v > 0) out[lj[0]] = Math.round(((out[lj[0]] || 0) + v) * 100) / 100; });
-    const tot = n.match(/\btotal\b[^\n]*/); let total = 0;
-    if (tot) total = [...tot[0].matchAll(/(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+,\d{2})/g)].reduce((a, m) => a + +m[1].replace(/\./g, "").replace(",", "."), 0);
-    return Object.keys(out).length >= 2 ? { lojas: out, total: Math.round(total * 100) / 100 } : null;
+    [...new Set(n.split(/\n/).map((l) => l.trim()))].forEach((l) => { if (/\btotal\b|retirada/.test(l)) return; const lj = NOME_LOJA.find(([, re]) => re.test(l)); if (!lj) return;
+      const v = vals(l).reduce((a, b) => a + b, 0); if (v > 0) out[lj[0]] = Math.round(((out[lj[0]] || 0) + v) * 100) / 100; });
+    const tot = n.match(/\btotal\b[^\n]*/) || n.match(/retirada[^\n]*\d,\d\d[^\n]*/); let total = 0;
+    if (tot) total = vals(tot[0].replace(/retirada\s*(0?[1-9]|1[0-2])[\s\/.-]+20\d\d/, "")).reduce((a, b) => a + b, 0);
+    if (Object.keys(out).length < 2) return null;
+    const rl = { lojas: out, total: Math.round(total * 100) / 100 };
+    // "RETIRADA 12 2026": retirada dos sócios do mês, dividida entre as lojas
+    const rt = n.match(/retirada(?: (?:dos )?socios)?\s*(0?[1-9]|1[0-2])[\s\/.-]+(20\d\d)/);
+    if (/retirada/.test(n)) { rl.tipo = "retirada"; if (rt) rl.comp = rt[2] + "-" + String(rt[1]).padStart(2, "0"); }
+    return rl;
   }
   function conhecidos(r, T) {
     if (!r || typeof r !== "object" || !("favorecido" in r)) return r;
@@ -605,7 +612,7 @@
       if (!texto.trim()) throw { code: "invalid_json", message: "Não encontrei texto no documento." };
       if (/SAÍDAS\/DÉBITOS/.test(input)) { const ano = (String(input).match(/use (\d{4})/) || [])[1] || String(new Date().getFullYear()); return extrato(texto, ano); }
       const r = /REPASSE do iFood/.test(input) ? ifood(texto) : /nota fiscal brasileira/.test(input) ? nota(texto) : comprovante(texto);
-      if (!(r.valor || r.liquido || r.bruto)) throw { code: "invalid_json", message: "Não encontrei o valor no documento." };
+      if (!(r.valor || r.liquido || r.bruto) && !resumoLojas(texto)) throw { code: "invalid_json", message: "Não encontrei o valor no documento." };
       return r;
     }
   };
