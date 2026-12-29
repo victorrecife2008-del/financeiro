@@ -124,7 +124,9 @@
     if (/tarifa|pacote de servicos|cesta de servicos|anuidade/.test(n)) return T + "Tarifas bancárias";
     if (/ifood/.test(n)) return T + "Taxas iFood";
     if (/maquininha|stone|cielo|rede s\.?a|getnet|pagseguro|sumup/.test(n)) return T + "Taxas de cartão e maquininha";
-    if (/motoboy|entregador|lalamove|loggi/.test(n)) return "Entregas › Motoboys fixos";
+    if (/motoboy|motoqueiro|entregador|lalamove|loggi/.test(n)) return "Entregas › Motoboys fixos";
+    if (/\bdiarias?\b|diarista|freela/.test(n)) return P + "Mão de obra extra";
+    if (/exame (admissional|demissional|periodico)|medicina do trabalho/.test(n)) return P + "Outros gastos com pessoal";
     if (/dedetiz|controle de pragas/.test(n)) return MO + "Dedetização";
     if (/manutencao|conserto|reparo|refrigeracao|eletricista|encanador|assistencia tecnica/.test(n)) return MO + "Manutenção e consertos";
     if (/limpeza/.test(n)) return MO + "Materiais de limpeza";
@@ -447,6 +449,50 @@
     const texto = resto.replace(/\s*[-–]?\s*\b(divid(id)?o|rateio|ratead[oa])\b.*$/i, "").replace(/\b(0?[1-9]|1[0-2])\s*[\/.\- ]\s*(20\d{2})\b/, c ? String(c[1]).padStart(2, "0") + "/" + c[2] : "").replace(/\s+/g, " ").trim();
     return { loja, comp, texto: titulo(texto) };
   }
+  // ---- fornecedores e documentos que o app já conhece (ensinados com os lançamentos de dez/2026) ----
+  const PS = "Pessoal › ", EN = "Entregas › ", OU = "Ocupação e utilidades › ";
+  const CONHECIDOS = [
+    // recibo da Prestserv (motoboys fixos por quinzena): vale o "PAGAR" (já com o desconto das faltas)
+    { re: /prestserv|motoqueiros? fixos/, fav: "PRESTSERV", cat: EN + "Motoboys fixos", valor: ["\\bpagar\\b"], forma: "recibo", pago: true },
+    // Rapidex (nota de serviço emitida por Cesar Augusto de Souza)
+    { cnpj: "46986101000184", re: /rapidex/, fav: "RAPIDEX", cat: (n) => /fixo|nfs-?e/.test(n) ? EN + "Motoboys fixos" : EN + "Motoboy terceirizado", valor: ["valor liquido da nfs-?e", "valor da operacao", "valor do servico"] },
+    // MDA Serviços = Mundo das Águas (aluguel dos filtros, boleto pela Conta Azul)
+    { cnpj: "46253899000155", re: /mda servicos|mundo das? aguas?/, fav: "MUNDO DAS AGUAS", cat: OU + "Aluguel de filtro de água", conta: true },
+    { cnpj: "41025313000181", re: /copergas|companhia pernambucana de gas/, fav: "COPERGAS", cat: OU + "Gás (GLP)", conta: true },
+    { cnpj: "10835932000108", re: /neoenergia|companhia energetica de pernambuco/, fav: "NEOENERGIA", cat: OU + "Luz", valor: ["total a pagar"], conta: true },
+  ];
+  // endereço impresso (conta de luz em nome de pessoa): de qual loja é
+  const ENDERECO_LOJA = [["26135660000173", /anizio rodrigues coelho|coronel anizio/], ["26135660000416", /praca de casa forte/], ["26135660000335", /costa maia/], ["26135660000254", /bernardo vieira de melo|jose nunes (da )?cunha/]];
+  function conhecidos(r, T) {
+    if (!r || typeof r !== "object" || !("favorecido" in r)) return r;
+    const n = String(T || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const docs = new Set([...(r.cnpjs || []), r.favorecido_doc].filter(Boolean).map((x) => String(x).replace(/\D/g, "")));
+    const k = CONHECIDOS.find((x) => x.fav && ((x.cnpj && docs.has(x.cnpj)) || x.re.test(n)));
+    if (k) {
+      r.favorecido = k.fav; if (k.cnpj) r.favorecido_doc = k.cnpj;
+      r.categoria = typeof k.cat === "function" ? k.cat(n) : k.cat;
+      if (k.valor) { const v = rotuloValor(n, k.valor); if (v) r.valor = v; }
+      if (k.forma) r.forma = k.forma;
+      if (k.conta && r.forma !== "boleto" && !/comprovante de pagamento|pagamento efetuado|pago em/.test(n)) { r.situacao = "apagar"; r.data_pagamento = ""; }
+      if (k.pago) { r.situacao = "pago"; const d = n.match(/recife,?\s*(\d{2}\/\d{2}\/\d{4})/); if (d) r.data_pagamento = datas(d[1])[0]?.v || r.data_pagamento; }
+      const per = n.match(/periodo de (\d{1,2})\s*(?:a|à|ate)\s*(\d{1,2}\/\d{2}\/\d{4})/);
+      const mot = n.match(/(\w+) motoqueiros? fixos/);
+      if (k.fav === "PRESTSERV") r.descricao = "Motoboys fixos" + (mot ? " (" + mot[1] + ")" : "") + (per ? " " + per[1].padStart(2, "0") + " a " + per[2] : "") + " – Prestserv";
+      else if (!r.identificacao) r.descricao = (r.forma === "boleto" || r.situacao === "apagar" ? "Conta – " : "Pagamento – ") + k.fav;
+    }
+    // prestação de contas / reembolso: valor é o TOTAL e quem recebe é o contratado
+    if (/prestacao de contas|reembolso/.test(n)) {
+      r.categoria = PS + "Outros gastos com pessoal";
+      const v = rotuloValor(n, ["\\btotal\\s*r\\$", "\\btotal\\b"]); if (v) r.valor = v;
+      const c = String(T).match(/contratado\s*:?\s*([A-Za-zÀ-ú .]+?)\s*(?:cnpj|cpf|\n)/i); if (c) r.favorecido = titulo(c[1].trim());
+      const d = String(T).match(/contratado[\s\S]{0,120}?(\d{3}\.\d{3}\.\d{3}-\d{2})/i); if (d) r.favorecido_doc = d[1].replace(/\D/g, "");
+      const dm = String(T).match(/demanda\s*:?\s*([^\n]+)/i);
+      r.data_pagamento = "";
+      r.descricao = "Reembolso" + (dm ? " – " + dm[1].replace(/\s+/g, " ").trim().slice(0, 80) : "") + (r.favorecido ? " – " + r.favorecido : "");
+    }
+    if (/exame (admissional|demissional|periodico)/.test(n)) r.categoria = PS + "Outros gastos com pessoal";
+    return r;
+  }
   window.LeitorLocal = {
     comprovante, extrato, ifood, nota, boleto, ocr, codigos, deCodigos,
     limits: async () => ({ maxPromptBytes: 262144, images: { maxCount: 1 } }),
@@ -457,6 +503,8 @@
       const T = ctx.texto != null ? ctx.texto : (this._texto || "");
       try {
         const c = lojasNoTexto(T);
+        conhecidos(r, T);
+        if (!c.length) { const nn = String(T).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); const e = ENDERECO_LOJA.find(([, re]) => re.test(nn)); if (e) c.push(e[0]); }
         const idt = identificacao(T), li = idt ? lerIdentificacao(idt) : null;
         if (li && r && typeof r === "object") {
           r.identificacao = idt;
@@ -472,7 +520,7 @@
       } catch (e) {}
       return r;
     },
-    lojasNoTexto, divisaoLojas, identificacao, lerIdentificacao,
+    lojasNoTexto, divisaoLojas, identificacao, lerIdentificacao, conhecidos,
     async _json(input, opts = {}) {
       let texto = (String(input).match(/<<<\n([\s\S]*)\n>>>/) || [])[1] || "", cod = {};
       if (opts.images && [].concat(opts.images).length) {

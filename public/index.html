@@ -1668,6 +1668,8 @@ async function nomePorCnpj(cnpj){const d=String(cnpj||"").replace(/\D/g,"");if(d
 const REGRAS_CAT=[
  [/equipamento|maquina|forno|freezer|geladeira|refrigerador|batedeira|masseira|fogao|chapa|ar condicionado|computador|notebook|impressora/,"Investimentos (fora do resultado) › Compra de equipamentos"],
  [/\bdiarias?\b|diarista|freela|mao de obra extra|\bextras?\b/,"Pessoal › Mão de obra extra"],
+ [/exame (admissional|demissional|periodico)|medicina do trabalho|reembolso|prestacao de contas/,"Pessoal › Outros gastos com pessoal"],
+ [/prestserv|motoqueiros? fixos|motoboys? fixos/,"Entregas › Motoboys fixos"],[/mundo das? aguas?|mda servicos/,"Ocupação e utilidades › Aluguel de filtro de água"],[/copergas/,"Ocupação e utilidades › Gás (GLP)"],
  [/seguranca|vigia|vigilante|guarda (de )?rua/,"Ocupação e utilidades › Segurança e monitoramento"],
  [/\bceasa\b/,"Insumos e mercadorias › Hortifrúti / CEASA"],
  [/\bsaipos\b/,"Sistemas e aplicativos › Saipos"],[/anota ?a\.?i/,"Sistemas e aplicativos › Anota AI"],[/emitte/,"Sistemas e aplicativos › Emitte (fiscal)"],[/ponto ?mais/,"Sistemas e aplicativos › Ponto Mais"],
