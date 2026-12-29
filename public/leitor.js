@@ -128,7 +128,7 @@
     if (/\bdiarias?\b|diarista|freela/.test(n)) return P + "Mão de obra extra";
     if (/exame (admissional|demissional|periodico)|medicina do trabalho/.test(n)) return P + "Outros gastos com pessoal";
     if (/dedetiz|controle de pragas/.test(n)) return MO + "Dedetização";
-    if (/manutencao|conserto|reparo|refrigeracao|eletricista|encanador|assistencia tecnica/.test(n)) return MO + "Manutenção e consertos";
+    if (/luciano lopes da silva|marcelo fraga de oliveira|manu?te?n[cç][aã]o|mantencao|manutencao|conserto|reparo|refrigeracao|eletricista|encanador|assistencia tecnica|exaustor|liquidificador|divisora|amass(ad)?eira|batedeira|cilindro|forno|freezer|geladeira|camara fria/.test(n)) return MO + "Manutenção e consertos";
     if (/limpeza/.test(n)) return MO + "Materiais de limpeza";
     if (/papelaria|escritorio/.test(n)) return MO + "Material de escritório";
     if (/marketing|publicidade|agencia (de )?(marketing|publicidade|propaganda|comunicacao)|agencia digital|anuncio|impulsionamento/.test(n)) return "Marketing e vendas › Agência";
@@ -430,10 +430,13 @@
     return { lojas, pct: Object.keys(pct).length === lojas.length && Math.abs(soma - 100) < 0.5 ? pct : null };
   }
   // "identificação no comprovante: PI - DIARIAS 12 2026": loja, descrição e competência escritas por quem pagou
-  const titulo = (x) => String(x || "").toLowerCase().replace(/(^|[\s\/-])([a-zà-ú])/g, (m, a, b) => a + b.toUpperCase()).replace(/\b(De|Da|Do|Dos|Das|E)\b/g, (m) => m.toLowerCase());
+  const titulo = (x) => String(x || "").toLowerCase().replace(/(^|[\s\/-])([a-zà-ú])/g, (m, a, b) => a + b.toUpperCase()).replace(/\b(De|Da|Do|Dos|Das|E|Em|No|Na|Nos|Nas)\b/g, (m) => m.toLowerCase());
+  // palavras que chegam sem acento (ou com erro de digitação) na identificação do comprovante
+  const ACENTOS = [[/\bMan?ute?n?c?ao\b|\bMantencao\b|\bManutencao\b/gi, "Manutenção"], [/\bDiarias\b/g, "Diárias"], [/\bServicos?\b/g, (m) => m.replace("c", "ç")], [/\bAgua\b/g, "Água"], [/\bGas\b/g, "Gás"], [/\bDedetizacao\b/g, "Dedetização"], [/\bInstalacao\b/g, "Instalação"], [/\bReposicao\b/g, "Reposição"], [/\bComissao\b/g, "Comissão"]];
+  const acentua = (x) => ACENTOS.reduce((a, [re, v]) => a.replace(re, v), String(x || ""));
   function identificacao(t) {
     const src = String(t || "");
-    for (const re of [/identifica[cç][aã]o no (?:meu )?comprovante(?:\s*:[ \t]*|[ \t]+)([^\n]*)/i, /mensagem ao recebedor\s*:[ \t]*([^\n]*)/i, /mensagem\s*:[ \t]*([^\n]*)/i, /descri[cç][aã]o(?: do pagamento| da transa[cç][aã]o)?\s*:[ \t]*([^\n]*)/i, /informa[cç][oõ]es adicionais\s*:[ \t]*([^\n]*)/i, /identifica[cç][aã]o\s*:[ \t]*([^\n]*)/i]) {
+    for (const re of [/identifica\S{1,4}o\s+n[oa0]\s+(?:meu )?comprovante(?:\s*[:;.][ \t]*|[ \t]+)([^\n]*)/i, /mensagem ao recebedor\s*:[ \t]*([^\n]*)/i, /mensagem\s*:[ \t]*([^\n]*)/i, /descri[cç][aã]o(?: do pagamento| da transa[cç][aã]o)?\s*:[ \t]*([^\n]*)/i, /informa[cç][oõ]es adicionais\s*:[ \t]*([^\n]*)/i, /identifica[cç][aã]o\s*:[ \t]*([^\n]*)/i]) {
       const m = src.match(re); const v = m && m[1].replace(/\s+/g, " ").trim();
       if (v && v.length >= 3 && !/^(identifica|autentica|id da|controle)/i.test(v)) return v;
     }
@@ -442,13 +445,14 @@
   const COD_ID = { bv: "26135660000173", "boa viagem": "26135660000173", cf: "26135660000416", "casa forte": "26135660000416", cx: "26135660000335", caxanga: "26135660000335", pi: "26135660000254", piedade: "26135660000254", ol: "26135660000505", olinda: "26135660000505" };
   function lerIdentificacao(id) {
     const n = id.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-    const m = n.match(/^(bv|cf|cx|pi|ol|boa viagem|casa forte|caxanga|piedade|olinda)\b\s*[-–:\/]?\s*/);
+    const n2 = n.replace(/^p[l1|]\b/, "pi").replace(/^[o0][l1|]\b/, "ol").replace(/^b[vy]\b/, "bv").replace(/^c[f]\b/, "cf");
+    const m = n2.match(/^(bv|cf|cx|pi|ol|boa viagem|casa forte|caxanga|piedade|olinda)\b\s*[-–—:\/.]?\s*/);
     const loja = m ? COD_ID[m[1]] : "";
     let resto = m ? id.slice(m[0].length) : id;
     const c = resto.match(/\b(0?[1-9]|1[0-2])\s*[\/.\- ]\s*(20\d{2})\b/);
     const comp = c ? c[2] + "-" + String(c[1]).padStart(2, "0") : "";
     const texto = resto.replace(/\s*[-–]?\s*\b(divid(id)?o|rateio|ratead[oa])\b.*$/i, "").replace(/\b(0?[1-9]|1[0-2])\s*[\/.\- ]\s*(20\d{2})\b/, c ? String(c[1]).padStart(2, "0") + "/" + c[2] : "").replace(/\s+/g, " ").trim();
-    return { loja, comp, texto: titulo(texto) };
+    return { loja, comp, texto: acentua(titulo(texto)) };
   }
   // ---- fornecedores e documentos que o app já conhece (ensinados com os lançamentos de dez/2026) ----
   const PS = "Pessoal › ", EN = "Entregas › ", OU = "Ocupação e utilidades › ";
@@ -554,6 +558,8 @@
         if (r && r.situacao === "apagar" && r.banco_pagador && r.banco_pagador !== "outro" && (r.agendado || /detalhes do boleto|pagando para|revise os dados do pagamento|confirme os dados do pagamento/i.test(String(T).normalize("NFD").replace(/[\u0300-\u036f]/g, "")))) r.banco_previsto = r.banco_pagador;
         { const im = String(T).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().match(/imovel\s*:?\s*([^\n]+)/); const e = im && ENDERECO_LOJA.find(([, re]) => re.test(im[1])); if (e) { c.length = 0; c.push(e[0]); if (r && typeof r === "object") { r.pagador_doc = e[0]; r.cnpjs = [e[0], ...(r.cnpjs || []).filter((x) => !LOJAS_CNPJ.includes(String(x).replace(/\D/g, "")))]; r.lojaIdent = e[0]; } } }
         if (!c.length) { const nn = String(T).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); const e = ENDERECO_LOJA.find(([, re]) => re.test(nn)); if (e) c.push(e[0]); }
+        // OCR de foto às vezes cola o rótulo no nome: "ome do recebedor: LUCIANO…", "1ome do recebedor", "ve do recebedor"
+        if (r && typeof r.favorecido === "string") r.favorecido = r.favorecido.replace(/^[^A-Za-zÀ-ú]*[A-Za-z0-9]{0,5}\s*d[oa0]\s+(recebedor|favorecido|benefici[aá]rio|pagador)\s*[:;.]?\s*/i, "").trim();
         const idt = identificacao(T), li = idt ? lerIdentificacao(idt) : null;
         if (li && r && typeof r === "object") {
           r.identificacao = idt;

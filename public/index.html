@@ -547,7 +547,7 @@ details summary{cursor:pointer;padding:10px 16px;font-size:13px;color:var(--mut)
 
   <section class="view" id="v-ifood">
     <div class="vd-seg rp-abas" role="tablist" aria-label="Seções"><button type="button" data-rpaba="rep" role="tab">Repasses</button><button type="button" data-rpaba="mes" role="tab">Por mês</button><button type="button" data-rpaba="np" role="tab">Não pagos</button><button type="button" data-rpaba="cf" role="tab">Entregas e cupons</button></div>
-    <div class="vd-chips" id="rpLojas" role="group" aria-label="Loja do iFood" style="margin-bottom:10px"></div>
+    <div id="rpLojas" style="margin-bottom:12px;display:flex;align-items:center;gap:8px"><label for="rpLojaSel" class="small" style="font-weight:700">Loja</label><select id="rpLojaSel" aria-label="Loja do iFood" style="min-height:38px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--card);font-size:15px;flex:1;max-width:420px;min-width:0"></select></div>
     <div id="rpCf" hidden>
       <div class="vd-top"><span class="venPer"><label for="cfDe">De</label><input type="date" id="cfDe"><label for="cfAte">até</label><input type="date" id="cfAte"></span></div>
       <div class="rp-kpis" id="cfKpis"></div>
@@ -1690,7 +1690,7 @@ const REGRAS_CAT=[
  [/dedetiz|controle de pragas|imuniza/,"Manutenção e operação › Dedetização"],
  [/material de limpeza|produtos de limpeza|saneantes|higiene/,"Manutenção e operação › Materiais de limpeza"],
  [/papelaria|material de escritorio/,"Manutenção e operação › Material de escritório"],
- [/manutencao|conserto|reparo|refrigeracao|assistencia tecnica|instalacoes eletricas|hidraulic/,"Manutenção e operação › Manutenção e consertos"],
+ [/manutencao|mantencao|manutecao|conserto|reparo|refrigeracao|assistencia tecnica|instalacoes eletricas|hidraulic|exaustor|liquidificador|divisora|amass(ad)?eira|luciano lopes da silva|marcelo fraga de oliveira/,"Manutenção e operação › Manutenção e consertos"],
  [/combustivel|posto de|gasolina|\buber\b|\b99\b ?app|frete|transportadora/,"Manutenção e operação › Transporte"],
  [/caixas? (de|p\/?) ?pizza|papelao ondulado|embalagens de papel/,"Insumos e mercadorias › Caixas de pizza"],
  [/embalag|descartav|plastico|sacola|guardanapo|copo descart/,"Insumos e mercadorias › Embalagens e descartáveis"],
@@ -2771,7 +2771,7 @@ function renderIfood(){
  const lj={};todos.forEach(e=>{const k=rpChave(e);if(!lj[k])lj[k]=(e.nomeIfood||"Lançados à mão")+(e.lojaNome&&e.lojaNome!==e.nomeIfood?" · "+e.lojaNome:"")});
  if(rpLoja&&!lj[rpLoja])rpLoja="";
  $("#rpLojas").hidden=Object.keys(lj).length<2;
- $("#rpLojas").innerHTML=[["","Todas as lojas"],...Object.entries(lj).sort((a,b)=>a[1].localeCompare(b[1]))].map(([k,n])=>`<button type="button" data-rpl="${esc(k)}" class="${k===rpLoja?"on":""}">${esc(n)}</button>`).join("");
+ $("#rpLojaSel").innerHTML=[["","Todas as lojas"],...Object.entries(lj).sort((a,b)=>a[1].localeCompare(b[1]))].map(([k,n])=>`<option value="${esc(k)}"${k===rpLoja?" selected":""}>${esc(n)}</option>`).join("");
  document.querySelectorAll("[data-rpaba]").forEach(b=>{b.classList.toggle("on",b.dataset.rpaba===rpAba);b.setAttribute("aria-selected",b.dataset.rpaba===rpAba)});
  $("#rpCf").hidden=rpAba!=="cf";$("#rpRep").hidden=rpAba!=="rep";$("#rpNotaRep").hidden=rpAba!=="rep";$("#rpMes").hidden=rpAba!=="mes";$("#rpNp").hidden=rpAba!=="np";
  if(rpAba==="cf"){renderCf();return}
@@ -2875,6 +2875,7 @@ function renderRpNp(L){
  if(!P.length)h+=`<div class="card vazio">Nenhum repasse em aberto. Tudo que o iFood devia já caiu.</div>`;
  $("#rpNp").innerHTML=h;
 }
+document.getElementById("rpLojaSel")?.addEventListener("change",ev=>{rpLoja=ev.target.value;rpSemana="";renderIfood()});
 document.addEventListener("click",ev=>{const t=ev.target.closest("#v-ifood [data-rpano]");if(!t)return;rpAno=t.dataset.rpano;renderIfood()});
 let rpDescId="";
 const rpNum=v=>{const x=parseFloat(String(v||"").replace(/[^\d,.-]/g,"").replace(/\.(?=\d{3}(\D|$))/g,"").replace(",","."));return isFinite(x)?Math.round(x*100)/100:0};
