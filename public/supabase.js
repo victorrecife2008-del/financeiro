@@ -208,8 +208,14 @@ async function entrar(sessao) {
   if (!u) { tela.hidden = false; passo(1); return; }
   mostrar("Verificando acesso…");
   // sessão antiga (conta apagada/recriada ou senha trocada): o servidor não reconhece mais → volta para o login
-  let chk = await sb.auth.getUser();
+  // confere o login pelo próprio token recebido (não depende do que ficou guardado no navegador)
+  let chk = sessao.access_token ? await sb.auth.getUser(sessao.access_token) : await sb.auth.getUser();
   if (minha !== geracao) return; // outra entrada (login novo) começou enquanto esta conferia: vale a mais nova
+  // login válido, mas o navegador perdeu a sessão guardada (outra aba, limpeza, extensão): guarda de novo
+  if (!chk.error && chk.data && chk.data.user && sessao.refresh_token) {
+    try { const g = await sb.auth.getSession(); if (!g.data || !g.data.session) await sb.auth.setSession({ access_token: sessao.access_token, refresh_token: sessao.refresh_token }); } catch (e) { }
+    if (minha !== geracao) return;
+  }
   if (chk.error && !loginInvalido(chk.error)) { await new Promise((r) => setTimeout(r, 1500)); chk = await sb.auth.getUser(); if (minha !== geracao) return; }
   if (chk.error || !chk.data || !chk.data.user) {
     if (loginInvalido(chk.error) || !chk.error) {
