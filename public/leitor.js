@@ -494,7 +494,7 @@
     const rl = { lojas: out, total: Math.round(total * 100) / 100 };
     // "RETIRADA 12 2026": retirada dos sócios do mês, dividida entre as lojas
     const rt = n.match(/retirada(?: (?:dos )?socios)?\s*(0?[1-9]|1[0-2])[\s\/.-]+(20\d\d)/);
-    if (/retirada/.test(n)) { rl.tipo = "retirada"; if (rt) rl.comp = rt[2] + "-" + String(rt[1]).padStart(2, "0"); }
+    if (/retirada/.test(n)) { rl.tipo = "retirada"; if (rt) rl.comp = rt[2] + "-" + String(rt[1]).padStart(2, "0"); const so = n.match(/\b(cacilda|victor)\b/); if (so) rl.socio = so[1] === "victor" ? "Victor" : "Cacilda"; }
     return rl;
   }
   function conhecidos(r, T) {
