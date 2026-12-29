@@ -189,6 +189,7 @@
     { const m = t.match(/nome do (?:recebedor|favorecido|destinat[aá]rio|benefici[aá]rio)\s*:[ \t]*([^\n]+)/i); if (m && m[1].trim().length > 2) r.favorecido = m[1].replace(/\s+/g, " ").trim(); }
     r.favorecido = String(r.favorecido || "").replace(/^(?:nome\s+)?d[oa]s?\s+(?:recebedor|favorecido|destinat[aá]rio|benefici[aá]rio)\s*:\s*/i, "").trim();
     // nome colado com CNPJ/CPF/data da coluna ao lado (comprovante de boleto do Itaú)
+    r.favorecido = r.favorecido.replace(/^\d{2}\.\d{3}\.\d{3}\s+(?=[A-Za-zÀ-ú])/, "");
     r.favorecido = r.favorecido.replace(/\s*\d{2}\.\d{3}\.\d{3}\/\d{4}-?\d{2}.*$/, "").replace(/\s*\d{3}\.\d{3}\.\d{3}-\d{2}.*$/, "").replace(/\s+\d{2}\/\d{2}\/\d{4}.*$/, "").replace(/\s+(cpf|cnpj)\b.*$/i, "").trim();
     r.favorecido_doc = docDe(dest).doc;
     const dOrig = docDe(orig);
@@ -460,17 +461,29 @@
     { cnpj: "46253899000155", re: /mda servicos|mundo das? aguas?/, fav: "MUNDO DAS AGUAS", cat: OU + "Aluguel de filtro de água", conta: true },
     { cnpj: "41025313000181", re: /copergas|companhia pernambucana de gas/, fav: "COPERGAS", cat: OU + "Gás (GLP)", conta: true },
     { cnpj: "10835932000108", re: /neoenergia|companhia energetica de pernambuco/, fav: "NEOENERGIA", cat: OU + "Luz", valor: ["total a pagar"], conta: true },
+    // aluguel de Caxangá (boleto Superlógica/PJBank da Tacaruna): a loja sai do endereço do imóvel
+    { cnpj: "02231687000100", re: /tacaruna imobiliaria/, fav: "Tacaruna Imobiliaria", cat: OU + "Aluguel", conta: true },
+    { re: /claro s\.?a|minhaclaro|claro\.com\.br/, fav: "CLARO", cat: OU + "Internet", valor: ["valor total", "valor"], conta: true },
+    // alarme de Piedade (VFS) = "SEGURANÇA" no app
+    { re: /vfs sistema|monitoramento e locacao do alarme/, fav: "SEGURANÇA", cat: OU + "Segurança e monitoramento", conta: true },
+    // fatura do cartão Nubank (boleto da NU PAGAMENTOS em nome de um sócio)
+    { cnpj: "18236120000158", re: /^\b$/, fav: "NU PAGAMENTOS S/A", cat: "", soBoleto: true },
   ];
   // endereço impresso (conta de luz em nome de pessoa): de qual loja é
-  const ENDERECO_LOJA = [["26135660000173", /anizio rodrigues coelho|coronel anizio/], ["26135660000416", /praca de casa forte/], ["26135660000335", /costa maia/], ["26135660000254", /bernardo vieira de melo|jose nunes (da )?cunha/]];
+  const ENDERECO_LOJA = [["26135660000173", /anizio rodrigues coelho|coronel anizio/], ["26135660000416", /praca de casa forte|\bpc\.? (de )?casa forte|casa forte,? (n[oº°]? ?)?0*409/], ["26135660000335", /costa maia/], ["26135660000254", /bernardo vieira de melo|jose nunes (da )?cunha/]];
   function conhecidos(r, T) {
     if (!r || typeof r !== "object" || !("favorecido" in r)) return r;
     const n = String(T || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
     const docs = new Set([...(r.cnpjs || []), r.favorecido_doc].filter(Boolean).map((x) => String(x).replace(/\D/g, "")));
-    const k = CONHECIDOS.find((x) => x.fav && ((x.cnpj && docs.has(x.cnpj)) || x.re.test(n)));
-    if (k) {
+    const k = CONHECIDOS.find((x) => x.fav && (!x.soBoleto || r.forma === "boleto") && ((x.cnpj && docs.has(x.cnpj) && (!x.soBoleto || !/comprovante de transferencia/.test(n))) || x.re.test(n)));
+    if (k && k.soBoleto) {
+      // fatura Nubank: quem paga é o sócio do campo "pagador"; a categoria vem da anotação
+      r.favorecido = k.fav; r.favorecido_doc = k.cnpj;
+      const pg = String(T).match(/pagador\s*:?\s*\n?\s*([A-Za-zÀ-ú ]{5,60})/i);
+      r.descricao = "Fatura Nubank" + (pg ? " – " + titulo(pg[1].trim()) : "");
+    } else if (k) {
       r.favorecido = k.fav; if (k.cnpj) r.favorecido_doc = k.cnpj;
-      r.categoria = typeof k.cat === "function" ? k.cat(n) : k.cat;
+      if (k.cat) r.categoria = typeof k.cat === "function" ? k.cat(n) : k.cat;
       if (k.valor) { const v = rotuloValor(n, k.valor); if (v) r.valor = v; }
       if (k.forma) r.forma = k.forma;
       if (k.conta && r.forma !== "boleto" && !/comprovante de pagamento|pagamento efetuado|pago em/.test(n)) { r.situacao = "apagar"; r.data_pagamento = ""; }
@@ -491,6 +504,13 @@
       r.descricao = "Reembolso" + (dm ? " – " + dm[1].replace(/\s+/g, " ").trim().slice(0, 80) : "") + (r.favorecido ? " – " + r.favorecido : "");
     }
     if (/exame (admissional|demissional|periodico)/.test(n)) r.categoria = PS + "Outros gastos com pessoal";
+    // pago com atraso: guarda os juros/multa para aparecer na despesa
+    if (r.situacao === "pago") { const j = rotuloValor(n, ["\\bjuros\\b"]), mu = rotuloValor(n, ["\\bmulta\\b"]), vd = rotuloValor(n, ["valor do documento"]); if ((j || mu) && vd && r.valor > vd) { r.juros = Math.round((r.valor - vd) * 100) / 100; r.valor_documento = vd; } }
+    // agendamento (PIX/TED marcado para outro dia no app do banco): fica a pagar no dia marcado, com o banco previsto
+    if (/confirmacao de agendamento|agendamento efetuado/.test(n)) {
+      const d = rotuloData(n, ["data da transferencia", "data do pagamento", "data agendada", "data de agendamento"]);
+      if (d) { const hj = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10); if (d > hj) { r.situacao = "apagar"; r.vencimento = d; r.data_pagamento = ""; r.agendado = true; } else { r.situacao = "pago"; r.data_pagamento = d; } }
+    }
     return r;
   }
   window.LeitorLocal = {
@@ -505,7 +525,8 @@
         const c = lojasNoTexto(T);
         conhecidos(r, T);
         // tela "Detalhes do boleto" do app do banco (antes de pagar): o banco que vai pagar já fica previsto
-        if (r && r.situacao === "apagar" && r.banco_pagador && r.banco_pagador !== "outro" && /detalhes do boleto|pagando para|revise os dados do pagamento|confirme os dados do pagamento/i.test(String(T).normalize("NFD").replace(/[\u0300-\u036f]/g, ""))) r.banco_previsto = r.banco_pagador;
+        if (r && r.situacao === "apagar" && r.banco_pagador && r.banco_pagador !== "outro" && (r.agendado || /detalhes do boleto|pagando para|revise os dados do pagamento|confirme os dados do pagamento/i.test(String(T).normalize("NFD").replace(/[\u0300-\u036f]/g, "")))) r.banco_previsto = r.banco_pagador;
+        { const im = String(T).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().match(/imovel\s*:?\s*([^\n]+)/); const e = im && ENDERECO_LOJA.find(([, re]) => re.test(im[1])); if (e) { c.length = 0; c.push(e[0]); if (r && typeof r === "object") { r.pagador_doc = e[0]; r.cnpjs = [e[0], ...(r.cnpjs || []).filter((x) => !LOJAS_CNPJ.includes(String(x).replace(/\D/g, "")))]; r.lojaIdent = e[0]; } } }
         if (!c.length) { const nn = String(T).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); const e = ENDERECO_LOJA.find(([, re]) => re.test(nn)); if (e) c.push(e[0]); }
         const idt = identificacao(T), li = idt ? lerIdentificacao(idt) : null;
         if (li && r && typeof r === "object") {

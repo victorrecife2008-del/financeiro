@@ -1891,7 +1891,7 @@ function montar(r,arq,nome){
   desc:String(r.descricao||fav||"").trim().slice(0,160),tipo,cat,pessoal,
   conta:pessoal?"":bid,contaP:pessoal?[r.banco_pagador_nome,r.pagador_nome].filter(Boolean).join(" – ").slice(0,120):"",origem:"",origObs:"",obs:"",
   arq,arqNome:nome,auto:true,revisado:false,criado:new Date().toLocaleString("pt-BR")};
- if(r.e2e)doc.e2e=String(r.e2e).slice(0,40);
+ if(r.e2e)doc.e2e=String(r.e2e).slice(0,40);if(r.juros>0)doc.obs=("Pago com atraso: documento "+brl(r.valor_documento)+" + juros/multa "+brl(r.juros)+".").slice(0,300);
  doc.comp=/^\d{4}-\d{2}$/.test(r.competencia||"")?r.competencia:(mesDe(emissao)||mesDe(doc.data)||mesDe(doc.venc));
  {const m=memoria(doc.favDoc,doc.fav);if(m){if(m.tipo)doc.tipo=m.tipo;if(m.cat)doc.cat=m.cat;doc.cc=m.cc||"";doc.rateio=m.rateio||null;doc.memo=true}else doc.cc="";
   const lj=lojaPorDoc([r.pagador_doc,...(r.cnpjs||[])].filter(x=>x&&x!==doc.favDoc),r.pagador_nome);if(lj){doc.cc=lj;doc.rateio=null;doc.lojaAuto=true}
