@@ -1942,7 +1942,7 @@ async function processar(files,o={}){
  // na aba Despesas o envio aparece ali mesmo; nas outras, no Painel
  if(!o.fila&&view==="lancamentos")o.fila=$("#lFila");
  if(!o.fila&&view!=="painel")location.hash="painel";
- const fila=o.fila||$("#fila"),res={ok:0,rev:0,dup:0,erro:0,n:0,nf:0};let ultimo=null;const notas=[],criados=new Set();
+ const fila=o.fila||$("#fila"),res={ok:0,rev:0,dup:0,erro:0,n:0,nf:0};let ultimo=null;const notas=[],criados=new Set(),criadosDoc=new Map(),resumos=[];
  const cab=document.createElement("div");cab.className="lote";fila.prepend(cab);
  const atualizarCab=(fim)=>{cab.innerHTML=`<b>${fim?"Lote concluído":"Lendo lote…"}</b> ${res.ok+res.rev+res.erro+res.nf} de ${res.n||files.length} · <span class="ok">${res.ok} lançada(s)</span>${res.nf?` · ${res.nf} nota(s) fiscal(is) ligada(s)`:""}${res.dup?` · ${res.dup} possível(is) duplicada(s)`:""}${res.rev?` · <span class="er">${res.rev} para preencher</span>`:""}${res.erro?` · <span class="er">${res.erro} não enviado(s)</span>`:""}${fim&&(res.ok||res.rev)?` · <a href="#lancamentos" data-lote-rev>Revisar</a>`:""}`};
  atualizarCab(false);
@@ -1973,6 +1973,8 @@ async function processar(files,o={}){
   try{
    const r=it.texto!=null?await sample.json(PROMPT+"\n\nTexto do documento:\n<<<\n"+it.texto+"\n>>>",{modelTier:"quick"}):await extrair(it.f);
    if(!r||typeof r!=="object"||!(parseFloat(String(r.valor).replace(",","."))>0))throw new Error("sem valor");
+   // planilha "resumo por loja" (ex.: PIS/COFINS por loja): não vira despesa; divide a guia do mesmo lote no fim
+   if(r.resumoLojas){resumos.push({it,st,rl:r.resumoLojas});st.textContent="Resumo por loja: vou usar para dividir a guia do lote…";return}
    if(it.f&&it.f._anot)aplicarAnot(r,it.f._anot);
    // nome do arquivo pedindo divisão ("... dividir entre BV e CX", "entre BV,CX,CF", "entre as 5 lojas", "CX 50% PI 50%")
    {const nm=String((it.f&&it.f.name)||it.nome||"").replace(/\.[a-z0-9]{2,4}$/i,"").replace(/[_]+/g," ");const dv=window.LeitorLocal&&window.LeitorLocal.divisaoLojas(nm);if(dv)r.divisao=dv}
@@ -1983,7 +1985,7 @@ async function processar(files,o={}){
    if(!doc.memo&&!doc.catAuto&&doc.tipo==="Despesa"){let c=catPorTexto(doc.fav,r.favorecido,r.descricao,doc.desc);
     if(!c&&doc.favDoc){const i=await infoCnpj(doc.favDoc);c=catPorTexto(i.cnae,i.razao);if(i.cnae)doc.cnae=i.cnae}
     if(c){doc.cat=c;doc.catAuto=true}}
-   const nid=novoId();await db.doc("comprovantes/"+nid).set(doc);criados.add(nid);
+   const nid=novoId();await db.doc("comprovantes/"+nid).set(doc);criados.add(nid);criadosDoc.set(nid,doc);
    ultimo=dataRef(doc).slice(0,7);res.ok++;if(doc.dup)res.dup++;
    st.textContent=`✓ ${brl(doc.valor)} · ${doc.fav||doc.desc} · ${doc.situacao==="apagar"?"a pagar até "+dBR(doc.venc):"pago em "+dBR(doc.data)}${doc.cc?" · "+doc.cc:""}${doc.dup?" · possível duplicado":""}`;st.className="st ok";
   }catch(e){
@@ -1998,6 +2000,20 @@ async function processar(files,o={}){
   catch(e){res.erro++;st.textContent="Não foi possível salvar: "+(e.message||e);st.className="st er"}
  };
  let k=0;await Promise.all(Array.from({length:Math.min(3,itens.length)},async()=>{while(k<itens.length)await ler(itens[k++])}));
+ // resumo por loja: divide a despesa do lote com o mesmo total (tolerância de R$ 1) e fica anexado a ela
+ for(const z of resumos){try{
+  const soma=Object.values(z.rl.lojas).reduce((a,b)=>a+b,0),alvo=z.rl.total||soma;
+  const hit=[...criadosDoc.entries()].find(([,d])=>Math.abs(d.valor-alvo)<=1||Math.abs(d.valor-soma)<=1);
+  const C=centrosEf().map(n=>[n,String(cnpjLoja(n)||"").replace(/\D/g,"")]).filter(([,c])=>c);
+  const parts=Object.entries(z.rl.lojas).map(([c,v])=>[(C.find(([,x])=>x===c)||[])[0],v]).filter(([n])=>n);
+  if(!hit||parts.length<2){await salvarRevisar(z.it,z.st,"resumo por loja sem guia do mesmo valor no lote");continue}
+  const [id,d]=hit,somaP=parts.reduce((a,[,v])=>a+v,0),dif=Math.round((d.valor-somaP)*100)/100;
+  d.cc=RATEIO;d.rateio=parts.map(([cc,v])=>({cc,pct:v/somaP*100}));d.rateioAuto=true;d.lojaAuto=true;delete d.lojaEscolhida;
+  d.docs=[...(d.docs||[]),{id:z.it.up.id,nome:z.it.nome,tipo:"Resumo por loja",quando:new Date().toLocaleString("pt-BR")}];
+  d.obs=((d.obs?d.obs+" ":"")+"Divisão pelo resumo por loja: "+parts.map(([cc,v])=>cc+" "+brl(v)).join(" · ")+(Math.abs(dif)>=0.01?` (diferença de ${brl(dif)} distribuída pela proporção).`:".")).slice(0,600);
+  await db.doc("comprovantes/"+id).set(d);
+  z.st.textContent=`✓ Resumo por loja usado para dividir ${d.fav||d.desc} (${brl(d.valor)}) entre ${parts.length} lojas`;z.st.className="st ok";res.ok++;
+ }catch(e){console.warn("resumo por loja",e);await salvarRevisar(z.it,z.st,"resumo por loja que não consegui usar")}atualizarCab(false)}
  // notas fiscais do lote: ligadas depois, preferindo os boletos/pagamentos enviados juntos
  for(const it of notas){try{await new Promise(r=>setTimeout(r,150));const r=await lerNota(it.f);const x=await ligarNota(r,it.up,it.nome,criados);it.st.textContent=x.txt;it.st.className="st "+(x.ok?"ok":"er");res.nf++}
   catch(e){console.warn("nota do lote",e);await salvarRevisar(it,it.st,"nota fiscal que não consegui ler")}atualizarCab(false)}

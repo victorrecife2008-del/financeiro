@@ -466,11 +466,26 @@
     { re: /claro s\.?a|minhaclaro|claro\.com\.br/, fav: "CLARO", cat: OU + "Internet", valor: ["valor total", "valor"], conta: true },
     // alarme de Piedade (VFS) = "SEGURANÇA" no app
     { re: /vfs sistema|monitoramento e locacao do alarme/, fav: "SEGURANÇA", cat: OU + "Segurança e monitoramento", conta: true },
+    // DARF (PIS/COFINS e outros federais): a pagar até o vencimento, competência = período de apuração
+    { re: /documento de arrecadacao de receitas federais|\bdarf\b/, fav: "RECEITA FEDERAL (DARF)", cat: "Impostos › Federais (DAS / Simples)", valor: ["valor total do documento", "\\bvalor\\s*:"], conta: true, darf: true },
     // fatura do cartão Nubank (boleto da NU PAGAMENTOS em nome de um sócio)
     { cnpj: "18236120000158", re: /^\b$/, fav: "NU PAGAMENTOS S/A", cat: "", soBoleto: true },
   ];
   // endereço impresso (conta de luz em nome de pessoa): de qual loja é
   const ENDERECO_LOJA = [["26135660000173", /anizio rodrigues coelho|coronel anizio/], ["26135660000416", /praca de casa forte|\bpc\.? (de )?casa forte|casa forte,? (n[oº°]? ?)?0*409/], ["26135660000335", /costa maia/], ["26135660000254", /bernardo vieira de melo|jose nunes (da )?cunha/]];
+  const NOME_LOJA = [["26135660000173", /\b(matriz|boa viagem)\b/], ["26135660000416", /\bcasa forte\b/], ["26135660000335", /\b(cordeiro|caxanga)\b/], ["26135660000254", /\bpiedade\b/], ["26135660000505", /\bolinda\b/]];
+  // "RESUMO POR LOJA": cada linha = loja + valores (ex.: COFINS e PIS) → soma por loja, para dividir a guia enviada junto
+  function resumoLojas(T) {
+    const n = String(T || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    if (!/resumo por loja|valor por loja|divisao por loja/.test(n)) return null;
+    const out = {};
+    [...new Set(n.split(/\n/).map((l) => l.trim()))].forEach((l) => { if (/\btotal\b/.test(l)) return; const lj = NOME_LOJA.find(([, re]) => re.test(l)); if (!lj) return;
+      const vs = [...l.matchAll(/(?:r\$\s*)?(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+,\d{2})/g)].map((m) => +m[1].replace(/\./g, "").replace(",", "."));
+      const v = vs.reduce((a, b) => a + b, 0); if (v > 0) out[lj[0]] = Math.round(((out[lj[0]] || 0) + v) * 100) / 100; });
+    const tot = n.match(/\btotal\b[^\n]*/); let total = 0;
+    if (tot) total = [...tot[0].matchAll(/(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+,\d{2})/g)].reduce((a, m) => a + +m[1].replace(/\./g, "").replace(",", "."), 0);
+    return Object.keys(out).length >= 2 ? { lojas: out, total: Math.round(total * 100) / 100 } : null;
+  }
   function conhecidos(r, T) {
     if (!r || typeof r !== "object" || !("favorecido" in r)) return r;
     const n = String(T || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -490,7 +505,17 @@
       if (k.pago) { r.situacao = "pago"; const d = n.match(/recife,?\s*(\d{2}\/\d{2}\/\d{4})/); if (d) r.data_pagamento = datas(d[1])[0]?.v || r.data_pagamento; }
       const per = n.match(/periodo de (\d{1,2})\s*(?:a|à|ate)\s*(\d{1,2}\/\d{2}\/\d{4})/);
       const mot = n.match(/(\w+) motoqueiros? fixos/);
-      if (k.fav === "PRESTSERV") r.descricao = "Motoboys fixos" + (mot ? " (" + mot[1] + ")" : "") + (per ? " " + per[1].padStart(2, "0") + " a " + per[2] : "") + " – Prestserv";
+      if (k.darf) {
+        const MES = { janeiro: 1, fevereiro: 2, marco: 3, abril: 4, maio: 5, junho: 6, julho: 7, agosto: 8, setembro: 9, outubro: 10, novembro: 11, dezembro: 12 };
+        const pa = n.match(/periodo de apuracao\s*:?\s*(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\s*\/\s*(\d{4})/) || n.match(/pa\s*:\s*(\d{2})\/(\d{4})/);
+        if (pa) r.competencia = pa[2] + "-" + String(MES[pa[1]] || pa[1]).padStart(2, "0");
+        const vd = rotuloData(n, ["pagar este documento ate", "data de vencimento"]); if (vd) r.vencimento = vd;
+        const itens = [...String(T).matchAll(/\b(\d{4})\s+([A-ZÇÃÉ][A-ZÇÃÉ .\/-]{2,40}?)\s+-[^\n]*?(\d{1,3}(?:\.\d{3})*,\d{2})/g)].map((m) => m[2].trim().split(/\s+-\s+|\s{2,}/)[0].replace(/\s+-.*$/, "") + " " + m[3]).filter((x, i, a) => a.indexOf(x) === i);
+        { const lg = String(T).replace(/[^\d\n]+/g, (x) => /\n/.test(x) ? "\n" : "").split("\n").map((x) => x.match(/8\d{47}/)).find(Boolean); if (lg && !r.linha_digitavel) r.linha_digitavel = lg[0]; }
+        const num = String(T).match(/n[uú]mero do documento\s*:?\s*([\d.]+-\d)/i);
+        r.descricao = (itens.length ? itens.join(" + ") : "Imposto federal") + (r.competencia ? " – PA " + r.competencia.slice(5) + "/" + r.competencia.slice(0, 4) : "") + (num ? " (DARF " + num[1] + ")" : "");
+        if (!/comprovante de pagamento|pagamento efetuado/.test(n)) { r.situacao = "apagar"; r.data_pagamento = ""; r.forma = "boleto"; }
+      } else if (k.fav === "PRESTSERV") r.descricao = "Motoboys fixos" + (mot ? " (" + mot[1] + ")" : "") + (per ? " " + per[1].padStart(2, "0") + " a " + per[2] : "") + " – Prestserv";
       else if (!r.identificacao) r.descricao = (r.forma === "boleto" || r.situacao === "apagar" ? "Conta – " : "Pagamento – ") + k.fav;
     }
     // prestação de contas / reembolso: valor é o TOTAL e quem recebe é o contratado
@@ -524,6 +549,7 @@
       try {
         const c = lojasNoTexto(T);
         conhecidos(r, T);
+        { const rl = resumoLojas(T); if (rl && r && typeof r === "object") { r.resumoLojas = rl; const s = Object.values(rl.lojas).reduce((a, b) => a + b, 0); r.valor = rl.total || Math.round(s * 100) / 100; r.favorecido = r.favorecido || "Resumo por loja"; } }
         // tela "Detalhes do boleto" do app do banco (antes de pagar): o banco que vai pagar já fica previsto
         if (r && r.situacao === "apagar" && r.banco_pagador && r.banco_pagador !== "outro" && (r.agendado || /detalhes do boleto|pagando para|revise os dados do pagamento|confirme os dados do pagamento/i.test(String(T).normalize("NFD").replace(/[\u0300-\u036f]/g, "")))) r.banco_previsto = r.banco_pagador;
         { const im = String(T).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().match(/imovel\s*:?\s*([^\n]+)/); const e = im && ENDERECO_LOJA.find(([, re]) => re.test(im[1])); if (e) { c.length = 0; c.push(e[0]); if (r && typeof r === "object") { r.pagador_doc = e[0]; r.cnpjs = [e[0], ...(r.cnpjs || []).filter((x) => !LOJAS_CNPJ.includes(String(x).replace(/\D/g, "")))]; r.lojaIdent = e[0]; } } }
@@ -543,7 +569,7 @@
       } catch (e) {}
       return r;
     },
-    lojasNoTexto, divisaoLojas, identificacao, lerIdentificacao, conhecidos,
+    lojasNoTexto, divisaoLojas, identificacao, lerIdentificacao, conhecidos, resumoLojas,
     async _json(input, opts = {}) {
       let texto = (String(input).match(/<<<\n([\s\S]*)\n>>>/) || [])[1] || "", cod = {};
       if (opts.images && [].concat(opts.images).length) {
