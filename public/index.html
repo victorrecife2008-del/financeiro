@@ -2735,6 +2735,7 @@ const rpSem=["dom","seg","ter","qua","qui","sex","sáb"];
 const rpDia=iso=>iso?rpSem[new Date(iso+"T12:00:00").getDay()]+" "+dBR(iso).slice(0,5):"—";
 const rpPer=e=>+e.diasPeriodo||(e.ini&&e.fim?Math.round((new Date(e.fim)-new Date(e.ini))/864e5)+1:7);
 const rpChave=e=>e.idLojaIfood||e.nomeIfood||"manual";
+const rpBate=e=>!rpLoja||(rpLoja.startsWith("u:")?(e.lojaNome||"Outros")===rpLoja.slice(2):rpChave(e)===rpLoja);
 function rpSoma(e){const D=Object.values(e.dias||{}),S=k=>D.reduce((a,d)=>a+(+d[k]||0),0);
  return {n:S("n")||+e.pedidos||0,nApp:S("nApp"),nEnt:S("nEnt"),liqEnt:S("liqEnt"),promo:S("promoLoja")||+e.promoLoja||0,incIf:S("incIf")||+e.incIf||0,cancN:S("cancN"),cancV:S("cancV"),tot:S("tot"),dias:Object.keys(e.dias||{}).length}}
 // descontos do iFood fora da planilha de pedidos (+ diferença não identificada no extrato)
@@ -2747,7 +2748,7 @@ let rpAba="rep",cfDe="",cfAte="";
 function renderCf(){
  const H=hoje();if(!cfDe){cfDe=H.slice(0,8)+"01";cfAte=H}
  $("#cfDe").value=cfDe;$("#cfAte").value=cfAte;
- const L=entTodas().filter(e=>e.tipo==="ifood"&&e.dias&&entDaLojaG(e)&&(!rpLoja||rpChave(e)===rpLoja));
+ const L=entTodas().filter(e=>e.tipo==="ifood"&&e.dias&&entDaLojaG(e)&&rpBate(e));
  const dias={};L.forEach(e=>Object.entries(e.dias).forEach(([d,v])=>{if(d<cfDe||d>cfAte||!v.cf)return;const o=dias[d]||(dias[d]={n:0,cf:{nProp:0,entProp:0,nIf:0,entIf:0,custoIf:0,nRet:0,nCup:0,cupIf:0,cupOk:0,cupLj:0,nOk:0,div:[]},lojas:[]});
   o.n+=+v.n||0;for(const k in v.cf)if(typeof v.cf[k]==="number")o.cf[k]+=v.cf[k];o.cf.div.push(...(v.cf.div||[]).map(x=>({...x,d,loja:e.nomeIfood||""})))}));
  const dl=Object.keys(dias).sort(),T=k=>dl.reduce((a,d)=>a+(dias[d].cf[k]||0),0),N=dl.reduce((a,d)=>a+dias[d].n,0);
@@ -2768,16 +2769,17 @@ document.addEventListener("click",ev=>{const t=ev.target.closest("#v-ifood [data
 function renderIfood(){
  const todos=entTodas().filter(e=>e.tipo==="ifood"&&entDaLojaG(e));
  // lojas do iFood
- const lj={};todos.forEach(e=>{const k=rpChave(e);if(!lj[k])lj[k]=(e.nomeIfood||"Lançados à mão")+(e.lojaNome&&e.lojaNome!==e.nomeIfood?" · "+e.lojaNome:"")});
- if(rpLoja&&!lj[rpLoja])rpLoja="";
+ const lj={},un={};todos.forEach(e=>{const k=rpChave(e),u=e.lojaNome||"Outros";if(!lj[k])lj[k]=e.nomeIfood||"Lançados à mão";(un[u]||(un[u]={}))[k]=lj[k]});
+ if(rpLoja&&!(rpLoja.startsWith("u:")?un[rpLoja.slice(2)]:lj[rpLoja]))rpLoja="";
  $("#rpLojas").hidden=Object.keys(lj).length<2;
- $("#rpLojaSel").innerHTML=[["","Todas as lojas"],...Object.entries(lj).sort((a,b)=>a[1].localeCompare(b[1]))].map(([k,n])=>`<option value="${esc(k)}"${k===rpLoja?" selected":""}>${esc(n)}</option>`).join("");
+ {const op=(k,n)=>`<option value="${esc(k)}"${k===rpLoja?" selected":""}>${esc(n)}</option>`;
+  $("#rpLojaSel").innerHTML=op("","Todas as lojas")+rpOrdUn(Object.keys(un)).map(u=>{const ks=Object.entries(un[u]).sort((a,b)=>a[1].localeCompare(b[1]));return `<optgroup label="${esc(u)}">${ks.length>1?op("u:"+u,u+" · as duas lojas"):""}${ks.map(([k,n])=>op(k,n.replace(/\s*-\s*(zona norte|caxang[aá]|piedade|olinda)$/i,"")+" · "+u)).join("")}</optgroup>`}).join("")}
  document.querySelectorAll("[data-rpaba]").forEach(b=>{b.classList.toggle("on",b.dataset.rpaba===rpAba);b.setAttribute("aria-selected",b.dataset.rpaba===rpAba)});
  $("#rpCf").hidden=rpAba!=="cf";$("#rpRep").hidden=rpAba!=="rep";$("#rpNotaRep").hidden=rpAba!=="rep";$("#rpMes").hidden=rpAba!=="mes";$("#rpNp").hidden=rpAba!=="np";
  if(rpAba==="cf"){renderCf();return}
- if(rpAba==="mes"){renderRpMes(todos.filter(e=>!rpLoja||rpChave(e)===rpLoja));return}
- if(rpAba==="np"){renderRpNp(todos.filter(e=>!rpLoja||rpChave(e)===rpLoja));return}
- const L=todos.filter(e=>!rpLoja||rpChave(e)===rpLoja);
+ if(rpAba==="mes"){renderRpMes(todos.filter(rpBate));return}
+ if(rpAba==="np"){renderRpNp(todos.filter(rpBate));return}
+ const L=todos.filter(rpBate);
  const pend=L.filter(aReceber).sort((a,b)=>(a.data||"").localeCompare(b.data||""));
  const rec=L.filter(e=>!aReceber(e)).sort((a,b)=>(b.dataRec||b.data||"").localeCompare(a.dataRec||a.data||""));
  const H=hoje();
