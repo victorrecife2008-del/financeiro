@@ -546,7 +546,7 @@ details summary{cursor:pointer;padding:10px 16px;font-size:13px;color:var(--mut)
   </section>
 
   <section class="view" id="v-ifood">
-    <div class="vd-seg rp-abas" role="tablist" aria-label="Seções"><button type="button" data-rpaba="rep" role="tab">Repasses</button><button type="button" data-rpaba="cf" role="tab">Entregas e cupons</button></div>
+    <div class="vd-seg rp-abas" role="tablist" aria-label="Seções"><button type="button" data-rpaba="rep" role="tab">Repasses</button><button type="button" data-rpaba="mes" role="tab">Por mês</button><button type="button" data-rpaba="np" role="tab">Não pagos</button><button type="button" data-rpaba="cf" role="tab">Entregas e cupons</button></div>
     <div class="vd-chips" id="rpLojas" role="group" aria-label="Loja do iFood" style="margin-bottom:10px"></div>
     <div id="rpCf" hidden>
       <div class="vd-top"><span class="venPer"><label for="cfDe">De</label><input type="date" id="cfDe"><label for="cfAte">até</label><input type="date" id="cfAte"></span></div>
@@ -555,6 +555,8 @@ details summary{cursor:pointer;padding:10px 16px;font-size:13px;color:var(--mut)
       <div class="card" id="cfDivBox"><div class="ph"><h2>Pedidos para conferir</h2><span class="small mut">entrega própria em que o líquido do iFood não bate com a conta</span></div><div class="scroll"><table class="tb" id="tCfDiv"></table></div></div>
       <p class="small mut">Como o app confere cada pedido: líquido esperado = total pago pelo cliente (só pedidos pagos no app) + cupom do iFood − comissão − taxa de serviço. Na entrega própria, a taxa de entrega paga pelo cliente fica com a loja e entra nessa conta. Quando a entrega é feita pelo iFood (sob demanda ou Flex), a taxa fica com o iFood e a diferença é o custo da entrega.</p>
     </div>
+    <div id="rpMes" hidden></div>
+    <div id="rpNp" hidden></div>
     <div id="rpRep">
     <div class="rp-kpis" id="rpKpis"></div>
     <div class="card">
@@ -625,7 +627,7 @@ body.no-despesas :is([data-v=lancamentos],[data-v=apagar],[data-v=notas],[data-v
 body.no-bancos :is([data-v=conferencia],[data-v=extratos]),
 body.no-caixa [data-v=caixa]{display:none!important}
 body.ro-despesas :is(#ddaLista [data-dda],#novo,.top label[for=auto],#drop,#nfDrop,#tLanc button,#tAp button,#tNf button,#conf [data-lan],#conf [data-all],#conf [data-env],#conf [data-vin]){display:none!important}
-body.ro-entradas :is([data-nova],#impBtn,#syncBtn,#tVen button,#rpLista .rp-acts button,#tTr button,#conf [data-tr]){display:none!important}
+body.ro-entradas :is([data-nova],#impBtn,#syncBtn,#tVen button,#rpLista .rp-acts button,#rpNp [data-rr],#tTr button,#conf [data-tr]){display:none!important}
 body.ro-bancos :is(#bancos button,#bancos textarea,#conf [data-ign],#conf [data-vol]){display:none!important}
 .perm{display:grid;gap:8px}
 .perm .pl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
@@ -988,7 +990,9 @@ body{-webkit-tap-highlight-color:transparent}
 .rp-acts{display:flex;gap:6px;flex-wrap:wrap;padding:10px 16px 14px;border-top:1px solid var(--line)}
 @media(max-width:700px){.rp-k b{font-size:18px}.rp .scroll{overflow-x:auto}}
 
-.rp-abas{margin-bottom:12px}.rp-abas button{padding:8px 14px;font-size:14px}
+.rp-abas{margin-bottom:12px;overflow-x:auto;max-width:100%}.rp-abas button{padding:8px 14px;font-size:14px;white-space:nowrap}
+.rpm-mes summary{cursor:pointer;padding:10px 0;display:flex;gap:10px;align-items:baseline;border-top:1px solid var(--line)}.rpm-mes summary b{margin-left:auto;font-variant-numeric:tabular-nums}
+.rp-np-sit{font-size:12px;font-weight:700;padding:3px 8px;border-radius:99px;background:#fde7dc;color:var(--warn);white-space:nowrap}.rp-np-sit.fut{background:var(--soft);color:var(--lnk)}
 .cf-ok,.rp-k .cf-ok{color:var(--ok)!important;font-weight:700}.cf-x,.rp-k .cf-x{color:var(--warn)!important;font-weight:700}
 #tCf th,#tCf td,#tCfDiv th,#tCfDiv td{white-space:nowrap}
 
@@ -2769,8 +2773,10 @@ function renderIfood(){
  $("#rpLojas").hidden=Object.keys(lj).length<2;
  $("#rpLojas").innerHTML=[["","Todas as lojas"],...Object.entries(lj).sort((a,b)=>a[1].localeCompare(b[1]))].map(([k,n])=>`<button type="button" data-rpl="${esc(k)}" class="${k===rpLoja?"on":""}">${esc(n)}</button>`).join("");
  document.querySelectorAll("[data-rpaba]").forEach(b=>{b.classList.toggle("on",b.dataset.rpaba===rpAba);b.setAttribute("aria-selected",b.dataset.rpaba===rpAba)});
- $("#rpCf").hidden=rpAba!=="cf";$("#rpRep").hidden=rpAba!=="rep";$("#rpNotaRep").hidden=rpAba!=="rep";
+ $("#rpCf").hidden=rpAba!=="cf";$("#rpRep").hidden=rpAba!=="rep";$("#rpNotaRep").hidden=rpAba!=="rep";$("#rpMes").hidden=rpAba!=="mes";$("#rpNp").hidden=rpAba!=="np";
  if(rpAba==="cf"){renderCf();return}
+ if(rpAba==="mes"){renderRpMes(todos.filter(e=>!rpLoja||rpChave(e)===rpLoja));return}
+ if(rpAba==="np"){renderRpNp(todos.filter(e=>!rpLoja||rpChave(e)===rpLoja));return}
  const L=todos.filter(e=>!rpLoja||rpChave(e)===rpLoja);
  const pend=L.filter(aReceber).sort((a,b)=>(a.data||"").localeCompare(b.data||""));
  const rec=L.filter(e=>!aReceber(e)).sort((a,b)=>(b.dataRec||b.data||"").localeCompare(a.dataRec||a.data||""));
@@ -2825,6 +2831,51 @@ function renderIfood(){
   </div>`};
  $("#rpLista").innerHTML=lista.length?(rpSemana?`<button type="button" class="btn sm" data-rpw="${rpSemana}">← todas as semanas</button>`:"")+lista.map(card).join(""):`<div class="card vazio">${rpFiltro==="recebido"?"Nenhum repasse recebido ainda.":"Nada a receber do iFood."} Importe a planilha de pedidos em Conferência de caixa › Importar iFood, ou lance à mão em + Novo repasse.</div>`;
 }
+
+// ===== Repasses por mês de recebimento / não pagos =====
+let rpAno="";
+const RP_UN=["Boa Viagem","Casa Forte","Caxangá","Piedade","Olinda"];
+const rpUn=e=>e.lojaNome||e.nomeIfood||"Outros";
+const rpOrdUn=a=>[...a].sort((x,y)=>{const i=RP_UN.indexOf(x),j=RP_UN.indexOf(y);return (i<0?99:i)-(j<0?99:j)||x.localeCompare(y)});
+const rpValRec=e=>+e.valorRec||+e.liquido||0;
+const rpSemTxt=e=>e.ini?dBR(e.ini).slice(0,5)+" a "+dBR(e.fim||e.ini).slice(0,5)+"/"+(e.fim||e.ini).slice(2,4):"—";
+const RP_MES=["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"];
+function renderRpMes(L){
+ const rec=L.filter(e=>!aReceber(e)),pen=L.filter(aReceber),dR=e=>e.dataRec||e.data||"";
+ const anos=[...new Set([...rec.map(dR),...pen.map(e=>e.data||"")].map(d=>d.slice(0,4)).filter(Boolean))].sort();
+ if(!anos.includes(rpAno))rpAno=anos.includes(hoje().slice(0,4))?hoje().slice(0,4):anos[anos.length-1]||"";
+ const R=rec.filter(e=>dR(e).startsWith(rpAno)),P=pen.filter(e=>(e.data||"").startsWith(rpAno));
+ const uns=rpOrdUn([...new Set([...R,...P].map(rpUn))]);
+ const meses=[...Array(12)].map((_,i)=>rpAno+"-"+String(i+1).padStart(2,"0"));
+ const cel=(m,u)=>sum(R.filter(e=>dR(e).startsWith(m)&&(!u||rpUn(e)===u)),rpValRec);
+ const np=m=>sum(P.filter(e=>e.data.startsWith(m)),e=>+e.liquido||0);
+ const tot=sum(R,rpValRec),totNp=sum(P,e=>+e.liquido||0),comDado=meses.filter(m=>cel(m)||np(m));
+ const vk=v=>v?brl(v):"—";
+ let h=`<div class="vd-chips" role="group" aria-label="Ano" style="margin-bottom:10px">${anos.map(a=>`<button type="button" data-rpano="${a}" class="${a===rpAno?"on":""}">${a}</button>`).join("")}</div>`;
+ h+=`<div class="rp-kpis"><div class="card rp-k dest"><span>Recebido do iFood em ${esc(rpAno)}</span><b>${brl(tot)}</b><small>${R.length} repasse(s) · pelo mês em que o dinheiro caiu</small></div><div class="card rp-k"><span>Média por mês</span><b>${brl(comDado.length?tot/Math.max(1,meses.filter(m=>cel(m)).length):0)}</b><small>${meses.filter(m=>cel(m)).length} mês(es) com recebimento</small></div><div class="card rp-k"><span>Não pago com data em ${esc(rpAno)}</span><b>${brl(totNp)}</b><small>${P.length?`${P.length} repasse(s) · <a href="#ifood" data-rpaba="np">ver na aba Não pagos</a>`:"nenhum"}</small></div></div>`;
+ h+=comDado.length?`<div class="card"><div class="ph"><h2>Recebido por mês</h2><span class="small mut">líquido que caiu na conta iFood Pago, por unidade</span></div><div class="scroll"><table class="tb stack"><thead><tr><th>Mês</th>${uns.map(u=>`<th class="num">${esc(u)}</th>`).join("")}<th class="num">Total</th><th class="num">Não pago</th></tr></thead><tbody>${comDado.map(m=>`<tr><td><b>${RP_MES[+m.slice(5)-1]}</b></td>${uns.map(u=>`<td class="num">${vk(cel(m,u))}</td>`).join("")}<td class="num"><b>${vk(cel(m))}</b></td><td class="num ${np(m)?"neg":""}">${vk(np(m))}</td></tr>`).join("")}<tr><td><b>Ano</b></td>${uns.map(u=>`<td class="num"><b>${vk(sum(R.filter(e=>rpUn(e)===u),rpValRec))}</b></td>`).join("")}<td class="num"><b>${brl(tot)}</b></td><td class="num ${totNp?"neg":""}"><b>${vk(totNp)}</b></td></tr></tbody></table></div></div>`:`<div class="card vazio">Nenhum repasse recebido em ${esc(rpAno||"—")}.</div>`;
+ h+=comDado.length?`<div class="card"><div class="ph"><h2>Repasses de cada mês</h2><span class="small mut">toque no mês para ver as semanas</span></div><div class="pb">${comDado.filter(m=>cel(m)).map(m=>{const it=R.filter(e=>dR(e).startsWith(m)).sort((a,b)=>dR(a).localeCompare(dR(b))||(a.nomeIfood||"").localeCompare(b.nomeIfood||""));
+   return `<details class="rpm-mes"><summary><span>${nomeMes(m)}</span><span class="small mut">${it.length} repasse(s)</span><b>${brl(cel(m))}</b></summary><div class="scroll"><table class="tb stack"><thead><tr><th>Caiu em</th><th>Loja iFood</th><th>Vendas de</th><th class="num">Valor</th></tr></thead><tbody>${it.map(e=>`<tr><td>${esc(dBR(dR(e)))}</td><td>${esc(e.nomeIfood||rpUn(e))}${e.antecipacao?` <span class="small mut">(antecipação)</span>`:""}</td><td>${esc(rpSemTxt(e))}</td><td class="num">${brl(rpValRec(e))}</td></tr>`).join("")}</tbody></table></div></details>`}).join("")}</div></div>`:"";
+ h+=`<p class="small mut">Cada repasse entra no mês em que foi pago (não no mês da venda). No plano mensal o iFood paga na quarta-feira cerca de 30 dias depois da segunda-feira da semana vendida; Piedade usa antecipação semanal (quarta seguinte, com taxa do iFood Pago). Meses com 5 quartas-feiras recebem 5 repasses.</p>`;
+ $("#rpMes").innerHTML=h;
+}
+function renderRpNp(L){
+ const H=hoje(),P=L.filter(aReceber).sort((a,b)=>(a.data||"").localeCompare(b.data||""));
+ const at=P.filter(e=>!e.data||e.data<H),fu=P.filter(e=>e.data&&e.data>=H);
+ const V=e=>+e.liquido||0,dias=e=>e.data?Math.round((new Date(H+"T12:00:00")-new Date(e.data+"T12:00:00"))/864e5):0;
+ const sit=e=>e.situacaoIfood&&e.situacaoIfood!=="Pago"?e.situacaoIfood:"";
+ let h=`<div class="rp-kpis"><div class="card rp-k dest"><span>Não pago pelo iFood</span><b>${brl(sum(P,V))}</b><small>${P.length} repasse(s)</small></div><div class="card rp-k"><span>Atrasados / travados</span><b style="color:${at.length?"var(--warn)":"inherit"}">${brl(sum(at,V))}</b><small>${at.length} repasse(s) com data já passada</small></div><div class="card rp-k"><span>Ainda vão cair</span><b>${brl(sum(fu,V))}</b><small>${fu.length} repasse(s)${fu[0]?` · próximo ${esc(rpDia(fu[0].data))}`:""}</small></div></div>`;
+ if(at.length){
+  const g={};at.forEach(e=>{const k=e.nomeIfood||rpUn(e);(g[k]||(g[k]={u:rpUn(e),it:[]})).it.push(e)});
+  const gs=Object.entries(g).sort((a,b)=>sum(b[1].it,V)-sum(a[1].it,V));
+  h+=`<div class="card"><div class="ph"><h2>Atrasados e travados</h2><span class="small mut">data de pagamento passou e o dinheiro não caiu · cobre no Portal do Parceiro ou no suporte do iFood</span></div><div class="scroll"><table class="tb stack"><thead><tr><th>Loja iFood</th><th class="num">Repasses</th><th>Mais antigo</th><th class="num">Valor parado</th></tr></thead><tbody>${gs.map(([k,o])=>`<tr><td><b>${esc(k)}</b><div class="sub">${esc(o.u)}</div></td><td class="num">${o.it.length}</td><td>${esc(rpSemTxt(o.it[0]))} · ${dias(o.it[0])} dias</td><td class="num neg"><b>${brl(sum(o.it,V))}</b></td></tr>`).join("")}</tbody></table></div>
+  <div class="pb">${gs.map(([k,o])=>`<details class="rpm-mes"><summary><span>${esc(k)}</span><span class="small mut">${o.it.length} semana(s)</span><b>${brl(sum(o.it,V))}</b></summary><div class="scroll"><table class="tb stack"><thead><tr><th>Vendas de</th><th>Deveria cair</th><th>Atraso</th><th>No iFood</th><th class="num">Valor</th><th></th></tr></thead><tbody>${o.it.map(e=>`<tr><td>${esc(rpSemTxt(e))}</td><td>${e.data?esc(dBR(e.data)):"sem data"}</td><td>${dias(e)} dias</td><td>${sit(e)?`<span class="rp-np-sit">${esc(sit(e))}</span>`:"—"}</td><td class="num"><b>${brl(V(e))}</b></td><td><button class="btn sm" data-rr="${esc(e.id)}">Marcar recebido</button></td></tr>`).join("")}</tbody></table></div></details>`).join("")}</div></div>`;
+ }
+ h+=fu.length?`<div class="card"><div class="ph"><h2>Próximos repasses</h2><span class="small mut">previstos e ainda dentro do prazo</span></div><div class="scroll"><table class="tb stack"><thead><tr><th>Vai cair em</th><th>Loja iFood</th><th>Vendas de</th><th>No iFood</th><th class="num">Valor</th></tr></thead><tbody>${fu.map(e=>`<tr><td><b>${esc(rpDia(e.data))}</b></td><td>${esc(e.nomeIfood||rpUn(e))}<div class="sub">${esc(rpUn(e))}</div></td><td>${esc(rpSemTxt(e))}</td><td>${sit(e)?`<span class="rp-np-sit fut">${esc(sit(e))}</span>`:"previsto"}</td><td class="num">${brl(V(e))}</td></tr>`).join("")}</tbody></table></div></div>`:"";
+ if(!P.length)h+=`<div class="card vazio">Nenhum repasse em aberto. Tudo que o iFood devia já caiu.</div>`;
+ $("#rpNp").innerHTML=h;
+}
+document.addEventListener("click",ev=>{const t=ev.target.closest("#v-ifood [data-rpano]");if(!t)return;rpAno=t.dataset.rpano;renderIfood()});
 let rpDescId="";
 const rpNum=v=>{const x=parseFloat(String(v||"").replace(/[^\d,.-]/g,"").replace(/\.(?=\d{3}(\D|$))/g,"").replace(",","."));return isFinite(x)?Math.round(x*100)/100:0};
 const rpFmt=v=>v?String(v.toFixed(2)).replace(".",","):"";
