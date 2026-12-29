@@ -504,6 +504,8 @@
       try {
         const c = lojasNoTexto(T);
         conhecidos(r, T);
+        // tela "Detalhes do boleto" do app do banco (antes de pagar): o banco que vai pagar já fica previsto
+        if (r && r.situacao === "apagar" && r.banco_pagador && r.banco_pagador !== "outro" && /detalhes do boleto|pagando para|revise os dados do pagamento|confirme os dados do pagamento/i.test(String(T).normalize("NFD").replace(/[\u0300-\u036f]/g, ""))) r.banco_previsto = r.banco_pagador;
         if (!c.length) { const nn = String(T).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); const e = ENDERECO_LOJA.find(([, re]) => re.test(nn)); if (e) c.push(e[0]); }
         const idt = identificacao(T), li = idt ? lerIdentificacao(idt) : null;
         if (li && r && typeof r === "object") {

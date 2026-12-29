@@ -1884,7 +1884,7 @@ function montar(r,arq,nome){
  const cat=CATS[tipo].includes(catNova(r.categoria))?catNova(r.categoria):(CATS[tipo].includes(CAT_PADRAO)?CAT_PADRAO:CATS[tipo][0]);
  // boleto a pagar: quem aparece como "pagador" é só o sacado; o banco e a conta vêm do extrato (OFX)
  const pessoal=r.pagador_tipo==="PF"&&situacao==="pago";
- const bid=situacao==="apagar"?"":BANCOS.some(b=>b.id===r.banco_pagador)?r.banco_pagador:"";
+ const bid=situacao==="apagar"?(BANCOS.some(b=>b.id===r.banco_previsto)?r.banco_previsto:""):BANCOS.some(b=>b.id===r.banco_pagador)?r.banco_pagador:"";
  const valor=Math.round((parseFloat(String(r.valor).replace(",","."))||0)*100)/100;
  const fav=String(r.favorecido||"").trim().slice(0,120);
  const doc={forma,situacao,data:situacao==="pago"?(pg||emissao||hoje()):"",emissao,venc:venc||(situacao==="apagar"?(emissao||hoje()):""),valor,fav,favDoc:String(r.favorecido_doc||"").toUpperCase().replace(/[^0-9A-Z]/g,"").slice(0,14),
