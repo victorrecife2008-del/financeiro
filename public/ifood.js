@@ -74,7 +74,7 @@ function lerPedidos(linhas) {
     const entIf = !retira0 && !/self/.test(prod0) && /demanda|flex|ifood|marketplace|full|on$/.test(prod0);
     const fp = entIf && /entrega/.test(fp0) ? "pgto via app (motoboy do ifood) " + fp0.replace(/entrega/g, "") : fp0;
     (o.lista || (o.lista = [])).push({ id: String(l[C.curto] ?? "").trim(), uid: C.full >= 0 ? String(l[C.full] ?? "").trim().slice(0, 40) : "", hora: String(l[C.data] || "").slice(11, 16), tot: r2(tot), it: r2(num(l[C.itens])), iif: r2(num(l[C.incIf])), sv: r2(num(l[C.serv])),
-      pag: !/entrega/.test(fp) ? (entIf && /entrega/.test(fp0) ? "motoboy" : "app") : "loja", fp: String(l[C.fp] ?? "").trim().slice(0, 80), ok: concl });
+      pag: !/entrega/.test(fp) ? (entIf && /entrega/.test(fp0) ? "motoboy" : "app") : "loja", fp: String(l[C.fp] ?? "").trim().slice(0, 80), pl: String(l[C.prod] ?? "").trim().slice(0, 40), ok: concl });
     if (!concl) { o.cancN = (o.cancN || 0) + 1; o.cancV = (o.cancV || 0) + (num(l[C.itens]) || tot); o.cancLiq = (o.cancLiq || 0) + num(l[C.liq]); continue; }
     if (!/entrega/.test(fp)) { o.nApp = (o.nApp || 0) + 1; o.liqApp = (o.liqApp || 0) + num(l[C.liq]); } else { o.nEnt = (o.nEnt || 0) + 1; o.liqEnt = (o.liqEnt || 0) + num(l[C.liq]); }
     o.n++; o.tot += tot; o.incIf += num(l[C.incIf]); o.incLj += num(l[C.incLj]) + (C.incRd >= 0 ? num(l[C.incRd]) : 0);
@@ -218,7 +218,36 @@ async function aplicar() {
       const doc = { ...old, data: t.data, loja: t.unid, lojaNome: (lojas.find(x => x[0] === t.unid) || [, ""])[1], status: old.status || "rascunho", ifood: { ...(old.ifood || {}), quando: agora } };
       const por = (k, v) => { if (v == null) return; if (subst || doc[k] == null || doc[k] === "") doc[k] = r2(v); };
       if (t.pago) { doc.ifood.pago = { ...t.pago, lojas: t.pagoLojas, trans: t.trans || [] }; por("cred", t.pago.cred); por("deb", t.pago.deb); por("pix", t.pago.pix); por("vale", t.pago.vale); }
-      if (t.ped) { doc.ifood.pedidos = { ...t.ped, lojas: t.pedLojas, lista: t.lista || [] }; por("onl", t.ped.onl); por("vpar", t.ped.incIf); }
+      if (t.ped) {
+        const ped = { ...t.ped, lojas: t.pedLojas, lista: t.lista || [] };
+        const minH = h => { const m = String(h || "").match(/(\d{1,2}):(\d{2})/); if (!m) return null; let x = +m[1] * 60 + +m[2]; if (x < 300) x += 1440; return x; };
+        // 3) entrega do iFood (sob demanda, sob demanda ON, flex) paga na entrega = Online; exceto frota garantida:
+        //    nela o pagamento passa na maquininha da loja → se o valor aparece nas transações do iFood Pago, fica com a loja
+        const trans = (t.pago && t.trans && t.trans.length ? t.trans : (old.ifood && old.ifood.pago && old.ifood.pago.trans) || []).map(x => ({ ...x, m: minH(x.hora), usado: false }));
+        const fg = [];
+        for (const o of ped.lista.filter(x => x.ok && x.pag === "motoboy")) {
+          const mo = minH(o.hora), c = trans.filter(x => !x.usado && Math.abs(x.v - o.tot) <= 0.02 && (mo == null || x.m == null || (x.m >= mo - 10 && x.m <= mo + 180))).sort((a, b) => Math.abs((a.m ?? 0) - (mo ?? 0)) - Math.abs((b.m ?? 0) - (mo ?? 0)))[0];
+          if (c) { c.usado = true; o.pag = "loja"; o.fg = true; fg.push(o); }
+        }
+        if (fg.length) { ped.onl = r2(ped.onl - fg.reduce((a, o) => a + o.tot, 0)); ped.frotaGarantida = { n: fg.length, v: r2(fg.reduce((a, o) => a + o.tot, 0)) }; }
+        // 5) cancelado no iFood mas ativo na Saipos: soma normalmente (Online + voucher do parceiro)
+        const cI = ped.lista.filter(x => !x.ok);
+        if (cI.length) {
+          try {
+            const S = ((await window.__fn("saipos", { acao: "pedidos", de: t.data, ate: t.data, loja: t.unid })).pedidos || []).filter(x => x.canal === "ifood");
+            const dg = v => String(v || "").replace(/\D/g, ""), hS = q => { const z = String(q || ""); if (/[zZ]|[+-]\d{2}:?\d{2}$/.test(z)) { const d = new Date(z); if (!isNaN(d)) return d.toLocaleTimeString("pt-BR", { timeZone: "America/Recife", hour: "2-digit", minute: "2-digit" }); } const m = z.match(/[T ](\d{2}:\d{2})/); return m ? m[1] : ""; };
+            const somados = [];
+            for (const o of cI) {
+              const a = r2((o.tot || 0) + (o.iif || 0)), mo = minH(o.hora);
+              const sp = (o.uid && S.find(x => String(x.cod).toLowerCase() === String(o.uid).toLowerCase())) || (dg(o.id) && S.find(x => dg(x.cod) && dg(x.cod).length <= 8 && dg(x.cod).endsWith(dg(o.id)))) || S.filter(x => Math.abs((minH(hS(x.quando)) ?? 0) - (mo ?? 0)) <= 3 && (!a || Math.abs(x.total - a) <= 0.05))[0];
+              if (sp && !sp.canc) { o.somado = true; somados.push(o); }
+            }
+            if (somados.length) { ped.onl = r2(ped.onl + somados.reduce((a, o) => a + (o.tot || 0), 0)); ped.incIf = r2(ped.incIf + somados.reduce((a, o) => a + (o.iif || 0), 0)); ped.cancSomados = { n: somados.length, v: r2(somados.reduce((a, o) => a + (o.tot || 0), 0)) }; }
+            ped.cancConferido = true;
+          } catch (e) { ped.cancErro = String(e.message || e).slice(0, 120); }
+        }
+        doc.ifood.pedidos = ped; por("onl", ped.onl); por("vpar", ped.incIf);
+      }
       await F.db.doc("fechamentos/" + id).set(doc); feitos++;
     }
     let rep = null;
