@@ -296,6 +296,7 @@ body[data-view=dda] .top :is(.mes,#novo,#scanBtn,label[for=auto]){display:none}
 
   <section class="view" id="v-painel">
     <div class="kpis" id="kpis"></div>
+    <div class="card" id="pgCard" style="margin-bottom:16px"><div class="ph"><h2>Contas a pagar</h2><span class="small mut" id="pgSub"></span><a class="small" href="#apagar" style="margin-left:auto">Ver em Despesas</a></div><div class="pb" style="padding-bottom:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center"><b class="small">Período</b><label class="small" for="pgDe">de</label><input type="date" id="pgDe" style="min-height:34px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--card)"><label class="small" for="pgAte">até</label><input type="date" id="pgAte" style="min-height:34px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--card)"><span class="vd-chips" role="group" aria-label="Atalhos de período"><button type="button" data-pgp="hoje">Hoje</button><button type="button" data-pgp="7">7 dias</button><button type="button" data-pgp="mes">Este mês</button></span></div><div class="pb" id="pgBox"></div></div>
     <div class="card" id="fxdCard" style="margin-bottom:16px"><div class="ph"><h2>Faturamento × Despesa</h2><span class="small mut" id="fxdSub"></span><a class="small" href="#dre" style="margin-left:auto">Ver DRE</a></div><div class="pb" id="fxdBox"></div></div>
     <div class="grid2">
       <div class="card">
@@ -991,6 +992,7 @@ body{-webkit-tap-highlight-color:transparent}
 @media(max-width:700px){.rp-k b{font-size:18px}.rp .scroll{overflow-x:auto}}
 
 .rp-abas{margin-bottom:12px;overflow-x:auto;max-width:100%}.rp-abas button{padding:8px 14px;font-size:14px;white-space:nowrap}
+.pg-tot{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}.pg-tot>div{background:var(--soft);border-radius:12px;padding:10px 12px}.pg-tot span{display:block;font-size:12px;color:var(--mut)}.pg-tot b{font-size:20px;font-variant-numeric:tabular-nums}.pg-tot .dest{background:#fff1e6}.pg-tot .dest b{color:var(--warn)}
 .rpm-mes summary{cursor:pointer;padding:10px 0;display:flex;gap:10px;align-items:baseline;border-top:1px solid var(--line)}.rpm-mes summary b{margin-left:auto;font-variant-numeric:tabular-nums}
 .rp-np-sit{font-size:12px;font-weight:700;padding:3px 8px;border-radius:99px;background:#fde7dc;color:var(--warn);white-space:nowrap}.rp-np-sit.fut{background:var(--soft);color:var(--lnk)}
 .cf-ok,.rp-k .cf-ok{color:var(--ok)!important;font-weight:700}.cf-x,.rp-k .cf-x{color:var(--warn)!important;font-weight:700}
@@ -1753,6 +1755,7 @@ function render(){
   ["Saídas sem lançamento",cf.tot?cf.falta:"—",cf.tot?"de "+cf.tot+" no extrato":"extrato não conferido",cf.tot?(cf.falta?"w":"g"):"","conferencia"]
  ].map(([l,v,s,c,h])=>`<a class="card kpi ${c}" href="#${h}"><span>${esc(l)}</span><b>${esc(v)}</b><small>${esc(s)}</small></a>`).join("");
  try{renderFxD()}catch(e){console.error(e)}
+ try{renderPagar(apTodos)}catch(e){console.error(e)}
  // pendências
  const cnt=k=>cs.filter(c=>pend(c).includes(k)).length;
  const pl=[["Lançados sozinhos para revisar",rev.length,"rev"],["Sem comprovante anexado",cnt("sem arquivo"),"pend"],["Conta pessoal sem origem do dinheiro",cnt("sem origem"),"pend"],["Possíveis duplicados",cnt("possível duplicado"),"pend"],["Pagamentos sem nota fiscal ligada",cnt("nota pendente"),"nf"],["Fornecedor sem CNPJ/CPF",cnt("sem CNPJ/CPF"),"pend"],["Extratos que faltam",BANCOS.length-ok,null],["Saídas do extrato sem lançamento",cf.falta,null]].filter(x=>x[1]);
@@ -2252,7 +2255,7 @@ const confirma=(b,fn)=>{if(b.dataset.c){fn();return}b.dataset.c=1;const t=b.text
 document.getElementById("cExcluir")?.addEventListener("click",e=>{const b=e.currentTarget,id=editId;if(!id||!db)return;confirma(b,async()=>{try{await db.doc("comprovantes/"+id).delete();$("#dlg").close();toast("Despesa excluída.")}catch(x){toast("Erro ao excluir: "+x.message)}})});
 const atualizar=(id,patch)=>{const c=comp[id];if(c&&db)db.doc("comprovantes/"+id).set({...c,...patch}).catch(x=>toast("Erro: "+x.message))};
 document.addEventListener("click",e=>{
- const b=e.target.closest("#tLanc button,#tAp button");if(!b)return;const d=b.dataset;
+ const b=e.target.closest("#tLanc button,#tAp button,#pgBox button[data-pg],#pgBox button[data-ed]");if(!b)return;const d=b.dataset;
  if(d.ed)abrir(d.ed);
  if(d.ok)atualizar(d.ok,{revisado:true,dup:false});
  if(d.pg)atualizar(d.pg,{situacao:"pago",data:hoje()});
@@ -2407,6 +2410,32 @@ const DRE_DED=["Impostos","Taxas de venda e financeiras"],DRE_CMV=["Insumos e me
 const dreMesAnt=(m,n)=>{const[y,mm]=m.split("-").map(Number);const d=new Date(y,mm-1-n,1);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")};
 const dreAdmNome=()=>centrosEf().find(x=>/administrativ|central|escrit/i.test(x))||"Administrativo / Central";
 // Painel: faturamento do mês (vendas da Saipos) × despesas do mês por competência (pagas e a pagar), como na DRE
+
+// ===== Painel: vencimentos do dia e total a pagar =====
+let pgDe="",pgAte="";
+function renderPagar(ap){
+ const H=hoje();if(!pgDe){pgDe=H;const d=new Date(H+"T12:00:00");d.setDate(d.getDate()+7);pgAte=d.toISOString().slice(0,10)}
+ if(pgAte<pgDe)pgAte=pgDe;
+ $("#pgDe").value=pgDe;$("#pgAte").value=pgAte;
+ const vc=ap.filter(c=>c.venc&&c.venc<H),hj=ap.filter(c=>c.venc===H);
+ const noP=ap.filter(c=>c.venc&&c.venc>=pgDe&&c.venc<=pgAte);
+ const pagos=porLojaG(todos().filter(c=>c.situacao!=="apagar"&&c.data>=pgDe&&c.data<=pgAte&&c.tipo!=="Transferência"));
+ const tot=soma(ap),per=pgDe===pgAte?dBR(pgDe):dBR(pgDe).slice(0,5)+" a "+dBR(pgAte);
+ $("#pgSub").textContent=ap.length+" conta(s) em aberto"+(lojaG?" · "+lojaG:"");
+ const box=(cl,l,v,n)=>`<div class="${cl}"><span>${l}</span><b>${brl(v)}</b><span>${n}</span></div>`;
+ let h=`<div class="pg-tot">${box("","Total para pagamento",tot,ap.length+" conta(s) em aberto")}${box(hj.length?"dest":"",`Vence hoje (${dBR(H).slice(0,5)})`,soma(hj),hj.length+" conta(s)")}${box(vc.length?"dest":"","Vencidas",soma(vc),vc.length+" conta(s)")}${box("",`A pagar · ${per}`,soma(noP),noP.length+" conta(s) no período")}${box("",`Pago · ${per}`,soma(pagos),pagos.length+" pagamento(s) no período")}</div>`;
+ const lin=c=>`<tr><td data-label="Fornecedor"><b>${esc(c.fav||c.desc||"—")}</b>${c.desc&&c.desc!==c.fav?`<div class="sub">${esc(c.desc)}</div>`:""}</td><td data-label="Loja">${esc(c.cc||"—")}</td><td data-label="${c.situacao==="apagar"?"Vence":"Pago em"}">${esc(dBR(c.situacao==="apagar"?c.venc:c.data)||"—")}</td><td class="num" data-label="Valor"><b>${brl(c.valor)}</b></td><td>${c.situacao==="apagar"?`<button class="btn sm" data-pg="${esc(c.id)}">Marcar pago</button>`:`<button class="btn sm" data-ed="${esc(c.id)}">Ver</button>`}</td></tr>`;
+ const tab=(t,L,k)=>`<details class="rpm-mes"${k?" open":""}><summary><span>${t}</span><span class="small mut">${L.length} conta(s)</span><b>${brl(soma(L))}</b></summary><div class="scroll"><table class="tb stack lab"><thead><tr><th>Fornecedor</th><th>Loja</th><th>Data</th><th class="num">Valor</th><th></th></tr></thead><tbody>${L.map(lin).join("")}</tbody></table></div></details>`;
+ const ord=(L,f)=>[...L].sort((a,b)=>(f(a)||"").localeCompare(f(b)||"")||b.valor-a.valor);
+ h+=hj.length?tab(`Vencem hoje`,ord(hj,c=>c.venc),true):`<p class="small mut" style="margin:4px 0">Nenhuma conta vence hoje.</p>`;
+ if(vc.length)h+=tab(`Vencidas e não pagas`,ord(vc,c=>c.venc),false);
+ h+=noP.length?tab(`A pagar de ${per}`,ord(noP,c=>c.venc),!hj.length):`<p class="small mut" style="margin:4px 0">Nada a pagar de ${per}.</p>`;
+ if(pagos.length)h+=tab(`Pago de ${per}`,ord(pagos,c=>c.data),false);
+ $("#pgBox").innerHTML=h;
+}
+document.addEventListener("change",e=>{if(e.target.id==="pgDe"||e.target.id==="pgAte"){pgDe=$("#pgDe").value||hoje();pgAte=$("#pgAte").value||pgDe;render()}});
+document.addEventListener("click",e=>{const b=e.target.closest("[data-pgp]");if(!b)return;const H=hoje(),d=new Date(H+"T12:00:00");
+ if(b.dataset.pgp==="hoje"){pgDe=pgAte=H}else if(b.dataset.pgp==="7"){pgDe=H;d.setDate(d.getDate()+7);pgAte=d.toISOString().slice(0,10)}else{pgDe=H.slice(0,8)+"01";const f=new Date(+H.slice(0,4),+H.slice(5,7),0);pgAte=H.slice(0,8)+String(f.getDate()).padStart(2,"0")}render()});
 function renderFxD(){
  const box=$("#fxdBox");if(!box)return;
  const a=dreLoja,b=dreReg;dreReg="comp";
