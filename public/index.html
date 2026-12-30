@@ -1673,6 +1673,7 @@ async function nomePorCnpj(cnpj){const d=String(cnpj||"").replace(/\D/g,"");if(d
  return (await infoCnpj(d)).nome||""}
 // categoria pelo nome do fornecedor, descrição, produtos da nota ou atividade (CNAE) do CNPJ
 const REGRAS_CAT=[
+ [/manutencao|mantencao|manutecao|conserto|reparo|assistencia tecnica/,"Manutenção e operação › Manutenção e consertos"], // conserto de forno, freezer… é manutenção, não compra de equipamento
  [/equipamento|maquina|forno|freezer|geladeira|refrigerador|batedeira|masseira|fogao|chapa|ar condicionado|computador|notebook|impressora/,"Investimentos (fora do resultado) › Compra de equipamentos"],
  [/\bdiarias?\b|diarista|freela|mao de obra extra|\bextras?\b/,"Pessoal › Mão de obra extra"],
  [/exame (admissional|demissional|periodico)|medicina do trabalho|reembolso|prestacao de contas/,"Pessoal › Outros gastos com pessoal"],
@@ -1969,7 +1970,7 @@ async function processar(files,o={}){
   // nota fiscal no meio do lote? liga ao boleto/pagamento em vez de virar outra despesa
   try{const xml=/\.xml$/i.test(it.nome)||/xml/.test(it.f.type);let tx=it.texto;
    if(!xml&&tx==null&&(it.f.type==="application/pdf"||/\.pdf$/i.test(it.f.name))){try{tx=(await lerPdf(it.f)).texto}catch(e){tx=""}}
-   if(xml||(tx&&/DANFE|DOCUMENTO AUXILIAR DA NOTA|NOTA FISCAL (DE SERVI|ELETR)|NFS-?e\b|CHAVE DE ACESSO/i.test(tx)&&!/COMPROVANTE DE (PAGAMENTO|TRANSFER)|PIX ENVIADO/i.test(tx))){
+   if(xml||(tx&&/DANFE|DOCUMENTO AUXILIAR DA NOTA|NOTA FISCAL (DE SERVI|ELETR)|NFS-?e\b|CHAVE DE ACESSO/i.test(tx)&&!/COMPROVANTE DE (PAGAMENTO|TRANSFER)|PIX ENVIADO|FICHA DE COMPENSA|PAG[AÁ]VEL EM QUALQUER BANCO|DEMONSTRATIVO DE CONSUMO|SEGUNDA VIA|2ª VIA/i.test(tx))){
     notas.push({...it,st});st.textContent="Nota fiscal: vou ligar ao boleto/pagamento no fim do lote…";return}
   }catch(e){}
   // foto: se o código de barras é de nota fiscal (chave de acesso) e não de boleto, é nota
@@ -3145,7 +3146,7 @@ async function ligarNota(r,up,nome,prefer){
  // nota sem valor lido (ex.: foto em que só o código de barras saiu): liga ao boleto/pagamento enviado junto, se for um só
  if(!nf.nfValor&&prefer&&prefer.size){const L=todos().filter(c=>prefer.has(c.id)&&nfSt(c)!=="com"&&(!doc||!c.favDoc||docLimpo(c.favDoc)===doc));cands=L.length===1?L:[]}
  const ordem=c=>(prefer&&prefer.has(c.id)?0:2)+(doc&&docLimpo(c.favDoc)===doc?0:1)+(c.forma==="boleto"||c.situacao==="apagar"?0:0.5);
- const best=cands.filter(c=>!doc||!c.favDoc||docLimpo(c.favDoc)===doc).sort((x,y)=>ordem(x)-ordem(y))[0]||null;
+ const best=cands.filter(c=>!doc||(c.favDoc?docLimpo(c.favDoc)===doc:(Math.abs((+c.valor||0)-nf.nfValor)<=0.01||(prefer&&prefer.has(c.id))))).sort((x,y)=>ordem(x)-ordem(y))[0]||null;
  if(best){const {id,...c}=best;let nomeF=String(r.emitente||"").trim().slice(0,120);if(nomeGenerico(nomeF)&&doc)nomeF=await nomePorCnpj(doc)||"";
   const d={...c,...nf,favDoc:c.favDoc||doc,fav:nomeGenerico(c.fav)?(nomeF||c.fav):c.fav};if(nomeGenerico(d.desc)&&d.fav&&!nomeGenerico(d.fav))d.desc=d.fav+(nf.nfNum?" · NF "+nf.nfNum:"");
   if(!c.memo&&(c.cat===CAT_PADRAO||c.catAuto||!c.cat)){const k=catPorTexto(r.descricao,d.fav,r.emitente);if(k){d.cat=k;d.catAuto=true}}{const lj=lojaPorDoc((r.cnpjs||[]).filter(x=>x!==doc),r.destinatario||"");if(lj&&(!d.cc||d.lojaEscolhida)){d.cc=lj;d.rateio=null;d.lojaAuto=true;delete d.lojaEscolhida}}if(!d.cc&&lojaG){d.cc=lojaCcG();d.rateio=null}guardarAnterior(c,d,"nfArq");await db.doc("comprovantes/"+id).set(d);
