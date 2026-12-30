@@ -128,6 +128,7 @@
     if (/\bdiarias?\b|diarista|freela/.test(n)) return P + "Mão de obra extra";
     if (/exame (admissional|demissional|periodico)|medicina do trabalho/.test(n)) return P + "Outros gastos com pessoal";
     if (/dedetiz|controle de pragas/.test(n)) return MO + "Dedetização";
+    if (/fardamento|uniforme/.test(n)) return "Pessoal › Fardamento";
     if (/luciano lopes da silva|marcelo fraga de oliveira|manu?te?n[cç][aã]o|mantencao|manutencao|conserto|reparo|refrigeracao|eletricista|encanador|assistencia tecnica|exaustor|liquidificador|divisora|amass(ad)?eira|batedeira|cilindro|forno|freezer|geladeira|camara fria/.test(n)) return MO + "Manutenção e consertos";
     if (/limpeza/.test(n)) return MO + "Materiais de limpeza";
     if (/papelaria|escritorio/.test(n)) return MO + "Material de escritório";
@@ -432,11 +433,11 @@
   // "identificação no comprovante: PI - DIARIAS 12 2026": loja, descrição e competência escritas por quem pagou
   const titulo = (x) => String(x || "").toLowerCase().replace(/(^|[\s\/-])([a-zà-ú])/g, (m, a, b) => a + b.toUpperCase()).replace(/\b(De|Da|Do|Dos|Das|E|Em|No|Na|Nos|Nas)\b/g, (m) => m.toLowerCase());
   // palavras que chegam sem acento (ou com erro de digitação) na identificação do comprovante
-  const ACENTOS = [[/\bMan?ute?n?c?ao\b|\bMantencao\b|\bManutencao\b/gi, "Manutenção"], [/\bDiarias\b/g, "Diárias"], [/\bServicos?\b/g, (m) => m.replace("c", "ç")], [/\bAgua\b/g, "Água"], [/\bGas\b/g, "Gás"], [/\bDedetizacao\b/g, "Dedetização"], [/\bInstalacao\b/g, "Instalação"], [/\bReposicao\b/g, "Reposição"], [/\bComissao\b/g, "Comissão"]];
+  const ACENTOS = [[/\bMan?ute?n?c?ao\b|\bMantencao\b|\bManutencao\b/gi, "Manutenção"], [/\bDiarias\b/g, "Diárias"], [/\bDiaria\b/g, "Diária"], [/\bServicos?\b/g, (m) => m.replace("c", "ç")], [/\bAgua\b/g, "Água"], [/\bGas\b/g, "Gás"], [/\bDedetizacao\b/g, "Dedetização"], [/\bInstalacao\b/g, "Instalação"], [/\bReposicao\b/g, "Reposição"], [/\bComissao\b/g, "Comissão"]];
   const acentua = (x) => ACENTOS.reduce((a, [re, v]) => a.replace(re, v), String(x || ""));
   function identificacao(t) {
     const src = String(t || "");
-    for (const re of [/identifica\S{1,4}o\s+n[oa0]\s+(?:meu )?comprovante(?:\s*[:;.][ \t]*|[ \t]+)([^\n]*)/i, /mensagem ao recebedor\s*:[ \t]*([^\n]*)/i, /mensagem\s*:[ \t]*([^\n]*)/i, /descri[cç][aã]o(?: do pagamento| da transa[cç][aã]o)?\s*:[ \t]*([^\n]*)/i, /informa[cç][oõ]es adicionais\s*:[ \t]*([^\n]*)/i, /identifica[cç][aã]o\s*:[ \t]*([^\n]*)/i]) {
+    for (const re of [/identifica\S{1,4}o\s+(?:n|d)[oa0]\s+(?:meu )?comprovante(?:\s*[:;.][ \t]*|[ \t]+)([^\n]*)/i, /mensagem ao recebedor\s*:[ \t]*([^\n]*)/i, /mensagem\s*:[ \t]*([^\n]*)/i, /descri[cç][aã]o(?: do pagamento| da transa[cç][aã]o)?\s*:[ \t]*([^\n]*)/i, /informa[cç][oõ]es adicionais\s*:[ \t]*([^\n]*)/i, /identifica[cç][aã]o\s*:[ \t]*([^\n]*)/i]) {
       const m = src.match(re); const v = m && m[1].replace(/\s+/g, " ").trim();
       if (v && v.length >= 3 && !/^(identifica|autentica|id da|controle)/i.test(v)) return v;
     }
@@ -457,6 +458,7 @@
   // ---- fornecedores e documentos que o app já conhece (ensinados com os lançamentos de dez/2026) ----
   const PS = "Pessoal › ", EN = "Entregas › ", OU = "Ocupação e utilidades › ";
   const CONHECIDOS = [
+    { re: /jucepe|junta comercial do estado de pernambuco/, fav: "JUCEPE", cat: "Impostos › Estaduais (ICMS)" },
     // recibo da Prestserv (motoboys fixos por quinzena): vale o "PAGAR" (já com o desconto das faltas)
     { re: /prestserv|motoqueiros? fixos/, fav: "PRESTSERV", cat: EN + "Motoboys fixos", valor: ["\\bpagar\\b"], forma: "recibo", pago: true },
     // Rapidex (nota de serviço emitida por Cesar Augusto de Souza)
@@ -576,6 +578,8 @@
         if (!c.length) { const nn = String(T).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); const e = ENDERECO_LOJA.find(([, re]) => re.test(nn)); if (e) c.push(e[0]); }
         // OCR de foto às vezes cola o rótulo no nome: "ome do recebedor: LUCIANO…", "1ome do recebedor", "ve do recebedor"
         if (r && typeof r.favorecido === "string") r.favorecido = r.favorecido.replace(/^[^A-Za-zÀ-ú]*[A-Za-z0-9]{0,5}\s*d[oa0]\s+(recebedor|favorecido|benefici[aá]rio|pagador)\s*[:;.]?\s*/i, "").trim();
+        if (r && typeof r === "object" && !String(r.favorecido || "").trim()) { const dm = String(T).match(/^\s*Descri[cç][aã]o\s+(?!do |da )([A-Za-zÀ-ú0-9][^\n]{2,60})$/m); if (dm && !/comprovante|pagamento|transa/i.test(dm[1])) r.favorecido = dm[1].trim(); }
+        if (r && typeof r === "object" && !r.competencia) { const pr = String(T).match(/per[ií]odo de refer[eê]ncia\s*:?\s*\d{2}\/\d{2}\/\d{4}\s*a\s*\d{2}\/(\d{2})\/(\d{4})/i); if (pr) r.competencia = pr[2] + "-" + pr[1]; }
         const idt = identificacao(T), li = idt ? lerIdentificacao(idt) : null;
         if (li && r && typeof r === "object") {
           r.identificacao = idt;
