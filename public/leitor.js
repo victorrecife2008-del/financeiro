@@ -458,6 +458,7 @@
   // ---- fornecedores e documentos que o app já conhece (ensinados com os lançamentos de dez/2026) ----
   const PS = "Pessoal › ", EN = "Entregas › ", OU = "Ocupação e utilidades › ";
   const CONHECIDOS = [
+    { cnpj: "11418497000189", re: /impressoes bakana/, fav: "FARDAMENTOS", cat: "Pessoal › Fardamento" },
     { re: /jucepe|junta comercial do estado de pernambuco/, fav: "JUCEPE", cat: "Impostos › Estaduais (ICMS)" },
     // recibo da Prestserv (motoboys fixos por quinzena): vale o "PAGAR" (já com o desconto das faltas)
     { re: /prestserv|motoqueiros? fixos/, fav: "PRESTSERV", cat: EN + "Motoboys fixos", valor: ["\\bpagar\\b"], forma: "recibo", pago: true },
