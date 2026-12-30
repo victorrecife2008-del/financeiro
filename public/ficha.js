@@ -91,4 +91,36 @@ function ficha(d) {
   return pdf(ops);
 }
 window.__fichaPdf = ficha;
+// lista de contas a pagar para conferência (Painel › Próximos vencimentos › PDF)
+window.__contasPdf = function (d) {
+  const ops = [], M = 36; let y = 46;
+  const T = (s, x, o = {}) => ops.push({ t: "text", s, x, y, ...o });
+  const corta = (s, max, tam) => { s = limpa(s); while (s && largura(s, tam) > max) s = s.slice(0, -2); return s; };
+  const cab = () => { T(d.titulo, M, { size: 15, bold: true }); y += 16; T(d.sub, M, { size: 9, color: [90, 90, 90] }); y += 22; };
+  const col = { v: M, f: M + 62, l: 330, fm: 420, val: 500, ok: W - M - 10 };
+  const thead = () => { ops.push({ t: "rect", x: M - 4, y: y - 11, w: W - 2 * M + 8, h: 16, fill: 0.92 }); T("Vence", col.v, { size: 8.5, bold: true }); T("Fornecedor / descrição", col.f, { size: 8.5, bold: true }); T("Loja", col.l, { size: 8.5, bold: true }); T("Forma", col.fm, { size: 8.5, bold: true }); T("Valor", col.ok - 10, { size: 8.5, bold: true, align: "right" }); T("Conf.", col.ok + 6, { size: 8.5, bold: true, align: "center" }); y += 16; };
+  const quebraPag = (h) => { if (y + h > H - 50) { ops.push({ t: "page" }); y = 46; cab(); thead(); } };
+  cab();
+  // resumo
+  d.resumo.forEach(([l, v], i) => { const x = M + i * 132; ops.push({ t: "rect", x, y: y - 10, w: 124, h: 34, fill: 0.95 }); T(l, x + 6, { size: 7.5, color: [90, 90, 90] }); y += 13; T(v, x + 6, { size: 11, bold: true }); y -= 13; });
+  y += 40;
+  for (const g of d.grupos) {
+    quebraPag(60); T(g.titulo, M, { size: 11, bold: true }); T(g.total, W - M, { size: 11, bold: true, align: "right" }); y += 14; thead();
+    for (const c of g.linhas) {
+      quebraPag(26);
+      T(c.venc, col.v, { size: 8.5 }); T(corta(c.fav, col.l - col.f - 8, 8.5), col.f, { size: 8.5, bold: true });
+      T(corta(c.loja, col.fm - col.l - 6, 8), col.l, { size: 8 }); T(corta(c.forma, col.val - col.fm - 4, 8), col.fm, { size: 8 }); T(c.valor, col.ok - 10, { size: 8.5, bold: true, align: "right" });
+      ops.push({ t: "line", x1: col.ok, y1: y - 8, x2: col.ok + 10, y2: y - 8, gray: 0.3 }); ops.push({ t: "line", x1: col.ok, y1: y + 2, x2: col.ok + 10, y2: y + 2, gray: 0.3 }); ops.push({ t: "line", x1: col.ok, y1: y - 8, x2: col.ok, y2: y + 2, gray: 0.3 }); ops.push({ t: "line", x1: col.ok + 10, y1: y - 8, x2: col.ok + 10, y2: y + 2, gray: 0.3 });
+      if (c.desc) { y += 10; T(corta(c.desc, col.l - col.f - 8, 7.5), col.f, { size: 7.5, color: [100, 100, 100] }); }
+      y += 6; ops.push({ t: "line", x1: M, y1: y, x2: W - M, y2: y, gray: 0.85, w: 0.4 }); y += 11;
+    }
+    y += 10;
+  }
+  quebraPag(60); y += 6; ops.push({ t: "line", x1: M, y1: y - 10, x2: W - M, y2: y - 10, gray: 0, w: 1 });
+  T("Total", M, { size: 12, bold: true }); T(d.total, W - M, { size: 12, bold: true, align: "right" }); y += 40;
+  ops.push({ t: "line", x1: M, y1: y, x2: 270, y2: y, gray: 0 }); ops.push({ t: "line", x1: 325, y1: y, x2: W - M, y2: y, gray: 0 });
+  y += 12; T("Conferido por", 155, { size: 9, align: "center" }); T("Data", 440, { size: 9, align: "center" });
+  y += 24; T(d.rodape, M, { size: 7.5, color: [110, 110, 110] });
+  return pdf(ops);
+};
 })();

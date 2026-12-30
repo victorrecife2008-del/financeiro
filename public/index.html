@@ -314,7 +314,7 @@ body[data-view=dda] .top :is(.mes,#novo,#scanBtn,label[for=auto]){display:none}
         <div class="pb rows" id="pends"></div>
       </div>
       <div class="card">
-        <div class="ph"><h2>Próximos vencimentos</h2><a class="small" href="#apagar">Ver em Despesas</a></div>
+        <div class="ph"><h2>Próximos vencimentos</h2><button type="button" class="btn sm" id="pgPdf" title="Gera um PDF com as contas do período, para conferir" style="margin-left:auto">PDF</button><a class="small" href="#apagar">Ver em Despesas</a></div>
         <div class="pg-per"><input type="date" id="pgDe" aria-label="De"><span class="small mut">até</span><input type="date" id="pgAte" aria-label="Até"><span class="vd-chips" role="group" aria-label="Atalhos de período"><button type="button" data-pgp="hoje">Hoje</button><button type="button" data-pgp="7">7 dias</button><button type="button" data-pgp="mes">Mês</button></span></div>
         <div class="pg-res" id="pgRes"></div>
         <div class="pb rows" id="venc"></div>
@@ -2423,6 +2423,18 @@ function renderPagar(ap){
  const L=[...(pgDe<=H?vc:[]),...noP].sort((a,b)=>(a.venc||"").localeCompare(b.venc||"")||b.valor-a.valor),MAX=12;
  $("#venc").innerHTML=L.length?L.slice(0,MAX).map(c=>`<div><span class="gr"><b>${esc(c.fav||c.desc||"Boleto")}</b><br><span class="small mut">vence ${esc(dBR(c.venc))}${c.cc?" · "+esc(c.cc):""}</span></span>${chipVenc(c)}<span class="v">${brl(c.valor)}</span></div>`).join("")+(L.length>MAX?`<div><a class="small" href="#apagar">e mais ${L.length-MAX} conta(s) · ver em Despesas</a></div>`:""):`<div class="vazio">Nada a pagar de ${per}.</div>`;
 }
+document.addEventListener("click",e=>{if(e.target.id!=="pgPdf")return;
+ if(!window.__contasPdf){toast("Gerador de PDF não carregou.",true);return}
+ const H=hoje(),ap=porLojaG(todos().filter(c=>c.situacao==="apagar")),vc=ap.filter(c=>c.venc&&c.venc<H),noP=ap.filter(c=>c.venc&&c.venc>=pgDe&&c.venc<=pgAte);
+ const per=pgDe===pgAte?dBR(pgDe):dBR(pgDe)+" a "+dBR(pgAte),ord=L=>[...L].sort((a,b)=>(a.venc||"").localeCompare(b.venc||"")||(a.fav||"").localeCompare(b.fav||""));
+ const lin=c=>({venc:dBR(c.venc),fav:c.fav||c.desc||"—",desc:c.desc&&c.desc!==c.fav?c.desc:"",loja:c.cc||"—",forma:(FORMAS[c.forma]||c.forma||"")+(c.conta?" · "+contaNome(c.conta):""),valor:brl(c.valor)});
+ const grupos=[];if(vc.length&&pgDe<=H)grupos.push({titulo:"Vencidas e não pagas",total:brl(soma(vc)),linhas:ord(vc).map(lin)});
+ const dias=[...new Set(ord(noP).map(c=>c.venc))];for(const d of dias){const L=noP.filter(c=>c.venc===d);grupos.push({titulo:"Vence "+dBR(d)+(d===H?" (hoje)":""),total:brl(soma(L)),linhas:L.map(lin)})}
+ if(!grupos.length){toast("Nada a pagar nesse período.",true);return}
+ const tot=soma(noP)+(pgDe<=H?soma(vc):0);
+ const blob=window.__contasPdf({titulo:"Contas a pagar · "+per,sub:(lojaG?"Loja: "+lojaG+" · ":"Todas as lojas · ")+"gerado em "+new Date().toLocaleString("pt-BR"),
+  resumo:[["No período",brl(soma(noP))],["Contas no período",String(noP.length)],["Vencidas",brl(soma(vc))],["Total em aberto",brl(soma(ap))]],grupos,total:brl(tot),rodape:"Marque cada conta conferida. Valores das contas a pagar lançadas no app financeiro."});
+ const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`contas-a-pagar-${pgDe}-a-${pgAte}.pdf`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)});
 document.addEventListener("change",e=>{if(e.target.id==="pgDe"||e.target.id==="pgAte"){pgDe=$("#pgDe").value||hoje();pgAte=$("#pgAte").value||pgDe;render()}});
 document.addEventListener("click",e=>{const b=e.target.closest("[data-pgp]");if(!b)return;const H=hoje(),d=new Date(H+"T12:00:00");
  if(b.dataset.pgp==="hoje"){pgDe=pgAte=H}else if(b.dataset.pgp==="7"){pgDe=H;d.setDate(d.getDate()+7);pgAte=d.toISOString().slice(0,10)}else{pgDe=H.slice(0,8)+"01";const f=new Date(+H.slice(0,4),+H.slice(5,7),0);pgAte=H.slice(0,8)+String(f.getDate()).padStart(2,"0")}render()});
