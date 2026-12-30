@@ -579,6 +579,20 @@
         if (!c.length) { const nn = String(T).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); const e = ENDERECO_LOJA.find(([, re]) => re.test(nn)); if (e) c.push(e[0]); }
         // OCR de foto às vezes cola o rótulo no nome: "ome do recebedor: LUCIANO…", "1ome do recebedor", "ve do recebedor"
         if (r && typeof r.favorecido === "string") r.favorecido = r.favorecido.replace(/^[^A-Za-zÀ-ú]*[A-Za-z0-9]{0,5}\s*d[oa0]\s+(recebedor|favorecido|benefici[aá]rio|pagador)\s*[:;.]?\s*/i, "").trim();
+        // "PEDIDO DE TRANSPORTE  JANEIRO/2027 - CASA FORTE": vale-transporte do mês seguinte, pago no vencimento; valor = total de benefício (última coluna da linha TOTAL)
+        { const nt = String(T).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+          if (/pedido de transporte/.test(nt) && r && typeof r === "object") {
+            const MESES = ["janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+            const tm = nt.match(/(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\s*\/\s*(20\d\d)\s*[-–]\s*([a-z ]{4,20})/);
+            if (tm) { r.competencia = tm[2] + "-" + String(MESES.indexOf(tm[1]) + 1).padStart(2, "0"); const lj = NOME_LOJA.find(([, re]) => re.test(tm[3])); if (lj) { r.pagador_doc = lj[0]; r.lojaIdent = lj[0]; r.cnpjs = [lj[0]]; } }
+            const tl = String(T).split(/\n/).filter((l) => /^\s*total\b/i.test(l) && /\d,\d\d/.test(l)).shift();
+            if (tl) { const vs = [...tl.matchAll(/(\d{1,3}(?:\.\d{3})*,\d{2})/g)].map((m) => +m[1].replace(/\./g, "").replace(",", ".")); if (vs.length) r.valor = vs[vs.length - 1]; }
+            const vm = nt.match(/data do vencimento\s*:?\s*(\d{2})\/(\d{2})\/(\d{4})/);
+            if (vm) { r.situacao = "pago"; r.data_pagamento = vm[3] + "-" + vm[2] + "-" + vm[1]; r.vencimento = r.data_pagamento; }
+            r.favorecido = "VALE-TRANSPORTE"; r.categoria = "Pessoal › Vale-transporte"; r.forma = "outro";
+            r.descricao = "Vale-transporte " + (tm ? tm[1].replace("marco", "março") + "/" + tm[2] : "") + (tm ? " – " + tm[3].trim().replace(/\b\w/g, (c) => c.toUpperCase()) : "");
+          }
+        }
         if (r && typeof r === "object" && !String(r.favorecido || "").trim()) { const dm = String(T).match(/^\s*Descri[cç][aã]o\s+(?!do |da )([A-Za-zÀ-ú0-9][^\n]{2,60})$/m); if (dm && !/comprovante|pagamento|transa/i.test(dm[1])) r.favorecido = dm[1].trim(); }
         if (r && typeof r === "object" && !r.competencia) { const pr = String(T).match(/per[ií]odo de refer[eê]ncia\s*:?\s*\d{2}\/\d{2}\/\d{4}\s*a\s*\d{2}\/(\d{2})\/(\d{4})/i); if (pr) r.competencia = pr[2] + "-" + pr[1]; }
         const idt = identificacao(T), li = idt ? lerIdentificacao(idt) : null;
